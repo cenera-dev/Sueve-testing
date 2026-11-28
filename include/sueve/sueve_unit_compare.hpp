@@ -77,7 +77,7 @@ using Comparable =
 template <std::unsigned_integral Bits, std::floating_point Float>
 bool has_nan_bits(const Float& value) {
   constexpr int fraction_digits = std::numeric_limits<Float>::digits - 1;
-  constexpr Bits magnitude_mask = std::numeric_limits<Bits>::max() >> 1;
+  constexpr Bits magnitude_mask = static_cast<Bits>(~Bits{}) >> 1;
   constexpr Bits infinity = (magnitude_mask >> fraction_digits)
                             << fraction_digits;
   return (std::bit_cast<Bits>(value) & magnitude_mask) > infinity;
