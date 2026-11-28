@@ -45,8 +45,9 @@ constexpr std::string_view SUITE_SET_UP_FAILED_MESSAGE =
     "Not run: set_up_test_suite() has a fatal failure.";
 constexpr std::string_view SET_UP_SUITE_STEP = "set_up_test_suite()";
 constexpr std::string_view TEAR_DOWN_SUITE_STEP = "tear_down_test_suite()";
-// TestCase::run() guards each test step, so only the fixture constructor or
-// destructor lets an exception escape it.
+// TestCase::run() guards each test step, so in practice only the fixture
+// constructor lets an exception escape it: a fixture destructor is noexcept,
+// and a throw from it calls std::terminate.
 constexpr std::string_view FIXTURE_LIFETIME_STEP =
     "the test fixture's constructor or destructor";
 
