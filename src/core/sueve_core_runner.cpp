@@ -45,8 +45,13 @@ constexpr std::string_view SUITE_SET_UP_FAILED_MESSAGE =
     "Not run: set_up_test_suite() has a fatal failure.";
 constexpr std::string_view SET_UP_SUITE_STEP = "set_up_test_suite()";
 constexpr std::string_view TEAR_DOWN_SUITE_STEP = "tear_down_test_suite()";
+// TestCase::run() guards each test step, so only the fixture constructor or
+// destructor lets an exception escape it.
+constexpr std::string_view FIXTURE_LIFETIME_STEP =
+    "the test fixture's constructor or destructor";
 
 using Reporters = std::span<Reporter* const>;
+using StepFn = void (*)();
 
 template <typename... Params, typename... Args>
 void notify(Reporters reporters, void (Reporter::*event)(Params...),
@@ -203,9 +208,9 @@ void report_exception(std::string message) {
   report_failure(std::source_location{}, true, std::move(message));
 }
 
-void run_guarded(HookFn hook, std::string_view step_name) {
+void run_guarded(StepFn step, std::string_view step_name) {
   try {
-    hook();
+    step();
   } catch (const std::exception& error) {
     report_exception(concat("C++ exception with description \"", error.what(),
                             "\" thrown in ", step_name, "."));
@@ -217,8 +222,8 @@ void run_guarded(HookFn hook, std::string_view step_name) {
 
 #else
 
-void run_guarded(HookFn hook, [[maybe_unused]] std::string_view step_name) {
-  hook();
+void run_guarded(StepFn step, [[maybe_unused]] std::string_view step_name) {
+  step();
 }
 
 #endif
@@ -324,7 +329,7 @@ class Runner {
       report_failure(std::source_location{}, true,
                      std::string{SUITE_SET_UP_FAILED_MESSAGE});
     } else {
-      test_case.run();
+      run_guarded(test_case.run, FIXTURE_LIFETIME_STEP);
     }
   }
 
