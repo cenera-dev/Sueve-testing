@@ -1,6 +1,7 @@
 #include "sueve/sueve_core_context.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <source_location>
 #include <span>
 #include <string>
@@ -49,6 +50,15 @@ void notify_failure(const ActiveTest& active, const Failure& failure) {
   }
 }
 
+std::string skip_outside_test_case_message(const std::string& reason) {
+  std::string message = "SKIP() was called outside a test case";
+  if (!reason.empty()) {
+    message += ": ";
+    message += reason;
+  }
+  return message;
+}
+
 TestStatus final_status(const ActiveTest& active) {
   if (!active.result.failures.empty()) {
     return TestStatus::FAILED;
@@ -74,7 +84,11 @@ void report_failure(const std::source_location& location, bool fatal,
 
 void report_skip(const std::source_location& location, std::string reason) {
   ContextState& state = context_state();
-  if (!in_test_case(state) || state.active.skipped) {
+  if (!in_test_case(state)) {
+    report_failure(location, true, skip_outside_test_case_message(reason));
+    return;
+  }
+  if (state.active.skipped) {
     return;
   }
   state.active.skipped = true;
@@ -86,6 +100,11 @@ void report_skip(const std::source_location& location, std::string reason) {
 bool has_fatal_failure() {
   return std::ranges::any_of(context_state().active.result.failures,
                              &Failure::fatal);
+}
+
+std::size_t fatal_failure_count() {
+  return static_cast<std::size_t>(std::ranges::count_if(
+      context_state().active.result.failures, &Failure::fatal));
 }
 
 namespace detail {
