@@ -16,6 +16,7 @@
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_registry.hpp"
 #include "sueve/sueve_core_run_config.hpp"
+#include "sueve/sueve_core_test_case.hpp"
 #include "sueve/sueve_host.hpp"
 
 namespace sueve {
@@ -129,7 +130,9 @@ int run_all(const RunConfig& config, Host& host,
   detail::ConsoleReporter console = make_console_reporter(config, host);
   const std::vector<Reporter*> reporters =
       console_first(console, extra_reporters);
-  return detail::run_tests(registered_tests(), config, host, reporters);
+  const std::span<const TestCase> registered = registered_tests();
+  const std::vector<TestCase> tests(registered.begin(), registered.end());
+  return detail::run_tests(tests, config, host, reporters);
 }
 
 namespace detail {
