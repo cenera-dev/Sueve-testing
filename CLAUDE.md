@@ -51,7 +51,7 @@ Modules: `core`, `unit`, `host`, `main`, `bench`, `property`, `chaos`, `report`.
 | Library files | `sueve_<folder>_<name>.hpp/.cpp` | `sueve_core_discovery.hpp` |
 | Test files | `test_<module>_<name>.cpp` | `test_core_discovery.cpp` |
 
-A class exposes no data members: give access through member functions. A struct holds only public data, for example `TestCase` and `RunConfig`.
+A class exposes no data members: give access through member functions. A struct holds only public data, for example `TestCase` and `RunConfig`. clang-tidy checks this in part. Code review checks the rest.
 
 Declare every enum as `enum class` with an explicit base type. Use `std::uint8_t` unless the values need a larger type. Example: `enum class Kind : std::uint8_t { UNIT, PROPERTY };`.
 

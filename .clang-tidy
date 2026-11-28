@@ -22,7 +22,7 @@ Checks: >
   -bugprone-easily-swappable-parameters
 
 WarningsAsErrors: ''
-HeaderFilterRegex: '.*[/\\](include[/\\]sueve|src[/\\]include)[/\\].*'
+HeaderFilterRegex: '(^|.*[/\\])(include[/\\]sueve|src[/\\]include)[/\\].*'
 FormatStyle: file
 
 CheckOptions:
