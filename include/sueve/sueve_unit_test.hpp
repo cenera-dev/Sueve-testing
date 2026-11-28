@@ -44,6 +44,26 @@ void run_test_object() {
   ::sueve::detail::run_test(*test);
 }
 
+struct SuiteHookNames {
+  int set_up_test_suite = 0;
+  int tear_down_test_suite = 0;
+};
+
+// A name that is also in the fixture is ambiguous here. The compiler checks
+// this before access and overloads, so private and overloaded hooks are found.
+template <std::derived_from<Test> Fixture>
+class SuiteHookNameProbe : public Fixture, public SuiteHookNames {};
+
+template <std::derived_from<Test> Fixture>
+constexpr bool names_set_up_hook() {
+  return !requires { &SuiteHookNameProbe<Fixture>::set_up_test_suite; };
+}
+
+template <std::derived_from<Test> Fixture>
+constexpr bool names_tear_down_hook() {
+  return !requires { &SuiteHookNameProbe<Fixture>::tear_down_test_suite; };
+}
+
 // Derives from the fixture, so protected suite hooks are found too.
 template <std::derived_from<Test> Fixture>
 class SuiteHookFinder : public Fixture {
@@ -54,10 +74,14 @@ class SuiteHookFinder : public Fixture {
 
  private:
   static constexpr HookFn set_up_hook() {
-    if constexpr (requires { &SuiteHookFinder::set_up_test_suite; }) {
+    if constexpr (names_set_up_hook<Fixture>()) {
       static_assert(
-          requires { HookFn{&SuiteHookFinder::set_up_test_suite}; },
-          "set_up_test_suite() must be a static void function");
+          requires {
+            &SuiteHookFinder::set_up_test_suite;
+            HookFn{&SuiteHookFinder::set_up_test_suite};
+          },
+          "set_up_test_suite() must be one static void function without "
+          "parameters, public or protected");
       return &SuiteHookFinder::set_up_test_suite;
     } else {
       return nullptr;
@@ -65,10 +89,14 @@ class SuiteHookFinder : public Fixture {
   }
 
   static constexpr HookFn tear_down_hook() {
-    if constexpr (requires { &SuiteHookFinder::tear_down_test_suite; }) {
+    if constexpr (names_tear_down_hook<Fixture>()) {
       static_assert(
-          requires { HookFn{&SuiteHookFinder::tear_down_test_suite}; },
-          "tear_down_test_suite() must be a static void function");
+          requires {
+            &SuiteHookFinder::tear_down_test_suite;
+            HookFn{&SuiteHookFinder::tear_down_test_suite};
+          },
+          "tear_down_test_suite() must be one static void function without "
+          "parameters, public or protected");
       return &SuiteHookFinder::tear_down_test_suite;
     } else {
       return nullptr;
