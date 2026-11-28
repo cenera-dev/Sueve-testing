@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <iterator>
 #include <list>
+#include <ranges>
 #include <source_location>
 #include <span>
 #include <string>
@@ -37,6 +38,7 @@ struct ContextState {
   bool sending_failure = false;
   bool nested = false;
   std::list<Failure> suppressed_failures;
+  std::size_t recorded_fatal_failures = 0;
 };
 
 }  // namespace detail
@@ -64,6 +66,12 @@ std::span<const Failure> current_failures(const ContextState& state) {
     return state.suite.failures;
   }
   return state.active.result.failures;
+}
+
+template <std::ranges::input_range Failures>
+std::size_t fatal_count(const Failures& failures) {
+  return static_cast<std::size_t>(
+      std::ranges::count_if(failures, &Failure::fatal));
 }
 
 Failure make_failure(const std::source_location& location, bool fatal,
@@ -134,6 +142,9 @@ void record_suite_failure(ContextState& state, Failure failure) {
 }
 
 void record_failure(ContextState& state, Failure failure) {
+  if (failure.fatal) {
+    ++state.recorded_fatal_failures;
+  }
   if (in_test_case(state)) {
     record_test_failure(state, std::move(failure));
     return;
@@ -190,11 +201,14 @@ bool has_fatal_failure() {
 }
 
 std::size_t fatal_failure_count() {
-  return static_cast<std::size_t>(std::ranges::count_if(
-      current_failures(context_state()), &Failure::fatal));
+  return fatal_count(current_failures(context_state()));
 }
 
 namespace detail {
+
+std::size_t recorded_fatal_failures() {
+  return context_state().recorded_fatal_failures;
+}
 
 RunScope::RunScope(EarlierFailures earlier) : _states(context_states()) {
   ContextState& outer = _states.back();
@@ -208,7 +222,11 @@ RunScope::RunScope(EarlierFailures earlier) : _states(context_states()) {
 
 RunScope::~RunScope() {
   const auto ended = std::prev(_states.end());
-  std::list<Failure>& unsent = std::prev(ended)->run_level_failures;
+  ContextState& outer = *std::prev(ended);
+  // The outer context already counts the failures that this run took from it.
+  outer.recorded_fatal_failures += std::min(
+      ended->recorded_fatal_failures, fatal_count(ended->run_level_failures));
+  std::list<Failure>& unsent = outer.run_level_failures;
   unsent.splice(unsent.end(), ended->run_level_failures);
   _states.pop_back();
 }

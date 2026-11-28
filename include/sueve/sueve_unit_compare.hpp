@@ -254,9 +254,9 @@ CheckResult check_that(std::string_view value_expression, const T& value,
 template <std::invocable Statement>
 CheckResult check_no_fatal_failure(std::string_view statement_text,
                                    const Statement& statement) {
-  const std::size_t count_before = fatal_failure_count();
+  const std::size_t count_before = recorded_fatal_failures();
   statement();
-  if (fatal_failure_count() == count_before) {
+  if (recorded_fatal_failures() == count_before) {
     return passed_check();
   }
   return fatal_failure_added(statement_text);

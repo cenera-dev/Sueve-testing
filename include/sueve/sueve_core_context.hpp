@@ -16,6 +16,14 @@ SUEVE_API void report_skip(const std::source_location& location,
 SUEVE_API bool has_fatal_failure();
 SUEVE_API std::size_t fatal_failure_count();
 
+namespace detail {
+
+// Unlike fatal_failure_count(), it also counts the run-level failures and never
+// goes down in one context.
+SUEVE_API std::size_t recorded_fatal_failures();
+
+}  // namespace detail
+
 }  // namespace sueve
 
 #endif  // SUEVE_CORE_CONTEXT_HPP
