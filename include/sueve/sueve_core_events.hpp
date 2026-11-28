@@ -73,7 +73,8 @@ class Reporter {
   virtual void on_run_level_failure([[maybe_unused]] const Failure& failure) {}
   virtual void on_test_end([[maybe_unused]] const TestResult& result) {}
   virtual void on_suite_end([[maybe_unused]] const SuiteResult& suite) {}
-  virtual void on_iteration_end([[maybe_unused]] int iteration) {}
+  virtual void on_iteration_end([[maybe_unused]] int iteration,
+                                [[maybe_unused]] const RunSummary& summary) {}
   virtual void on_run_end([[maybe_unused]] const RunSummary& summary) {}
   virtual void on_warning([[maybe_unused]] std::string_view text) {}
   virtual void on_error([[maybe_unused]] std::string_view text) {}

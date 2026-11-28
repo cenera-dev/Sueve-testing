@@ -227,15 +227,15 @@ class Runner {
       : _config(config), _host(host), _reporters(reporters) {}
 
   int run(const Plan& plan) {
-    const std::int64_t start_ns = now_ns();
     const RunInfo info = run_info(plan);
     notify(_reporters, &Reporter::on_run_start, info);
     report_run_level_failures(take_run_level_failures());
+    RunSummary summary;
     for (int index = 0; index < info.repeat; ++index) {
-      run_iteration(plan, index, info);
+      summary = run_iteration(plan, index, info);
     }
     report_run_level_failures(take_run_level_failures());
-    const RunSummary summary = run_summary(info, elapsed_ms(start_ns));
+    summary.exit_code = exit_code();
     notify(_reporters, &Reporter::on_run_end, summary);
     return summary.exit_code;
   }
@@ -250,25 +250,33 @@ class Runner {
                    .filter = _config.filter};
   }
 
-  RunSummary run_summary(const RunInfo& info, std::int64_t duration_ms) const {
-    return RunSummary{
-        .test_count = info.test_count,
-        .suite_count = info.suite_count,
-        .passed = _tally.passed,
-        .failed = _tally.failed,
-        .skipped = _tally.skipped,
-        .duration_ms = duration_ms,
-        .exit_code = _failed ? EXIT_CODE_FAILED : EXIT_CODE_PASSED};
+  int exit_code() const {
+    return _failed ? EXIT_CODE_FAILED : EXIT_CODE_PASSED;
   }
 
-  void run_iteration(const Plan& plan, int index, const RunInfo& info) {
+  RunSummary iteration_summary(const RunInfo& info,
+                               std::int64_t duration_ms) const {
+    return RunSummary{.test_count = info.test_count,
+                      .suite_count = info.suite_count,
+                      .passed = _tally.passed,
+                      .failed = _tally.failed,
+                      .skipped = _tally.skipped,
+                      .duration_ms = duration_ms,
+                      .exit_code = exit_code()};
+  }
+
+  RunSummary run_iteration(const Plan& plan, int index, const RunInfo& info) {
     const int iteration = index + 1;
+    const std::int64_t start_ns = now_ns();
     _tally = Tally{};
     notify(_reporters, &Reporter::on_iteration_start, iteration, info);
     for (const Suite& suite : iteration_plan(plan, _config, _seed, index)) {
       run_suite(suite);
     }
-    notify(_reporters, &Reporter::on_iteration_end, iteration);
+    report_run_level_failures(take_run_level_failures());
+    const RunSummary summary = iteration_summary(info, elapsed_ms(start_ns));
+    notify(_reporters, &Reporter::on_iteration_end, iteration, summary);
+    return summary;
   }
 
   void run_suite(const Suite& suite) {

@@ -38,7 +38,7 @@ class ConsoleReporter final : public Reporter {
   void on_run_level_failure(const Failure& failure) override;
   void on_test_end(const TestResult& result) override;
   void on_suite_end(const SuiteResult& suite) override;
-  void on_run_end(const RunSummary& summary) override;
+  void on_iteration_end(int iteration, const RunSummary& summary) override;
   void on_warning(std::string_view text) override;
   void on_error(std::string_view text) override;
 

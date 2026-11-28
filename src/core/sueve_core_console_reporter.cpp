@@ -203,7 +203,8 @@ void ConsoleReporter::on_suite_end(const SuiteResult& suite) {
   write("\n");
 }
 
-void ConsoleReporter::on_run_end(const RunSummary& summary) {
+void ConsoleReporter::on_iteration_end([[maybe_unused]] int iteration,
+                                       const RunSummary& summary) {
   write_tagged_line(Tag::RUN_BOUNDARY,
                     tests_from_suites(summary.test_count, summary.suite_count) +
                         " ran." +
