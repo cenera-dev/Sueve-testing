@@ -64,6 +64,13 @@ bool within_max_ulps(Float a, Float b) {
   return distance <= MAX_ULPS;
 }
 
+bool within_abs_error(double a, double b, double abs_error) {
+  if (std::isnan(abs_error)) {
+    return false;
+  }
+  return a == b || std::abs(a - b) <= abs_error;
+}
+
 CheckResult equality_failure(const Operand& a, const Operand& b) {
   std::string message = "Expected equality of these values:";
   append_operand(message, a);
@@ -168,8 +175,7 @@ CheckResult check_near(std::string_view a_expression,
                        std::string_view b_expression,
                        std::string_view abs_error_expression, double a,
                        double b, double abs_error) {
-  const double difference = std::abs(a - b);
-  if (difference <= abs_error) {
+  if (within_abs_error(a, b, abs_error)) {
     return passed_check();
   }
   std::string message = "The difference between ";
@@ -177,7 +183,7 @@ CheckResult check_near(std::string_view a_expression,
   message += " and ";
   message += b_expression;
   message += " is ";
-  message += printed_value(difference);
+  message += printed_value(std::abs(a - b));
   message += ", which exceeds ";
   message += abs_error_expression;
   message += ", where\n";
