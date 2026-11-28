@@ -10,4 +10,5 @@ sueve_add_module(sueve_host
     SOURCES
         ${sueve_host_std_sources}
         ${sueve_host_platform_sources}
-    HEADERS)
+    HEADERS
+        ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_host.hpp)
