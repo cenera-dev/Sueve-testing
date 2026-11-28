@@ -53,6 +53,8 @@ Modules: `core`, `unit`, `host`, `main`, `bench`, `property`, `chaos`, `report`.
 
 A class exposes no data members: give access through member functions. A struct holds only public data, for example `TestCase` and `RunConfig`.
 
+Declare every enum as `enum class` with an explicit base type. Use `std::uint8_t` unless the values need a larger type. Example: `enum class Kind : std::uint8_t { UNIT, PROPERTY };`.
+
 Header guard = file name in upper case, dot replaced by underscore:
 
 ```cpp
