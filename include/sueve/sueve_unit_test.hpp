@@ -1,0 +1,128 @@
+#ifndef SUEVE_UNIT_TEST_HPP
+#define SUEVE_UNIT_TEST_HPP
+
+#include <concepts>
+#include <memory>
+#include <source_location>
+
+#include "sueve/sueve_core_export.hpp"
+#include "sueve/sueve_core_registry.hpp"
+#include "sueve/sueve_core_test_case.hpp"
+
+namespace sueve {
+
+class Test;
+
+namespace detail {
+
+SUEVE_API void run_test(Test& test);
+
+}  // namespace detail
+
+class Test {
+ public:
+  virtual ~Test() = default;
+  Test(const Test&) = delete;
+  Test& operator=(const Test&) = delete;
+
+ protected:
+  Test() = default;
+  virtual void set_up() {}
+  virtual void tear_down() {}
+
+ private:
+  virtual void body() = 0;
+
+  friend void detail::run_test(Test& test);
+};
+
+namespace detail {
+
+template <std::derived_from<Test> Fixture>
+void run_test_object() {
+  const auto test = std::make_unique<Fixture>();
+  run_test(*test);
+}
+
+// Derives from the fixture, so protected suite hooks are found too.
+template <std::derived_from<Test> Fixture>
+class SuiteHookFinder : public Fixture {
+ public:
+  static constexpr SuiteHooks hooks() {
+    return {.set_up = set_up_hook(), .tear_down = tear_down_hook()};
+  }
+
+ private:
+  static constexpr HookFn set_up_hook() {
+    if constexpr (requires { &SuiteHookFinder::set_up_test_suite; }) {
+      static_assert(
+          requires { HookFn{&SuiteHookFinder::set_up_test_suite}; },
+          "set_up_test_suite() must be a static void function");
+      return &SuiteHookFinder::set_up_test_suite;
+    } else {
+      return nullptr;
+    }
+  }
+
+  static constexpr HookFn tear_down_hook() {
+    if constexpr (requires { &SuiteHookFinder::tear_down_test_suite; }) {
+      static_assert(
+          requires { HookFn{&SuiteHookFinder::tear_down_test_suite}; },
+          "tear_down_test_suite() must be a static void function");
+      return &SuiteHookFinder::tear_down_test_suite;
+    } else {
+      return nullptr;
+    }
+  }
+};
+
+template <std::derived_from<Test> Fixture>
+constexpr SuiteHooks suite_hooks_of() {
+  return SuiteHookFinder<Fixture>::hooks();
+}
+
+template <std::derived_from<Test> Fixture>
+const void* fixture_id_of() {
+  // Writable on purpose: the linker can fold identical read-only data
+  // (MSVC /OPT:ICF), which would give two fixtures the same address.
+  static char tag = 0;
+  return &tag;
+}
+
+}  // namespace detail
+
+}  // namespace sueve
+
+#define SUEVE_TEST(suite_name, test_name) \
+  SUEVE_DETAIL_TEST(suite_name, test_name, ::sueve::Test)
+#define SUEVE_TEST_F(fixture, test_name) \
+  SUEVE_DETAIL_TEST(fixture, test_name, fixture)
+
+#define SUEVE_DETAIL_TEST(suite_name, test_name, base)             \
+  class suite_name##_##test_name##_SueveTest final : public base { \
+   public:                                                         \
+    static void run_case() {                                       \
+      ::sueve::detail::run_test_object<                            \
+          suite_name##_##test_name##_SueveTest>();                 \
+    }                                                              \
+                                                                   \
+   private:                                                        \
+    void body() override;                                          \
+    /* NOLINTNEXTLINE(bugprone-throwing-static-initialization) */  \
+    static inline const bool _registered = ::sueve::register_test( \
+        {.kind = ::sueve::Kind::UNIT,                              \
+         .suite = #suite_name,                                     \
+         .name = #test_name,                                       \
+         .location = ::std::source_location::current(),            \
+         .run = &run_case,                                         \
+         .suite_hooks = ::sueve::detail::suite_hooks_of<base>(),   \
+         .fixture_id = ::sueve::detail::fixture_id_of<base>()});   \
+  };                                                               \
+  void suite_name##_##test_name##_SueveTest::body()
+
+#ifndef SUEVE_NO_SHORT_MACROS
+#define TEST(suite_name, test_name) SUEVE_TEST(suite_name, test_name)
+#define TEST_F(fixture, test_name) SUEVE_TEST_F(fixture, test_name)
+#endif
+
+#endif  // SUEVE_UNIT_TEST_HPP
