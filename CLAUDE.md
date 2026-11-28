@@ -82,7 +82,7 @@ cmake --build --preset release   # build Release
 
 - Use the presets in `CMakePresets.json`. Do not pass generator or compiler flags by hand.
 - Find tool locations on this machine yourself (for example `where`, or `vswhere` for Visual Studio and its Clang tools). Do not write machine-specific paths into committed files.
-- `.claude/settings.json` allows the build, check and git commands without a prompt, and denies `git push`.
+- `.claude/settings.json` allows the build, check and git commands without a prompt. It denies `git push` and `cmake -E`.
 - The `clang-tidy` preset uses Ninja + clang-cl only to make `compile_commands.json` for clang-tidy. Do not use it to build.
 - Sometimes build with the `ClangCL` toolset to find portability problems.
 
