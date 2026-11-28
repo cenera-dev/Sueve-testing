@@ -66,3 +66,10 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Private, never committed
+spec/
+reports/
+
+# Personal Claude Code settings
+.claude/settings.local.json

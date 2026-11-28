@@ -1,0 +1,166 @@
+# CLAUDE.md — sueve
+
+sueve is a C++20 testing library for a game engine. It has a GTest-like API, benchmarks, coloured console output and HTML reports.
+
+## 1. Start here
+
+1. Read `spec/sueve_spec.md` (foundations) and `spec/sueve_phase1_spec.md` (current phase) before you do any work. The specs are the source of truth.
+   `spec/` and `reports/` are git-ignored, so they exist only in the main checkout: `C:\workplace\Sueve-testing`. From a worktree, use that path.
+2. Read `spec/progress.md`. It shows the current step, the claimed steps and the held reviews.
+3. Do not commit `spec/` or `reports/`. Both are in `.gitignore`.
+4. Do not copy spec text into the repository, `docs/` or commit messages.
+5. If the spec does not cover a decision, stop. Treat the change as **Human review**.
+
+## 2. Hard rules
+
+- Use C++20, CMake and the C++ standard library only. Add no third-party dependency.
+- Keep the library host-agnostic. Put OS headers only in `src/host/<platform>/`. The host module holds the host interfaces and one implementation per platform; CMake selects the platform sources. Do not add a platform `#if` in other code.
+- Use header guards. Do not use `#pragma once`.
+- Keep macros thin. Put the logic in ordinary functions.
+- Make the library work with exceptions and RTTI turned off. `ASSERT_*` stops a test with `return`. Do not use `throw`, `dynamic_cast` or `typeid` in the library.
+- Run test cases on one thread (phase 1).
+- Treat a comment as a failure to express intent in code (Clean Code). Use names, small functions and types first. Write a comment only when the code cannot show the intent: a non-obvious reason, a warning of consequences, or a tool directive (`NOLINT`). Do not restate code, keep commented-out code or write change logs. Closing comments for namespaces and header guards stay (tooling requires them).
+- Do not weaken a check (`NOLINT`, disabled warning, removed or skipped test) without Human review.
+
+## 3. Repository layout
+
+```
+include/sueve/          public API headers (flat)
+src/include/<module>/   private headers
+src/<module>/           sources (.cpp)
+src/host/<platform>/    host implementations (only place for OS headers)
+test/<module>/          self-tests
+docs/                   public documentation (STE)
+tools/                  helper tools and scripts
+spec/                   private spec       (git-ignored)
+reports/                human review files (git-ignored)
+```
+
+Modules: `core`, `unit`, `bench`, `property`, `chaos`, `report`. `fuzz` and `image` are deferred.
+
+## 4. Naming and files
+
+| Item | Style | Example |
+| --- | --- | --- |
+| Classes, structs, enums, type aliases, template parameters | CamelCase | `TestCase`, `Kind` |
+| Functions, methods, variables, parameters, concepts | snake_case | `run_all()`, `arbitrary<T>` |
+| Private and protected members | `_` + snake_case | `_registry` |
+| Enumerators, constants | UPPER_CASE | `Kind::UNIT`, `MAX_ITERATIONS` |
+| Macros | UPPER_CASE, `SUEVE_` prefix | `SUEVE_TEST` |
+| Library files | `sueve_<folder>_<name>.hpp/.cpp` | `sueve_core_discovery.hpp` |
+| Test files | `test_<module>_<name>.cpp` | `test_core_discovery.cpp` |
+
+Header guard = file name in upper case, dot replaced by underscore:
+
+```cpp
+#ifndef SUEVE_CORE_DISCOVERY_HPP
+#define SUEVE_CORE_DISCOVERY_HPP
+
+// ...
+
+#endif  // SUEVE_CORE_DISCOVERY_HPP
+```
+
+Formatting: `.clang-format` (Google style). Static analysis: `.clang-tidy`. "clang-tidy clean" means zero warnings in changed files.
+
+Check names and guards: `cmake -P tools/sueve_check_names.cmake`.
+
+## 5. Build
+
+The build uses Visual Studio 2022 (MSVC) through the CMake Visual Studio generator.
+
+Requirements: CMake 3.24 or later, Visual Studio 2022 17.6 or later, `/std:c++20`. Build output goes to `build/<preset>/`. Project version: `0.1.0`.
+
+```
+cmake --preset vs2022            # configure (Visual Studio 17 2022, x64)
+cmake --build --preset debug     # build Debug
+cmake --build --preset release   # build Release
+```
+
+- Use the presets in `CMakePresets.json`. Do not pass generator or compiler flags by hand.
+- Find tool locations on this machine yourself (for example `where`, or `vswhere` for Visual Studio and its Clang tools). Do not write machine-specific paths into committed files.
+- `.claude/settings.json` allows the build, check and git commands without a prompt, and denies `git push`.
+- The `clang-tidy` preset uses Ninja + clang-cl only to make `compile_commands.json` for clang-tidy. Do not use it to build.
+- Sometimes build with the `ClangCL` toolset to find portability problems.
+
+## 6. Workflow for each change
+
+1. Implement one small change with one purpose.
+2. Classify the change: **Low**, **Medium**, **High** or **Human review**.
+3. Build with Visual Studio: `cmake --build --preset debug`. Make sure there are no warnings.
+4. Run clang-format and clang-tidy.
+5. Check the file names and the header guards: `cmake -P tools/sueve_check_names.cmake`.
+6. Do the review steps for the level (table below).
+7. Run the Pierzu analyzer. Keep the score at 90 or more. (Skip this step until Pierzu supports C++.)
+8. Commit on your `work/` branch. Use one line: `[TAG] Description`, for example `[CORE] Add test registry`. Then bring the commit to `main` as section 8 says.
+   Tags: `[CORE]`, `[UNIT]`, `[BENCH]`, `[PROPERTY]`, `[CHAOS]`, `[REPORT]`, `[BUILD]`, `[TOOLS]`, `[DOCS]`, `[TEST]`. For a change across modules, use the main module's tag or split the change.
+
+`/code-review` and `/simplify` are the default Claude Code skills.
+
+Tell the user the level and the reason, for example: "High: modifies `sueve_core_registry.hpp` (public API)".
+
+| Level | When | Review | Simplify | Result |
+| --- | --- | --- | --- | --- |
+| Low | No behaviour change: format, comments, docs, private renames in one file, tests for existing behaviour | `/code-review low` | No | Commit |
+| Medium | Behaviour change in the private code of one module, no public header changed | `/code-review medium` | `/simplify` | Commit |
+| High | Public API additions, cross-module changes, registry, runner, assertions, events, macros, static initialization, DLL boundary, CMake targets | `/code-review high` | `/simplify` | Commit |
+| Human review | Breaking API, `results.json` schema, anything outside the spec, new dependency, OS header outside `src/host/`, tooling or convention changes, weakened checks, low confidence | `/code-review high` | `/simplify` | Hold on a separate branch |
+
+Level rules:
+
+1. The highest level that matches applies.
+2. If you are not sure, go one level up. Never go down.
+3. Until sueve runs its own tests, a behaviour change goes one level up.
+4. Split a refactor and a behaviour change into two commits.
+5. Platform code is not Human review by itself. A host implementation in `src/host/<platform>/` and its CMake platform selection (`if(WIN32)`) get their level from the normal criteria.
+
+## 7. Human review
+
+1. Use the branch `review/<module>-<topic>` (for example `review/core-registry-api`) in your worktree, not `work/`. Develop the change there. Do not merge it.
+2. Run `/simplify`, remove code smells and run `/code-review high`.
+3. Write the report `C:\workplace\Sueve-testing\reports\<yyyy-mm-dd>_<module>_<topic>.html`. Add it to Held reviews in `spec/progress.md`. Make it self-contained (inline CSS and SVG, no external scripts):
+   - For a question: what must be decided, the options and their effects.
+   - For a review: the intent, a diagram when the structure changes, the code or diff, and the code review result.
+4. Tell the user that a review is waiting. The user answers in this terminal session.
+5. Apply the decision. Then delete the report file and remove it from Held reviews.
+
+While a change waits, continue with independent steps. Stop work that depends on the held change.
+
+## 8. Agents and worktrees
+
+Several agents can work at the same time. Each agent uses its own git worktree.
+
+1. Claim a step in `C:\workplace\Sueve-testing\spec\progress.md`. Claim only a step whose dependencies are on `main`. Do not take a step that another agent claimed.
+2. Create your worktree from the main checkout:
+   `git worktree add ../Sueve-testing-<module>-<topic> -b work/<module>-<topic> main`
+3. Work, build and commit in your worktree. Keep build output in the worktree.
+4. When the step is ready: rebase onto `main`, build and check again, then go to the main checkout and run `git merge --ff-only work/<module>-<topic>`. If `main` moved, rebase and try again.
+5. If a rebase conflict is outside your step, stop. Write a Human review question.
+6. Update `spec/progress.md` after each commit to `main`. Then remove the worktree and delete the `work/` branch.
+
+Never run `git push`. The human pushes.
+
+## 9. Documentation and reports
+
+- Write all `docs/` and `reports/` content in Simplified Technical English (ASD-STE100).
+- Use short sentences: 20 words maximum for instructions, 25 for descriptions. Use active voice.
+- Use one term for one thing.
+- Show each concept with a code example that compiles.
+- Show flows, architecture and dependencies with a diagram.
+
+## 10. Current phase: bootstrap
+
+sueve cannot test itself yet. Follow the implementation order in `spec/sueve_phase1_spec.md`. Build only the bootstrap set:
+
+1. `core`: registry, discovery, run config, assertions, events, host interfaces
+2. std host and `sueve_main`
+3. `unit`: `TEST`, `TEST_F`, `EXPECT_*`, `ASSERT_*`
+4. Console reporter
+
+Until self-hosting:
+
+- Use `static_assert` and concepts for compile-time checks.
+- Keep a smoke executable with passing and failing tests. Run every smoke check and compare the output and exit codes yourself. Then write a Human review question so the user confirms the colours in a real console.
+- Add each untested file to `docs/bootstrap_debt.md`.
+
+When `unit` works, write tests for every file on the debt list. Then delete the list. After that, every behaviour change includes tests.

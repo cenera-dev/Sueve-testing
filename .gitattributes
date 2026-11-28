@@ -1,0 +1,14 @@
+# Default: normalize text files, LF in the working tree
+* text=auto eol=lf
+
+# Windows-only files keep CRLF
+*.bat               text eol=crlf
+*.cmd               text eol=crlf
+*.sln               text eol=crlf
+*.vcxproj           text eol=crlf
+*.vcxproj.filters   text eol=crlf
+
+# Binary files
+*.png   binary
+*.bmp   binary
+*.ico   binary
