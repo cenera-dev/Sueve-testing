@@ -170,6 +170,7 @@ void ConsoleReporter::on_iteration_start(int iteration, const RunInfo& info) {
 void ConsoleReporter::on_suite_start(const SuiteInfo& suite) {
   write_tagged_line(Tag::SUITE_BOUNDARY,
                     tests_from(suite.test_count, suite.name));
+  _sink->flush();
 }
 
 void ConsoleReporter::on_test_start(const TestCase& test_case) {
