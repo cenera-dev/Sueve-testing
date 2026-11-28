@@ -411,16 +411,16 @@ int run_tests(std::span<const TestCase> tests, const RunConfig& config,
     return EXIT_CODE_NO_TESTS;
   }
   const Plan plan = plan_suites(tests, Filter{config.filter});
+  if (config.list_tests) {
+    list_tests(iteration_plan(plan, config, effective_seed(config), 0),
+               host.output());
+    return EXIT_CODE_PASSED;
+  }
   if (plan.empty()) {
     const bool failed = report_pending_run_level_failures(reporters);
     const std::string warning = no_match_warning(config.filter);
     notify(reporters, &Reporter::on_warning, std::string_view{warning});
     return failed ? EXIT_CODE_FAILED : EXIT_CODE_PASSED;
-  }
-  if (config.list_tests) {
-    list_tests(iteration_plan(plan, config, effective_seed(config), 0),
-               host.output());
-    return EXIT_CODE_PASSED;
   }
   return Runner{config, host, reporters}.run(plan);
 }
