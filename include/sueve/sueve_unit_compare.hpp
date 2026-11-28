@@ -231,15 +231,23 @@ CheckResult check_no_fatal_failure(std::string_view statement_text,
   return fatal_failure_added(statement_text);
 }
 
+template <typename T>
+concept narrow_text_pointer =
+    std::is_pointer_v<T> &&
+    one_of<std::remove_const_t<std::remove_pointer_t<T>>, char, signed char,
+           unsigned char>;
+
 class Message {
  public:
   template <typename T>
   Message& operator<<(const T& value) {
-    if constexpr (c_string<T> && std::is_pointer_v<T>) {
-      _stream << (value == nullptr ? "NULL" : value);
-    } else {
-      _stream << value;
+    if constexpr (narrow_text_pointer<T>) {
+      if (value == nullptr) {
+        _stream << "NULL";
+        return *this;
+      }
     }
+    _stream << value;
     return *this;
   }
 
