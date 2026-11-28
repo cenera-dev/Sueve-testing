@@ -45,6 +45,13 @@ else()
 endif()
 add_library(sueve::sueve ALIAS sueve)
 
+# Only Windows needs import and export declarations. Other platforms export
+# all symbols of a shared library by default, so SUEVE_API stays empty there.
+if(SUEVE_BUILD_SHARED AND WIN32)
+    set_target_properties(sueve PROPERTIES DEFINE_SYMBOL SUEVE_BUILDING_DLL)
+    target_compile_definitions(sueve PUBLIC SUEVE_DLL)
+endif()
+
 set(sueve_host_dirs src/host/std src/host/${SUEVE_DEFAULT_HOST})
 list(REMOVE_DUPLICATES sueve_host_dirs)
 sueve_glob_sources(sueve_module_sources src/core src/unit)
