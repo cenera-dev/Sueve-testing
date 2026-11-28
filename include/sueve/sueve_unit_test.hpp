@@ -41,7 +41,7 @@ namespace detail {
 template <std::derived_from<Test> Fixture>
 void run_test_object() {
   const auto test = std::make_unique<Fixture>();
-  run_test(*test);
+  ::sueve::detail::run_test(*test);
 }
 
 // Derives from the fixture, so protected suite hooks are found too.
