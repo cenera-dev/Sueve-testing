@@ -36,7 +36,7 @@ spec/                   private spec       (git-ignored)
 reports/                human review files (git-ignored)
 ```
 
-Modules: `core`, `unit`, `bench`, `property`, `chaos`, `report`. `fuzz` and `image` are deferred.
+Modules: `core`, `unit`, `host`, `main`, `bench`, `property`, `chaos`, `report`. `fuzz` and `image` are deferred.
 
 ## 4. Naming and files
 
@@ -93,7 +93,7 @@ cmake --build --preset release   # build Release
 6. Do the review steps for the level (table below).
 7. Run the Pierzu analyzer. Keep the score at 90 or more. (Skip this step until Pierzu supports C++.)
 8. Commit on your `work/` branch. Use one line: `[TAG] Description`, for example `[CORE] Add test registry`. Then bring the commit to `main` as section 8 says.
-   Tags: `[CORE]`, `[UNIT]`, `[BENCH]`, `[PROPERTY]`, `[CHAOS]`, `[REPORT]`, `[BUILD]`, `[TOOLS]`, `[DOCS]`, `[TEST]`. For a change across modules, use the main module's tag or split the change.
+   Tags: `[CORE]`, `[UNIT]`, `[HOST]`, `[MAIN]`, `[BENCH]`, `[PROPERTY]`, `[CHAOS]`, `[REPORT]`, `[BUILD]`, `[TOOLS]`, `[DOCS]`, `[TEST]`. For a change across modules, use the main module's tag or split the change.
 
 `/code-review` and `/simplify` are the default Claude Code skills.
 
