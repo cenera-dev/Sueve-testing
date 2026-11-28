@@ -98,6 +98,7 @@ cmake --build --preset release   # build Release
 7. Run the Pierzu analyzer. Keep the score at 90 or more. (Skip this step until Pierzu supports C++.)
 8. Commit on your `work/` branch. Use one line: `[TAG] Description`, for example `[CORE] Add test registry`. Then bring the commit to `main` as section 8 says.
    Tags: `[CORE]`, `[UNIT]`, `[HOST]`, `[MAIN]`, `[BENCH]`, `[PROPERTY]`, `[CHAOS]`, `[REPORT]`, `[BUILD]`, `[TOOLS]`, `[DOCS]`, `[TEST]`. For a change across modules, use the main module's tag or split the change.
+9. Delete the temporary files and folders that you made for the change: probe sources, sample trees, extra build folders, scratch scripts. Do this when you no longer need them, at the latest before you report the change. Do not delete the folders that a held review branch still needs.
 
 `/code-review` and `/simplify` are the default Claude Code skills.
 
