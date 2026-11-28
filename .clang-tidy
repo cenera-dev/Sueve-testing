@@ -51,6 +51,7 @@ CheckOptions:
   readability-identifier-naming.StaticConstantCase: UPPER_CASE
   readability-identifier-naming.ClassConstantCase: UPPER_CASE
   readability-identifier-naming.ConstexprVariableCase: UPPER_CASE
+  readability-identifier-naming.LocalConstexprVariableCase: lower_case
   readability-identifier-naming.EnumConstantCase: UPPER_CASE
   readability-identifier-naming.LocalConstantCase: lower_case
   readability-identifier-naming.ConstantParameterCase: lower_case
