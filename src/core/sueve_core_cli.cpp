@@ -78,17 +78,19 @@ bool parse_number(std::string_view text, Number& number) {
   return !text.empty() && error == std::errc{} && end == last;
 }
 
-std::string_view trim_spaces(std::string_view text) {
-  const std::size_t first = text.find_first_not_of(' ');
+constexpr std::string_view BLANK_CHARACTERS = " \t\r\n";
+
+std::string_view trim_blanks(std::string_view text) {
+  const std::size_t first = text.find_first_not_of(BLANK_CHARACTERS);
   if (first == std::string_view::npos) {
     return {};
   }
-  const std::size_t last = text.find_last_not_of(' ');
+  const std::size_t last = text.find_last_not_of(BLANK_CHARACTERS);
   return text.substr(first, last - first + 1);
 }
 
 bool parse_filter(std::string_view value, RunConfig& config) {
-  const std::string_view filter = trim_spaces(value);
+  const std::string_view filter = trim_blanks(value);
   if (!is_valid_filter(filter)) {
     return false;
   }
