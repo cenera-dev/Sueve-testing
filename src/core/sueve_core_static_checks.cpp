@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "sueve/sueve_core_events.hpp"
+#include "sueve/sueve_core_matcher.hpp"
 #include "sueve/sueve_core_printer.hpp"
 #include "sueve/sueve_core_run_config.hpp"
 
@@ -127,6 +128,37 @@ static_assert(PRINT_RULE<std::map<int, int>> == PrintRule::RANGE);
 static_assert(PRINT_RULE<TriviallyCopyable> == PrintRule::FALLBACK);
 static_assert(PRINT_RULE<int TriviallyCopyable::*> == PrintRule::FALLBACK);
 static_assert(PRINT_RULE<NotTriviallyCopyable> == PrintRule::FALLBACK);
+
+struct IntMatcher {
+  bool matches(int value) const;
+  void describe(std::ostream& os) const;
+};
+
+struct MatcherWithoutDescribe {
+  bool matches(int value) const;
+};
+
+struct MatcherWithoutMatches {
+  void describe(std::ostream& os) const;
+};
+
+struct MatcherWithVoidMatches {
+  void matches(int value) const;
+  void describe(std::ostream& os) const;
+};
+
+struct MatcherWithMutableMatches {
+  bool matches(int value);
+  void describe(std::ostream& os) const;
+};
+
+static_assert(matcher<IntMatcher, int>);
+static_assert(matcher<IntMatcher, std::int16_t>);
+static_assert(!matcher<IntMatcher, std::string>);
+static_assert(!matcher<MatcherWithoutDescribe, int>);
+static_assert(!matcher<MatcherWithoutMatches, int>);
+static_assert(!matcher<MatcherWithVoidMatches, int>);
+static_assert(!matcher<MatcherWithMutableMatches, int>);
 
 }  // namespace
 

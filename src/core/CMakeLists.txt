@@ -14,6 +14,7 @@ sueve_add_module(sueve_core
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_context.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_entry.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_events.hpp
+        ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_matcher.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_printer.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_registry.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_run_config.hpp
