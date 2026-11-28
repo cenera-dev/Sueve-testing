@@ -39,6 +39,8 @@ struct TestResult {
   TestStatus status = TestStatus::PASSED;
   std::vector<Failure> failures;
   std::string skip_reason;
+  std::string_view skip_file;
+  std::uint_least32_t skip_line = 0;
   std::int64_t duration_ms = 0;
 };
 

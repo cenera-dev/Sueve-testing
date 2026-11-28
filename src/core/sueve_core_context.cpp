@@ -17,7 +17,7 @@ namespace {
 
 struct ActiveTest {
   std::span<Reporter* const> reporters;
-  detail::TestOutcome outcome;
+  TestResult result;
   bool skipped = false;
 };
 
@@ -32,7 +32,7 @@ ContextState& context_state() {
 }
 
 bool in_test_case(const ContextState& state) {
-  return state.active.outcome.result.test_case != nullptr;
+  return state.active.result.test_case != nullptr;
 }
 
 Failure make_failure(const std::source_location& location, bool fatal,
@@ -45,12 +45,12 @@ Failure make_failure(const std::source_location& location, bool fatal,
 
 void notify_failure(const ActiveTest& active, const Failure& failure) {
   for (Reporter* reporter : active.reporters) {
-    reporter->on_assertion_failed(*active.outcome.result.test_case, failure);
+    reporter->on_assertion_failed(*active.result.test_case, failure);
   }
 }
 
 TestStatus final_status(const ActiveTest& active) {
-  if (!active.outcome.result.failures.empty()) {
+  if (!active.result.failures.empty()) {
     return TestStatus::FAILED;
   }
   return active.skipped ? TestStatus::SKIPPED : TestStatus::PASSED;
@@ -68,7 +68,7 @@ void report_failure(const std::source_location& location, bool fatal,
   }
   // A reporter may report again, which can reallocate the failure list.
   const Failure notified = failure;
-  state.active.outcome.result.failures.push_back(std::move(failure));
+  state.active.result.failures.push_back(std::move(failure));
   notify_failure(state.active, notified);
 }
 
@@ -78,12 +78,13 @@ void report_skip(const std::source_location& location, std::string reason) {
     return;
   }
   state.active.skipped = true;
-  state.active.outcome.skip_location = location;
-  state.active.outcome.result.skip_reason = std::move(reason);
+  state.active.result.skip_reason = std::move(reason);
+  state.active.result.skip_file = location.file_name();
+  state.active.result.skip_line = location.line();
 }
 
 bool has_fatal_failure() {
-  return std::ranges::any_of(context_state().active.outcome.result.failures,
+  return std::ranges::any_of(context_state().active.result.failures,
                              &Failure::fatal);
 }
 
@@ -91,16 +92,16 @@ namespace detail {
 
 void begin_test_case(const TestCase& test_case,
                      std::span<Reporter* const> reporters) {
-  context_state().active = ActiveTest{
-      .reporters = reporters, .outcome = {.result = {.test_case = &test_case}}};
+  context_state().active =
+      ActiveTest{.reporters = reporters, .result = {.test_case = &test_case}};
 }
 
 bool is_skipped() { return context_state().active.skipped; }
 
-TestOutcome end_test_case() {
+TestResult end_test_case() {
   ActiveTest finished = std::exchange(context_state().active, ActiveTest{});
-  finished.outcome.result.status = final_status(finished);
-  return std::move(finished.outcome);
+  finished.result.status = final_status(finished);
+  return std::move(finished.result);
 }
 
 std::span<const Failure> run_level_failures() {
