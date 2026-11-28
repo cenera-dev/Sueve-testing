@@ -76,5 +76,5 @@ Testing/
 
 # Visual Studio and CMake user files
 .vs/
-out/
+/out/
 CMakeUserPresets.json
