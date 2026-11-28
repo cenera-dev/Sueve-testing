@@ -4,6 +4,7 @@ project(sueve VERSION 0.1.0 LANGUAGES CXX)
 
 option(SUEVE_BUILD_SHARED "Build sueve as a shared library" OFF)
 option(SUEVE_BUILD_TESTS  "Build the sueve self-tests"     ON)
+option(SUEVE_EXCEPTIONS   "Build sueve with exceptions and RTTI" ON)
 
 set(CMAKE_CXX_EXTENSIONS OFF)
 
@@ -16,6 +17,7 @@ if(PROJECT_IS_TOP_LEVEL)
 endif()
 
 include("${PROJECT_SOURCE_DIR}/cmake/sueve_module.cmake")
+sueve_remove_inherited_exception_flags()
 
 set(SUEVE_PUBLIC_INCLUDE_DIR  "${PROJECT_SOURCE_DIR}/include")
 set(SUEVE_PRIVATE_INCLUDE_DIR "${PROJECT_SOURCE_DIR}/src/include")
@@ -30,6 +32,7 @@ add_library(sueve::sueve ALIAS sueve)
 if(SUEVE_BUILD_SHARED)
     target_compile_definitions(sueve INTERFACE SUEVE_DLL)
 endif()
+sueve_target_exception_usage(sueve)
 
 target_compile_features(sueve INTERFACE cxx_std_20)
 target_include_directories(sueve
