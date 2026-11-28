@@ -183,11 +183,11 @@ std::size_t fatal_failure_count() {
 
 namespace detail {
 
-RunScope::RunScope() : _states(context_states()) {
+RunScope::RunScope(EarlierFailures earlier) : _states(context_states()) {
   ContextState& outer = _states.back();
   const bool nested = _states.size() > 1;
   ContextState& state = _states.emplace_back();
-  if (!nested) {
+  if (!nested && earlier == EarlierFailures::TAKE) {
     state.run_level_failures.swap(outer.run_level_failures);
   }
 }

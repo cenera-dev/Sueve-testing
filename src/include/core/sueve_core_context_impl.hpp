@@ -1,6 +1,7 @@
 #ifndef SUEVE_CORE_CONTEXT_IMPL_HPP
 #define SUEVE_CORE_CONTEXT_IMPL_HPP
 
+#include <cstdint>
 #include <list>
 #include <span>
 #include <vector>
@@ -12,11 +13,14 @@ namespace sueve::detail {
 
 struct ContextState;
 
+// KEEP leaves the failures from before the run for the next run.
+enum class EarlierFailures : std::uint8_t { TAKE, KEEP };
+
 // A run inside another run gets its own context. The outer context is current
 // again when the scope ends.
 class RunScope {
  public:
-  RunScope();
+  explicit RunScope(EarlierFailures earlier);
   ~RunScope();
   RunScope(const RunScope&) = delete;
   RunScope& operator=(const RunScope&) = delete;

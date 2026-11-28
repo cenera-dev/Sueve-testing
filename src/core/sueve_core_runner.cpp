@@ -399,9 +399,7 @@ std::string invalid_filter_error(std::string_view filter) {
 }
 
 int stop_at_invalid_filter(const RunConfig& config, Reporters reporters) {
-  if (!config.list_tests) {
-    send_run_level_failures(reporters);
-  }
+  send_run_level_failures(reporters);
   const std::string error = invalid_filter_error(config.filter);
   notify(reporters, &Reporter::on_error, std::string_view{error});
   return EXIT_CODE_USAGE_ERROR;
@@ -411,7 +409,8 @@ int stop_at_invalid_filter(const RunConfig& config, Reporters reporters) {
 
 int run_tests(std::span<const TestCase> tests, const RunConfig& config,
               Host& host, std::span<Reporter* const> reporters) {
-  const RunScope run_scope;
+  const RunScope run_scope(config.list_tests ? EarlierFailures::KEEP
+                                             : EarlierFailures::TAKE);
   if (!is_valid_filter(config.filter)) {
     return stop_at_invalid_filter(config, reporters);
   }
