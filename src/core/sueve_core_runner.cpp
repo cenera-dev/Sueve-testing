@@ -238,7 +238,8 @@ class Runner {
     report_run_level_failures();
     summary.exit_code = exit_code();
     notify(_reporters, &Reporter::on_run_end, summary);
-    return summary.exit_code;
+    report_run_level_failures();
+    return exit_code();
   }
 
  private:
