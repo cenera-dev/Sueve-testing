@@ -98,7 +98,8 @@ bool is_nan(const T& value) {
 
 template <Comparison C, typename A, typename B>
 bool values_compare(const A& a, const B& b) {
-  if constexpr (std::is_arithmetic_v<A> && std::is_arithmetic_v<B>) {
+  if constexpr (std::is_arithmetic_v<A> && std::is_arithmetic_v<B> &&
+                !integer_pair<A, B>) {
     if (detail::is_nan(a) || detail::is_nan(b)) {
       return C == Comparison::NE;
     }
