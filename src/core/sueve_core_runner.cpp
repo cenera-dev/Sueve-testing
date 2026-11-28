@@ -267,13 +267,13 @@ class Runner {
     return _failed ? EXIT_CODE_FAILED : EXIT_CODE_PASSED;
   }
 
-  RunSummary iteration_summary(const RunInfo& info,
-                               std::int64_t duration_ms) const {
+  RunSummary take_iteration_summary(const RunInfo& info,
+                                    std::int64_t duration_ms) {
     return RunSummary{.test_count = info.test_count,
                       .suite_count = info.suite_count,
                       .passed = _tally.passed,
-                      .failed = _tally.failed,
-                      .skipped = _tally.skipped,
+                      .failed = std::move(_tally.failed),
+                      .skipped = std::move(_tally.skipped),
                       .duration_ms = duration_ms,
                       .exit_code = exit_code()};
   }
@@ -287,7 +287,7 @@ class Runner {
       run_suite(suite);
     }
     report_run_level_failures();
-    const RunSummary summary = iteration_summary(info, elapsed_ms(start_ns));
+    RunSummary summary = take_iteration_summary(info, elapsed_ms(start_ns));
     notify(_reporters, &Reporter::on_iteration_end, iteration, summary);
     return summary;
   }
