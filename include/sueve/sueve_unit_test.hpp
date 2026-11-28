@@ -99,6 +99,7 @@ const void* fixture_id_of() {
   SUEVE_DETAIL_TEST(fixture, test_name, fixture)
 
 #define SUEVE_DETAIL_TEST(suite_name, test_name, base)             \
+  /* NOLINTNEXTLINE(bugprone-macro-parentheses) */                 \
   class suite_name##_##test_name##_SueveTest final : public base { \
    public:                                                         \
     static void run_case() {                                       \
