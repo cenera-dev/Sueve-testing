@@ -97,10 +97,21 @@ void add_mixed_fixture_errors(std::span<const TestCase> tests,
   }
 }
 
+void add_missing_run_errors(std::span<const TestCase> tests,
+                            std::vector<std::string>& errors) {
+  for (const TestCase& test_case : tests) {
+    if (test_case.run == nullptr) {
+      errors.push_back(concat("The test '", test_case.suite, ".",
+                              test_case.name, "' has no run function."));
+    }
+  }
+}
+
 std::vector<std::string> registration_errors(std::span<const TestCase> tests) {
   std::vector<std::string> errors;
   add_duplicate_name_errors(tests, errors);
   add_mixed_fixture_errors(tests, errors);
+  add_missing_run_errors(tests, errors);
   return errors;
 }
 
