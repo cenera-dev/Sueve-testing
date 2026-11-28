@@ -239,7 +239,7 @@ class Runner {
     notify(_reporters, &Reporter::on_run_start, info);
     report_run_level_failures();
     RunSummary summary;
-    for (int index = 0; index < info.repeat; ++index) {
+    for (int index = 0; index < info.repeat && !_fail_fast_stopped; ++index) {
       summary = run_iteration(plan, index, info);
     }
     report_run_level_failures();
