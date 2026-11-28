@@ -5,12 +5,14 @@ set(sueve_host_platform_headers)
 if(WIN32)
     list(APPEND sueve_host_platform_sources
         windows/sueve_host_windows.cpp
-        windows/sueve_host_windows_default.cpp)
+        windows/sueve_host_windows_default.cpp
+        windows/sueve_host_windows_environment.cpp)
     list(APPEND sueve_host_platform_headers
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_host_windows.hpp)
 else()
     list(APPEND sueve_host_platform_sources
-        std/sueve_host_std_default.cpp)
+        std/sueve_host_std_default.cpp
+        std/sueve_host_std_environment.cpp)
 endif()
 
 sueve_add_module(sueve_host
@@ -20,6 +22,7 @@ sueve_add_module(sueve_host
     HEADERS
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_host.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_host_std.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/host/sueve_host_environment.hpp
         ${sueve_host_platform_headers})
 
 if(WIN32)
