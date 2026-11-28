@@ -219,6 +219,11 @@ void begin_test_case(const TestCase& test_case,
       ActiveTest{.reporters = reporters, .result = {.test_case = &test_case}};
 }
 
+void copy_run_level_failures_for_outer_context() {
+  ContextState& state = context_state();
+  suppress(state, state.run_level_failures);
+}
+
 std::list<Failure> take_suppressed_failures() {
   return std::exchange(context_state().suppressed_failures, {});
 }

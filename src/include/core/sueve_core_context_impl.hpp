@@ -29,8 +29,13 @@ class RunScope {
   std::list<ContextState>& _states;
 };
 
-// Failures of a nested run that got no event, because a reporter caused them
-// while it handled a failure. A run that is not nested keeps none.
+// The outer context gets these failures too when a nested run ends. It is for
+// a run whose exit code does not show them.
+void copy_run_level_failures_for_outer_context();
+
+// Failures of a nested run for the outer context: the copied ones, and those
+// that got no event because a reporter caused them while it handled a failure.
+// A run that is not nested keeps none.
 std::list<Failure> take_suppressed_failures();
 void record_failures(const std::list<Failure>& failures);
 

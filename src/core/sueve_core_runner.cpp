@@ -385,10 +385,15 @@ class Runner {
 
 using MessageEvent = void (Reporter::*)(std::string_view);
 
+enum class FailureInCode : std::uint8_t { SHOWN, HIDDEN };
+
 bool notify_early_stop(Reporters reporters, MessageEvent event,
-                       std::string_view message) {
+                       std::string_view message, FailureInCode in_code) {
   const bool failed_before = send_run_level_failures(reporters);
   notify(reporters, event, message);
+  if (in_code == FailureInCode::HIDDEN) {
+    copy_run_level_failures_for_outer_context();
+  }
   const bool failed_in_event = send_run_level_failures(reporters);
   return failed_before || failed_in_event;
 }
@@ -396,7 +401,8 @@ bool notify_early_stop(Reporters reporters, MessageEvent event,
 void report_errors(Reporters reporters,
                    const std::vector<std::string>& errors) {
   for (const std::string& error : errors) {
-    notify_early_stop(reporters, &Reporter::on_error, error);
+    notify_early_stop(reporters, &Reporter::on_error, error,
+                      FailureInCode::HIDDEN);
   }
 }
 
@@ -411,7 +417,7 @@ std::string invalid_filter_error(std::string_view filter) {
 
 int stop_at_invalid_filter(const RunConfig& config, Reporters reporters) {
   notify_early_stop(reporters, &Reporter::on_error,
-                    invalid_filter_error(config.filter));
+                    invalid_filter_error(config.filter), FailureInCode::HIDDEN);
   return EXIT_CODE_USAGE_ERROR;
 }
 
@@ -427,7 +433,8 @@ int run_in_current_context(std::span<const TestCase> tests,
     return EXIT_CODE_REGISTRATION_ERROR;
   }
   if (tests.empty()) {
-    notify_early_stop(reporters, &Reporter::on_warning, NO_TESTS_WARNING);
+    notify_early_stop(reporters, &Reporter::on_warning, NO_TESTS_WARNING,
+                      FailureInCode::HIDDEN);
     return EXIT_CODE_NO_TESTS;
   }
   const Plan plan = plan_suites(tests, Filter{config.filter});
@@ -438,7 +445,8 @@ int run_in_current_context(std::span<const TestCase> tests,
   }
   if (plan.empty()) {
     const bool failed = notify_early_stop(reporters, &Reporter::on_warning,
-                                          no_match_warning(config.filter));
+                                          no_match_warning(config.filter),
+                                          FailureInCode::SHOWN);
     return failed ? EXIT_CODE_FAILED : EXIT_CODE_PASSED;
   }
   return Runner{config, host, reporters}.run(plan);
