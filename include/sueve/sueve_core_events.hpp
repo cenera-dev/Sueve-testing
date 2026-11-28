@@ -70,6 +70,7 @@ class Reporter {
   virtual void on_test_start([[maybe_unused]] const TestCase& test_case) {}
   virtual void on_assertion_failed([[maybe_unused]] const TestCase& test_case,
                                    [[maybe_unused]] const Failure& failure) {}
+  virtual void on_run_level_failure([[maybe_unused]] const Failure& failure) {}
   virtual void on_test_end([[maybe_unused]] const TestResult& result) {}
   virtual void on_suite_end([[maybe_unused]] const SuiteResult& suite) {}
   virtual void on_iteration_end([[maybe_unused]] int iteration) {}
