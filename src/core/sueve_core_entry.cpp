@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <span>
 #include <string>
 #include <utility>
@@ -94,8 +95,9 @@ std::vector<Reporter*> console_first(
   std::vector<Reporter*> reporters;
   reporters.reserve(extra_reporters.size() + 1);
   reporters.push_back(&console);
-  reporters.insert(reporters.end(), extra_reporters.begin(),
-                   extra_reporters.end());
+  std::ranges::copy_if(
+      extra_reporters, std::back_inserter(reporters),
+      [](const Reporter* reporter) { return reporter != nullptr; });
   return reporters;
 }
 
