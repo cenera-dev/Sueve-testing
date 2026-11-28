@@ -14,6 +14,7 @@ Checks: >
   modernize-*,
   performance-*,
   readability-*,
+  misc-non-private-member-variables-in-classes,
   -modernize-use-trailing-return-type,
   -modernize-use-nodiscard,
   -readability-magic-numbers,
@@ -25,6 +26,10 @@ HeaderFilterRegex: '.*[/\\](include[/\\]sueve|src[/\\]include)[/\\].*'
 FormatStyle: file
 
 CheckOptions:
+  # A class exposes no data members. A struct with only public members is plain data.
+  misc-non-private-member-variables-in-classes.IgnoreClassesWithAllMemberVariablesBeingPublic: true
+  misc-non-private-member-variables-in-classes.IgnorePublicMemberVariables: false
+
   # Types
   readability-identifier-naming.ClassCase: CamelCase
   readability-identifier-naming.StructCase: CamelCase

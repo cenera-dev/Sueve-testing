@@ -51,6 +51,8 @@ Modules: `core`, `unit`, `host`, `main`, `bench`, `property`, `chaos`, `report`.
 | Library files | `sueve_<folder>_<name>.hpp/.cpp` | `sueve_core_discovery.hpp` |
 | Test files | `test_<module>_<name>.cpp` | `test_core_discovery.cpp` |
 
+A class exposes no data members: give access through member functions. A struct holds only public data, for example `TestCase` and `RunConfig`.
+
 Header guard = file name in upper case, dot replaced by underscore:
 
 ```cpp
