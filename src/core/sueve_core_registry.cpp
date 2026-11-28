@@ -1,8 +1,12 @@
 #include "sueve/sueve_core_registry.hpp"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <list>
 #include <span>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "core/sueve_core_registry_impl.hpp"
@@ -33,18 +37,38 @@ static_assert(DEFAULT_TEST_CASE.fixture_id == nullptr);
 
 namespace detail {
 
-std::vector<TestCase>& test_registry() {
-  static std::vector<TestCase> registry;
-  return registry;
+std::list<std::vector<TestCase>>& test_registry() {
+  static std::list<std::vector<TestCase>> blocks(1);
+  return blocks;
 }
 
 }  // namespace detail
 
+namespace {
+
+constexpr std::size_t FIRST_BLOCK_CAPACITY = 64;
+
+void add_larger_block(std::list<std::vector<TestCase>>& blocks) {
+  const std::vector<TestCase>& full = blocks.back();
+  std::vector<TestCase> larger;
+  larger.reserve(std::max(FIRST_BLOCK_CAPACITY, full.size() * 2));
+  larger.assign(full.begin(), full.end());
+  blocks.push_back(std::move(larger));
+}
+
+}  // namespace
+
 bool register_test(const TestCase& test_case) {
-  detail::test_registry().push_back(test_case);
+  std::list<std::vector<TestCase>>& blocks = detail::test_registry();
+  if (blocks.back().size() == blocks.back().capacity()) {
+    add_larger_block(blocks);
+  }
+  blocks.back().push_back(test_case);
   return true;
 }
 
-std::span<const TestCase> registered_tests() { return detail::test_registry(); }
+std::span<const TestCase> registered_tests() {
+  return detail::test_registry().back();
+}
 
 }  // namespace sueve
