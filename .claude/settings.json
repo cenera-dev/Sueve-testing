@@ -27,7 +27,12 @@
     ],
     "deny": [
       "Bash(git push:*)",
-      "Bash(cmake -E:*)"
+      "Bash(cmake -E:*)",
+      "PowerShell(git push:*)",
+      "PowerShell(cmake -E:*)",
+      "Bash(git -C * push*)",
+      "Bash(git -c * push*)",
+      "PowerShell(git -C * push*)"
     ]
   }
 }
