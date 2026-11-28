@@ -8,14 +8,21 @@
 #include <vector>
 
 #include "core/sueve_core_cli.hpp"
+#include "core/sueve_core_console_reporter.hpp"
 #include "core/sueve_core_entry_impl.hpp"
+#include "core/sueve_core_runner.hpp"
 #include "host/sueve_host_environment.hpp"
+#include "sueve/sueve_core_events.hpp"
+#include "sueve/sueve_core_registry.hpp"
 #include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_host.hpp"
 
 namespace sueve {
 
 namespace {
+
+constexpr int EXIT_CODE_HELP_SHOWN = 0;
+constexpr int EXIT_CODE_USAGE_ERROR = 2;
 
 struct EntryState {
   RunConfig config;
@@ -74,6 +81,24 @@ void print_result(const detail::CliResult& result) {
   output.flush();
 }
 
+detail::ConsoleReporter make_console_reporter(const RunConfig& config,
+                                              Host& host) {
+  OutputSink& output = host.output();
+  return {output, detail::use_color(config.color, output.supports_color()),
+          detail::resolve_location_style(config.location_style,
+                                         host.default_location_style())};
+}
+
+std::vector<Reporter*> console_first(
+    Reporter& console, std::span<Reporter* const> extra_reporters) {
+  std::vector<Reporter*> reporters;
+  reporters.reserve(extra_reporters.size() + 1);
+  reporters.push_back(&console);
+  reporters.insert(reporters.end(), extra_reporters.begin(),
+                   extra_reporters.end());
+  return reporters;
+}
+
 }  // namespace
 
 InitStatus init(int& argc, char** argv, ExtraArgs extra) {
@@ -83,6 +108,26 @@ InitStatus init(int& argc, char** argv, ExtraArgs extra) {
   print_result(result);
   entry_state() = {.config = std::move(result.config), .status = result.status};
   return result.status;
+}
+
+int run_all() {
+  switch (detail::stored_init_status()) {
+    case InitStatus::HELP_SHOWN:
+      return EXIT_CODE_HELP_SHOWN;
+    case InitStatus::USAGE_ERROR:
+      return EXIT_CODE_USAGE_ERROR;
+    case InitStatus::READY:
+      break;
+  }
+  return run_all(detail::stored_run_config(), default_host());
+}
+
+int run_all(const RunConfig& config, Host& host,
+            std::span<Reporter* const> extra_reporters) {
+  detail::ConsoleReporter console = make_console_reporter(config, host);
+  const std::vector<Reporter*> reporters =
+      console_first(console, extra_reporters);
+  return detail::run_tests(registered_tests(), config, host, reporters);
 }
 
 namespace detail {
