@@ -68,8 +68,13 @@ Testing/
 .cache/
 
 # Private, never committed
-spec/
-reports/
+/spec/
+/reports/
 
 # Personal Claude Code settings
 .claude/settings.local.json
+
+# Visual Studio and CMake user files
+.vs/
+out/
+CMakeUserPresets.json
