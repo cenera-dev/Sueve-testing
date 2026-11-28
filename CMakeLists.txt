@@ -9,12 +9,15 @@ option(SUEVE_EXCEPTIONS   "Build sueve with exceptions and RTTI" ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # The test executables load sueve.dll at run time, so the shared build puts
-# all binaries in one folder. A parent project can choose its own folders.
-if(PROJECT_IS_TOP_LEVEL)
-    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/bin")
-    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib")
-    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib")
-endif()
+# all binaries in one folder. The user or a parent project can choose others.
+function(sueve_default_output_directory kind folder)
+    if(PROJECT_IS_TOP_LEVEL AND NOT DEFINED CMAKE_${kind}_OUTPUT_DIRECTORY)
+        set(CMAKE_${kind}_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/${folder}" PARENT_SCOPE)
+    endif()
+endfunction()
+sueve_default_output_directory(RUNTIME bin)
+sueve_default_output_directory(LIBRARY lib)
+sueve_default_output_directory(ARCHIVE lib)
 
 include("${PROJECT_SOURCE_DIR}/cmake/sueve_module.cmake")
 sueve_remove_inherited_exception_flags()
