@@ -7,6 +7,14 @@ option(SUEVE_BUILD_TESTS  "Build the sueve self-tests"     ON)
 
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# The test executables load sueve.dll at run time, so the shared build puts
+# all binaries in one folder. A parent project can choose its own folders.
+if(PROJECT_IS_TOP_LEVEL)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/bin")
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib")
+    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib")
+endif()
+
 include("${PROJECT_SOURCE_DIR}/cmake/sueve_module.cmake")
 
 set(SUEVE_PUBLIC_INCLUDE_DIR  "${PROJECT_SOURCE_DIR}/include")
@@ -20,17 +28,13 @@ endif()
 add_library(sueve::sueve ALIAS sueve)
 
 if(SUEVE_BUILD_SHARED)
-    set_target_properties(sueve PROPERTIES
-        DEFINE_SYMBOL SUEVE_BUILDING_DLL
-        CXX_VISIBILITY_PRESET hidden)
-    target_compile_definitions(sueve PUBLIC SUEVE_DLL)
+    target_compile_definitions(sueve INTERFACE SUEVE_DLL)
 endif()
 
-sueve_target_compile_options(sueve)
+target_compile_features(sueve INTERFACE cxx_std_20)
 target_include_directories(sueve
-    PUBLIC  $<BUILD_INTERFACE:${SUEVE_PUBLIC_INCLUDE_DIR}>
-            $<INSTALL_INTERFACE:include>
-    PRIVATE ${SUEVE_PRIVATE_INCLUDE_DIR})
+    INTERFACE $<BUILD_INTERFACE:${SUEVE_PUBLIC_INCLUDE_DIR}>
+              $<INSTALL_INTERFACE:include>)
 
 add_subdirectory(src/core)
 add_subdirectory(src/unit)
