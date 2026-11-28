@@ -31,6 +31,7 @@ add_library(sueve::sueve ALIAS sueve)
 
 if(SUEVE_BUILD_SHARED)
     target_compile_definitions(sueve INTERFACE SUEVE_DLL)
+    set_target_properties(sueve PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS OFF)
 endif()
 sueve_target_exception_usage(sueve)
 
