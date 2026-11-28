@@ -1,0 +1,402 @@
+#include "core/sueve_core_runner.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <random>
+#include <set>
+#include <source_location>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "core/sueve_core_config.hpp"
+#include "core/sueve_core_context_impl.hpp"
+#include "core/sueve_core_filter.hpp"
+#include "sueve/sueve_core_context.hpp"
+#include "sueve/sueve_core_events.hpp"
+#include "sueve/sueve_core_run_config.hpp"
+#include "sueve/sueve_core_test_case.hpp"
+#include "sueve/sueve_host.hpp"
+
+#ifdef SUEVE_HAS_EXCEPTIONS
+#include <exception>
+#endif
+
+namespace sueve::detail {
+
+namespace {
+
+constexpr int EXIT_CODE_PASSED = 0;
+constexpr int EXIT_CODE_FAILED = 1;
+constexpr int EXIT_CODE_REGISTRATION_ERROR = 2;
+constexpr int EXIT_CODE_NO_TESTS = 3;
+
+constexpr std::int64_t NS_PER_MS = 1'000'000;
+
+constexpr std::string_view NO_TESTS_WARNING =
+    "No tests registered. Check that the test sources are linked into this "
+    "executable.";
+constexpr std::string_view FAIL_FAST_REASON = "fail-fast";
+constexpr std::string_view SUITE_SET_UP_FAILED_MESSAGE =
+    "Not run: set_up_test_suite() has a fatal failure.";
+constexpr std::string_view SET_UP_SUITE_STEP = "set_up_test_suite()";
+constexpr std::string_view TEAR_DOWN_SUITE_STEP = "tear_down_test_suite()";
+
+using Reporters = std::span<Reporter* const>;
+
+template <typename... Params, typename... Args>
+void notify(Reporters reporters, void (Reporter::*event)(Params...),
+            const Args&... args) {
+  for (Reporter* reporter : reporters) {
+    (reporter->*event)(args...);
+  }
+}
+
+template <typename... Parts>
+std::string concat(const Parts&... parts) {
+  std::string text;
+  (text.append(std::string_view{parts}), ...);
+  return text;
+}
+
+void add_duplicate_name_errors(std::span<const TestCase> tests,
+                               std::vector<std::string>& errors) {
+  std::map<std::pair<std::string_view, std::string_view>, int> count_of_name;
+  for (const TestCase& test_case : tests) {
+    if (++count_of_name[{test_case.suite, test_case.name}] == 2) {
+      errors.push_back(concat("The test name '", test_case.suite, ".",
+                              test_case.name,
+                              "' is registered more than once."));
+    }
+  }
+}
+
+void add_mixed_fixture_errors(std::span<const TestCase> tests,
+                              std::vector<std::string>& errors) {
+  std::map<std::string_view, const void*> fixture_of_suite;
+  std::set<std::string_view> reported;
+  for (const TestCase& test_case : tests) {
+    const auto [entry, inserted] =
+        fixture_of_suite.try_emplace(test_case.suite, test_case.fixture_id);
+    if (!inserted && entry->second != test_case.fixture_id &&
+        reported.insert(test_case.suite).second) {
+      errors.push_back(concat("The test suite '", test_case.suite,
+                              "' uses more than one base class."));
+    }
+  }
+}
+
+std::vector<std::string> registration_errors(std::span<const TestCase> tests) {
+  std::vector<std::string> errors;
+  add_duplicate_name_errors(tests, errors);
+  add_mixed_fixture_errors(tests, errors);
+  return errors;
+}
+
+struct Suite {
+  std::string_view name;
+  SuiteHooks hooks;
+  std::vector<const TestCase*> tests;
+};
+
+using Plan = std::vector<Suite>;
+
+Plan plan_suites(std::span<const TestCase> tests, const Filter& filter) {
+  Plan plan;
+  std::map<std::string_view, std::size_t> index_of_suite;
+  for (const TestCase& test_case : tests) {
+    const auto [entry, inserted] =
+        index_of_suite.try_emplace(test_case.suite, plan.size());
+    if (inserted) {
+      plan.push_back(
+          Suite{.name = test_case.suite, .hooks = test_case.suite_hooks});
+    }
+    if (filter.selects(test_case.suite, test_case.name)) {
+      plan[entry->second].tests.push_back(&test_case);
+    }
+  }
+  std::erase_if(plan, [](const Suite& suite) { return suite.tests.empty(); });
+  return plan;
+}
+
+std::size_t test_count(const Plan& plan) {
+  std::size_t count = 0;
+  for (const Suite& suite : plan) {
+    count += suite.tests.size();
+  }
+  return count;
+}
+
+// A hand-written Fisher-Yates shuffle: std::shuffle may give another order
+// for the same seed with another standard library.
+template <typename T>
+void shuffle_items(std::vector<T>& items, std::mt19937_64& engine) {
+  for (std::size_t last = items.size(); last > 1; --last) {
+    const auto pick = static_cast<std::size_t>(engine() % last);
+    std::swap(items[last - 1], items[pick]);
+  }
+}
+
+Plan shuffled_plan(Plan plan, std::uint64_t seed) {
+  std::mt19937_64 engine{seed};
+  shuffle_items(plan, engine);
+  for (Suite& suite : plan) {
+    shuffle_items(suite.tests, engine);
+  }
+  return plan;
+}
+
+Plan iteration_plan(const Plan& plan, const RunConfig& config,
+                    std::uint64_t seed, int iteration_index) {
+  if (!config.shuffle) {
+    return plan;
+  }
+  return shuffled_plan(plan,
+                       seed + static_cast<std::uint64_t>(iteration_index));
+}
+
+std::uint64_t random_seed() {
+  std::random_device device;
+  const std::uint64_t seed =
+      (static_cast<std::uint64_t>(device()) << 32U) ^ device();
+  return seed == 0 ? 1 : seed;
+}
+
+std::uint64_t effective_seed(const RunConfig& config) {
+  if (config.shuffle && config.seed == 0) {
+    return random_seed();
+  }
+  return config.seed;
+}
+
+void list_tests(const Plan& plan, OutputSink& output) {
+  for (const Suite& suite : plan) {
+    for (const TestCase* test_case : suite.tests) {
+      output.write(concat(test_case->suite, ".", test_case->name, "\n"));
+    }
+  }
+  output.flush();
+}
+
+std::vector<Failure> take_run_level_failures() {
+  const std::span<const Failure> recorded = run_level_failures();
+  std::vector<Failure> failures{recorded.begin(), recorded.end()};
+  clear_run_level_failures();
+  return failures;
+}
+
+#ifdef SUEVE_HAS_EXCEPTIONS
+
+void report_exception(std::string message) {
+  report_failure(std::source_location{}, true, std::move(message));
+}
+
+void run_guarded(HookFn hook, std::string_view step_name) {
+  try {
+    hook();
+  } catch (const std::exception& error) {
+    report_exception(concat("C++ exception with description \"", error.what(),
+                            "\" thrown in ", step_name, "."));
+  } catch (...) {
+    report_exception(
+        concat("Unknown C++ exception thrown in ", step_name, "."));
+  }
+}
+
+#else
+
+void run_guarded(HookFn hook, [[maybe_unused]] std::string_view step_name) {
+  hook();
+}
+
+#endif
+
+struct Tally {
+  std::size_t passed = 0;
+  std::vector<const TestCase*> failed;
+  std::vector<const TestCase*> skipped;
+};
+
+class Runner {
+ public:
+  Runner(const RunConfig& config, Host& host, Reporters reporters)
+      : _config(config), _host(host), _reporters(reporters) {}
+
+  int run(const Plan& plan) {
+    const std::int64_t start_ns = now_ns();
+    const RunInfo info = run_info(plan);
+    notify(_reporters, &Reporter::on_run_start, info);
+    report_run_level_failures(take_run_level_failures());
+    for (int index = 0; index < info.repeat; ++index) {
+      run_iteration(plan, index, info);
+    }
+    report_run_level_failures(take_run_level_failures());
+    const RunSummary summary = run_summary(info, elapsed_ms(start_ns));
+    notify(_reporters, &Reporter::on_run_end, summary);
+    return summary.exit_code;
+  }
+
+ private:
+  RunInfo run_info(const Plan& plan) const {
+    return RunInfo{.test_count = test_count(plan),
+                   .suite_count = plan.size(),
+                   .repeat = std::max(_config.repeat, 1),
+                   .shuffle = _config.shuffle,
+                   .seed = _seed,
+                   .filter = _config.filter};
+  }
+
+  RunSummary run_summary(const RunInfo& info, std::int64_t duration_ms) const {
+    return RunSummary{
+        .test_count = info.test_count,
+        .suite_count = info.suite_count,
+        .passed = _tally.passed,
+        .failed = _tally.failed,
+        .skipped = _tally.skipped,
+        .duration_ms = duration_ms,
+        .exit_code = _failed ? EXIT_CODE_FAILED : EXIT_CODE_PASSED};
+  }
+
+  void run_iteration(const Plan& plan, int index, const RunInfo& info) {
+    const int iteration = index + 1;
+    _tally = Tally{};
+    notify(_reporters, &Reporter::on_iteration_start, iteration, info);
+    for (const Suite& suite : iteration_plan(plan, _config, _seed, index)) {
+      run_suite(suite);
+    }
+    notify(_reporters, &Reporter::on_iteration_end, iteration);
+  }
+
+  void run_suite(const Suite& suite) {
+    const std::int64_t start_ns = now_ns();
+    notify(_reporters, &Reporter::on_suite_start,
+           SuiteInfo{.name = suite.name, .test_count = suite.tests.size()});
+    const bool hooks_run = !_fail_fast_stopped;
+    const bool set_up_failed =
+        hooks_run && run_suite_hook(suite.hooks.set_up, SET_UP_SUITE_STEP);
+    for (const TestCase* test_case : suite.tests) {
+      run_test_case(*test_case, set_up_failed);
+    }
+    if (hooks_run) {
+      run_suite_hook(suite.hooks.tear_down, TEAR_DOWN_SUITE_STEP);
+    }
+    notify(_reporters, &Reporter::on_suite_end,
+           SuiteResult{.name = suite.name,
+                       .test_count = suite.tests.size(),
+                       .duration_ms = elapsed_ms(start_ns)});
+  }
+
+  bool run_suite_hook(HookFn hook, std::string_view step_name) {
+    if (hook == nullptr) {
+      return false;
+    }
+    begin_suite_scope(_reporters);
+    run_guarded(hook, step_name);
+    const std::vector<Failure> failures = end_suite_scope();
+    _failed = _failed || !failures.empty();
+    return std::ranges::any_of(failures, &Failure::fatal);
+  }
+
+  void run_body(const TestCase& test_case, bool suite_set_up_failed) const {
+    if (_fail_fast_stopped) {
+      report_skip(std::source_location{}, std::string{FAIL_FAST_REASON});
+    } else if (suite_set_up_failed) {
+      report_failure(std::source_location{}, true,
+                     std::string{SUITE_SET_UP_FAILED_MESSAGE});
+    } else {
+      test_case.run();
+    }
+  }
+
+  void run_test_case(const TestCase& test_case, bool suite_set_up_failed) {
+    notify(_reporters, &Reporter::on_test_start, test_case);
+    const std::int64_t start_ns = now_ns();
+    begin_test_case(test_case, _reporters);
+    run_body(test_case, suite_set_up_failed);
+    TestResult result = end_test_case();
+    result.duration_ms = elapsed_ms(start_ns);
+    record(result);
+    notify(_reporters, &Reporter::on_test_end, result);
+  }
+
+  void record(const TestResult& result) {
+    switch (result.status) {
+      case TestStatus::PASSED:
+        ++_tally.passed;
+        return;
+      case TestStatus::FAILED:
+        _tally.failed.push_back(result.test_case);
+        _failed = true;
+        _fail_fast_stopped = _config.fail_fast;
+        return;
+      case TestStatus::SKIPPED:
+        _tally.skipped.push_back(result.test_case);
+        return;
+    }
+  }
+
+  void report_run_level_failures(const std::vector<Failure>& failures) {
+    for (const Failure& failure : failures) {
+      notify(_reporters, &Reporter::on_run_level_failure, failure);
+    }
+    _failed = _failed || !failures.empty();
+  }
+
+  std::int64_t now_ns() const { return _host.timer().now_ns(); }
+
+  std::int64_t elapsed_ms(std::int64_t start_ns) const {
+    return (now_ns() - start_ns) / NS_PER_MS;
+  }
+
+  const RunConfig& _config;
+  Host& _host;
+  Reporters _reporters;
+  std::uint64_t _seed = effective_seed(_config);
+  Tally _tally;
+  bool _failed = false;
+  bool _fail_fast_stopped = false;
+};
+
+void report_errors(Reporters reporters,
+                   const std::vector<std::string>& errors) {
+  for (const std::string& error : errors) {
+    notify(reporters, &Reporter::on_error, std::string_view{error});
+  }
+}
+
+std::string no_match_warning(std::string_view filter) {
+  return concat("No tests matched the filter '", filter, "'.");
+}
+
+}  // namespace
+
+int run_tests(std::span<const TestCase> tests, const RunConfig& config,
+              Host& host, std::span<Reporter* const> reporters) {
+  if (const std::vector<std::string> errors = registration_errors(tests);
+      !errors.empty()) {
+    report_errors(reporters, errors);
+    return EXIT_CODE_REGISTRATION_ERROR;
+  }
+  if (tests.empty()) {
+    notify(reporters, &Reporter::on_warning, NO_TESTS_WARNING);
+    return EXIT_CODE_NO_TESTS;
+  }
+  const Plan plan = plan_suites(tests, Filter{config.filter});
+  if (plan.empty()) {
+    const std::string warning = no_match_warning(config.filter);
+    notify(reporters, &Reporter::on_warning, std::string_view{warning});
+    return EXIT_CODE_PASSED;
+  }
+  if (config.list_tests) {
+    list_tests(iteration_plan(plan, config, effective_seed(config), 0),
+               host.output());
+    return EXIT_CODE_PASSED;
+  }
+  return Runner{config, host, reporters}.run(plan);
+}
+
+}  // namespace sueve::detail
