@@ -9,7 +9,7 @@
 
 namespace sueve {
 
-class OutputSink {
+class SUEVE_API OutputSink {
  public:
   virtual ~OutputSink() = default;
   virtual void write(std::string_view text) = 0;
@@ -17,13 +17,13 @@ class OutputSink {
   virtual bool supports_color() const { return false; }
 };
 
-class Timer {
+class SUEVE_API Timer {
  public:
   virtual ~Timer() = default;
   virtual std::int64_t now_ns() const = 0;
 };
 
-class Host {
+class SUEVE_API Host {
  public:
   virtual ~Host() = default;
   virtual OutputSink& output() = 0;
