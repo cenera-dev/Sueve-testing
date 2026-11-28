@@ -12,4 +12,6 @@ function(sueve_target_sources target)
         file(CONFIGURE OUTPUT "${sources}" CONTENT "")
     endif()
     target_sources(${target} PRIVATE ${sources} ${arg_HEADERS})
+    # The sources use the same names in their unnamed namespaces.
+    set_target_properties(${target} PROPERTIES UNITY_BUILD OFF)
 endfunction()
