@@ -35,6 +35,8 @@ struct ContextState {
   SuiteScope suite;
   std::list<Failure> run_level_failures;
   bool sending_failure = false;
+  bool nested = false;
+  std::list<Failure> suppressed_failures;
 };
 
 }  // namespace detail
@@ -85,24 +87,32 @@ class SendingFailure {
   ContextState& _state;
 };
 
+void suppress(ContextState& state, std::list<Failure> failures) {
+  if (state.nested) {
+    state.suppressed_failures.splice(state.suppressed_failures.end(), failures);
+  }
+}
+
 template <typename Send>
 void send_failure(ContextState& state, std::span<Reporter* const> reporters,
-                  Send send) {
+                  const Failure& failure, Send send) {
   if (state.sending_failure) {
+    suppress(state, {failure});
     return;
   }
   const SendingFailure sending(state);
   for (Reporter* reporter : reporters) {
-    send(*reporter);
+    send(*reporter, failure);
   }
 }
 
 void send_run_level_failure(ContextState& state,
                             std::span<Reporter* const> reporters,
                             const Failure& failure) {
-  send_failure(state, reporters, [&failure](Reporter& reporter) {
-    reporter.on_run_level_failure(failure);
-  });
+  send_failure(state, reporters, failure,
+               [](Reporter& reporter, const Failure& sent) {
+                 reporter.on_run_level_failure(sent);
+               });
 }
 
 // A reporter may report again, which can reallocate the failure lists, so
@@ -111,9 +121,9 @@ void record_test_failure(ContextState& state, Failure failure) {
   const Failure notified = failure;
   TestResult& result = state.active.result;
   result.failures.push_back(std::move(failure));
-  send_failure(state, state.active.reporters,
-               [&result, &notified](Reporter& reporter) {
-                 reporter.on_assertion_failed(*result.test_case, notified);
+  send_failure(state, state.active.reporters, notified,
+               [&result](Reporter& reporter, const Failure& sent) {
+                 reporter.on_assertion_failed(*result.test_case, sent);
                });
 }
 
@@ -121,6 +131,18 @@ void record_suite_failure(ContextState& state, Failure failure) {
   const Failure notified = failure;
   state.suite.failures.push_back(std::move(failure));
   send_run_level_failure(state, state.suite.reporters, notified);
+}
+
+void record_failure(ContextState& state, Failure failure) {
+  if (in_test_case(state)) {
+    record_test_failure(state, std::move(failure));
+    return;
+  }
+  if (state.suite.active) {
+    record_suite_failure(state, std::move(failure));
+    return;
+  }
+  state.run_level_failures.push_back(std::move(failure));
 }
 
 std::string skip_outside_test_case_message(const std::string& reason) {
@@ -143,17 +165,8 @@ TestStatus final_status(const ActiveTest& active) {
 
 void report_failure(const std::source_location& location, bool fatal,
                     std::string message) {
-  ContextState& state = context_state();
-  Failure failure = make_failure(location, fatal, std::move(message));
-  if (in_test_case(state)) {
-    record_test_failure(state, std::move(failure));
-    return;
-  }
-  if (state.suite.active) {
-    record_suite_failure(state, std::move(failure));
-    return;
-  }
-  state.run_level_failures.push_back(std::move(failure));
+  record_failure(context_state(),
+                 make_failure(location, fatal, std::move(message)));
 }
 
 void report_skip(const std::source_location& location, std::string reason) {
@@ -187,6 +200,7 @@ RunScope::RunScope(EarlierFailures earlier) : _states(context_states()) {
   ContextState& outer = _states.back();
   const bool nested = _states.size() > 1;
   ContextState& state = _states.emplace_back();
+  state.nested = nested;
   if (!nested && earlier == EarlierFailures::TAKE) {
     state.run_level_failures.swap(outer.run_level_failures);
   }
@@ -203,6 +217,16 @@ void begin_test_case(const TestCase& test_case,
                      std::span<Reporter* const> reporters) {
   context_state().active =
       ActiveTest{.reporters = reporters, .result = {.test_case = &test_case}};
+}
+
+std::list<Failure> take_suppressed_failures() {
+  return std::exchange(context_state().suppressed_failures, {});
+}
+
+void record_failures(const std::list<Failure>& failures) {
+  for (const Failure& failure : failures) {
+    record_failure(context_state(), failure);
+  }
 }
 
 bool is_skipped() { return context_state().active.skipped; }
@@ -228,7 +252,7 @@ bool send_run_level_failures(std::span<Reporter* const> reporters) {
   for (const Failure& failure : failures) {
     send_run_level_failure(state, reporters, failure);
   }
-  state.run_level_failures.clear();
+  suppress(state, std::exchange(state.run_level_failures, {}));
   return !failures.empty();
 }
 

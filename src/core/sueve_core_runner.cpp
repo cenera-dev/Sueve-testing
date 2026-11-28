@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <list>
 #include <map>
 #include <random>
 #include <set>
@@ -414,12 +415,9 @@ int stop_at_invalid_filter(const RunConfig& config, Reporters reporters) {
   return EXIT_CODE_USAGE_ERROR;
 }
 
-}  // namespace
-
-int run_tests(std::span<const TestCase> tests, const RunConfig& config,
-              Host& host, std::span<Reporter* const> reporters) {
-  const RunScope run_scope(config.list_tests ? EarlierFailures::KEEP
-                                             : EarlierFailures::TAKE);
+int run_in_current_context(std::span<const TestCase> tests,
+                           const RunConfig& config, Host& host,
+                           Reporters reporters) {
   if (!is_valid_filter(config.filter)) {
     return stop_at_invalid_filter(config, reporters);
   }
@@ -444,6 +442,22 @@ int run_tests(std::span<const TestCase> tests, const RunConfig& config,
     return failed ? EXIT_CODE_FAILED : EXIT_CODE_PASSED;
   }
   return Runner{config, host, reporters}.run(plan);
+}
+
+}  // namespace
+
+int run_tests(std::span<const TestCase> tests, const RunConfig& config,
+              Host& host, std::span<Reporter* const> reporters) {
+  int exit_code = EXIT_CODE_PASSED;
+  std::list<Failure> suppressed_failures;
+  {
+    const RunScope run_scope(config.list_tests ? EarlierFailures::KEEP
+                                               : EarlierFailures::TAKE);
+    exit_code = run_in_current_context(tests, config, host, reporters);
+    suppressed_failures = take_suppressed_failures();
+  }
+  record_failures(suppressed_failures);
+  return exit_code;
 }
 
 }  // namespace sueve::detail

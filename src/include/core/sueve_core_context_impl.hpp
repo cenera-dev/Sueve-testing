@@ -29,6 +29,11 @@ class RunScope {
   std::list<ContextState>& _states;
 };
 
+// Failures of a nested run that got no event, because a reporter caused them
+// while it handled a failure. A run that is not nested keeps none.
+std::list<Failure> take_suppressed_failures();
+void record_failures(const std::list<Failure>& failures);
+
 // The context keeps test_case and reporters until end_test_case(), so both
 // must outlive the test case.
 void begin_test_case(const TestCase& test_case,
@@ -42,7 +47,8 @@ void begin_suite_scope(std::span<Reporter* const> reporters);
 std::vector<Failure> end_suite_scope();
 
 // Removes the run-level failures, also those that a reporter causes during the
-// call: the failure that the reporter handles already fails the run.
+// call: the failure that the reporter handles already fails the run. In a
+// nested run, the failures that a reporter causes become suppressed failures.
 bool send_run_level_failures(std::span<Reporter* const> reporters);
 
 }  // namespace sueve::detail
