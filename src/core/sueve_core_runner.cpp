@@ -188,21 +188,6 @@ void list_tests(const Plan& plan, OutputSink& output) {
   output.flush();
 }
 
-std::vector<Failure> take_run_level_failures() {
-  const std::span<const Failure> recorded = run_level_failures();
-  std::vector<Failure> failures{recorded.begin(), recorded.end()};
-  clear_run_level_failures();
-  return failures;
-}
-
-bool report_pending_run_level_failures(Reporters reporters) {
-  const std::vector<Failure> failures = take_run_level_failures();
-  for (const Failure& failure : failures) {
-    notify(reporters, &Reporter::on_run_level_failure, failure);
-  }
-  return !failures.empty();
-}
-
 #ifdef SUEVE_HAS_EXCEPTIONS
 
 void report_exception(std::string message) {
@@ -364,7 +349,7 @@ class Runner {
   }
 
   void report_run_level_failures() {
-    if (report_pending_run_level_failures(_reporters)) {
+    if (send_run_level_failures(_reporters)) {
       _failed = true;
     }
   }
@@ -401,12 +386,12 @@ int run_tests(std::span<const TestCase> tests, const RunConfig& config,
               Host& host, std::span<Reporter* const> reporters) {
   if (const std::vector<std::string> errors = registration_errors(tests);
       !errors.empty()) {
-    report_pending_run_level_failures(reporters);
+    send_run_level_failures(reporters);
     report_errors(reporters, errors);
     return EXIT_CODE_REGISTRATION_ERROR;
   }
   if (tests.empty()) {
-    report_pending_run_level_failures(reporters);
+    send_run_level_failures(reporters);
     notify(reporters, &Reporter::on_warning, NO_TESTS_WARNING);
     return EXIT_CODE_NO_TESTS;
   }
@@ -417,7 +402,7 @@ int run_tests(std::span<const TestCase> tests, const RunConfig& config,
     return EXIT_CODE_PASSED;
   }
   if (plan.empty()) {
-    const bool failed = report_pending_run_level_failures(reporters);
+    const bool failed = send_run_level_failures(reporters);
     const std::string warning = no_match_warning(config.filter);
     notify(reporters, &Reporter::on_warning, std::string_view{warning});
     return failed ? EXIT_CODE_FAILED : EXIT_CODE_PASSED;

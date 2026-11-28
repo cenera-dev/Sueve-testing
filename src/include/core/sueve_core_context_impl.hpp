@@ -21,8 +21,9 @@ TestResult end_test_case();
 void begin_suite_scope(std::span<Reporter* const> reporters);
 std::vector<Failure> end_suite_scope();
 
-std::span<const Failure> run_level_failures();
-void clear_run_level_failures();
+// Removes the run-level failures, also those that a reporter causes during the
+// call: the failure that the reporter handles already fails the run.
+bool send_run_level_failures(std::span<Reporter* const> reporters);
 
 }  // namespace sueve::detail
 

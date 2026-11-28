@@ -32,6 +32,7 @@ struct ContextState {
   ActiveTest active;
   SuiteScope suite;
   std::vector<Failure> run_level_failures;
+  bool sending_failure = false;
 };
 
 ContextState& context_state() {
@@ -58,22 +59,55 @@ Failure make_failure(const std::source_location& location, bool fatal,
                  .message = std::move(message)};
 }
 
-// A reporter may report again, which can reallocate the failure lists, so
-// the reporters get a copy.
-void record_test_failure(ActiveTest& active, Failure failure) {
-  const Failure notified = failure;
-  active.result.failures.push_back(std::move(failure));
-  for (Reporter* reporter : active.reporters) {
-    reporter->on_assertion_failed(*active.result.test_case, notified);
+class SendingFailure {
+ public:
+  explicit SendingFailure(ContextState& state) : _state(state) {
+    _state.sending_failure = true;
+  }
+  ~SendingFailure() { _state.sending_failure = false; }
+  SendingFailure(const SendingFailure&) = delete;
+  SendingFailure& operator=(const SendingFailure&) = delete;
+
+ private:
+  ContextState& _state;
+};
+
+template <typename Send>
+void send_failure(ContextState& state, std::span<Reporter* const> reporters,
+                  Send send) {
+  if (state.sending_failure) {
+    return;
+  }
+  const SendingFailure sending(state);
+  for (Reporter* reporter : reporters) {
+    send(*reporter);
   }
 }
 
-void record_suite_failure(SuiteScope& suite, Failure failure) {
+void send_run_level_failure(ContextState& state,
+                            std::span<Reporter* const> reporters,
+                            const Failure& failure) {
+  send_failure(state, reporters, [&failure](Reporter& reporter) {
+    reporter.on_run_level_failure(failure);
+  });
+}
+
+// A reporter may report again, which can reallocate the failure lists, so
+// the reporters get a copy.
+void record_test_failure(ContextState& state, Failure failure) {
   const Failure notified = failure;
-  suite.failures.push_back(std::move(failure));
-  for (Reporter* reporter : suite.reporters) {
-    reporter->on_run_level_failure(notified);
-  }
+  TestResult& result = state.active.result;
+  result.failures.push_back(std::move(failure));
+  send_failure(state, state.active.reporters,
+               [&result, &notified](Reporter& reporter) {
+                 reporter.on_assertion_failed(*result.test_case, notified);
+               });
+}
+
+void record_suite_failure(ContextState& state, Failure failure) {
+  const Failure notified = failure;
+  state.suite.failures.push_back(std::move(failure));
+  send_run_level_failure(state, state.suite.reporters, notified);
 }
 
 std::string skip_outside_test_case_message(const std::string& reason) {
@@ -99,11 +133,11 @@ void report_failure(const std::source_location& location, bool fatal,
   ContextState& state = context_state();
   Failure failure = make_failure(location, fatal, std::move(message));
   if (in_test_case(state)) {
-    record_test_failure(state.active, std::move(failure));
+    record_test_failure(state, std::move(failure));
     return;
   }
   if (state.suite.active) {
-    record_suite_failure(state.suite, std::move(failure));
+    record_suite_failure(state, std::move(failure));
     return;
   }
   state.run_level_failures.push_back(std::move(failure));
@@ -158,11 +192,16 @@ std::vector<Failure> end_suite_scope() {
   return std::exchange(context_state().suite, SuiteScope{}).failures;
 }
 
-std::span<const Failure> run_level_failures() {
-  return context_state().run_level_failures;
+bool send_run_level_failures(std::span<Reporter* const> reporters) {
+  ContextState& state = context_state();
+  const std::vector<Failure> failures =
+      std::exchange(state.run_level_failures, {});
+  for (const Failure& failure : failures) {
+    send_run_level_failure(state, reporters, failure);
+  }
+  state.run_level_failures.clear();
+  return !failures.empty();
 }
-
-void clear_run_level_failures() { context_state().run_level_failures.clear(); }
 
 }  // namespace detail
 
