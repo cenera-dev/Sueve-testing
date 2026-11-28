@@ -11,5 +11,5 @@ When `sueve_tests` covers all rows, delete this file.
 
 | File | Untested behaviour | Covered by |
 | --- | --- | --- |
-| `include/sueve/sueve_core_export.hpp` | `SUEVE_API` is `__declspec(dllexport)` in the DLL build, `__declspec(dllimport)` in projects that use the DLL, and empty in all other builds | |
+| `include/sueve/sueve_core_export.hpp` | On Windows, `SUEVE_API` is `__declspec(dllexport)` in the shared build and `__declspec(dllimport)` in projects that use the shared build. With GCC-compatible compilers on other platforms, `SUEVE_API` gives default visibility in the shared build and in projects that use it. `SUEVE_API` is empty in all other cases | |
 | `src/include/core/sueve_core_config.hpp` | `SUEVE_HAS_EXCEPTIONS` is defined only when the compiler has exceptions turned on | |

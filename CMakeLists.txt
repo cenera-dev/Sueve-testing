@@ -45,10 +45,12 @@ else()
 endif()
 add_library(sueve::sueve ALIAS sueve)
 
-# Only Windows needs import and export declarations. Other platforms export
-# all symbols of a shared library by default, so SUEVE_API stays empty there.
-if(SUEVE_BUILD_SHARED AND WIN32)
-    set_target_properties(sueve PROPERTIES DEFINE_SYMBOL SUEVE_BUILDING_DLL)
+# Hidden visibility makes every platform export only SUEVE_API symbols, as
+# Windows does, so a missing SUEVE_API fails on every platform.
+if(SUEVE_BUILD_SHARED)
+    set_target_properties(sueve PROPERTIES
+        DEFINE_SYMBOL SUEVE_BUILDING_DLL
+        CXX_VISIBILITY_PRESET hidden)
     target_compile_definitions(sueve PUBLIC SUEVE_DLL)
 endif()
 
