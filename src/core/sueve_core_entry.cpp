@@ -137,7 +137,7 @@ int run_all(const RunConfig& config, Host& host,
 
 namespace detail {
 
-const RunConfig& stored_run_config() { return entry_state().config; }
+RunConfig stored_run_config() { return entry_state().config; }
 
 InitStatus stored_init_status() { return entry_state().status; }
 
