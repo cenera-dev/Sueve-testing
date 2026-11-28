@@ -6,6 +6,8 @@
 
 namespace sueve::detail {
 
+bool is_valid_filter(std::string_view text);
+
 class Filter {
  public:
   explicit Filter(std::string_view text);

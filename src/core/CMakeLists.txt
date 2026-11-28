@@ -1,6 +1,8 @@
 sueve_add_module(sueve_core
     SOURCES
+        sueve_core_cli.cpp
         sueve_core_context.cpp
+        sueve_core_entry.cpp
         sueve_core_filter.cpp
         sueve_core_printer.cpp
         sueve_core_registry.cpp
@@ -8,12 +10,15 @@ sueve_add_module(sueve_core
     HEADERS
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_export.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_context.hpp
+        ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_entry.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_events.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_printer.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_registry.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_run_config.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_test_case.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_cli.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_config.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_context_impl.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_entry_impl.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_filter.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_registry_impl.hpp)

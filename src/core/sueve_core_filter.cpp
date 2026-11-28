@@ -147,6 +147,10 @@ static_assert(!is_selected("-EcsSuite.*:", "EcsSuite", "Remove"));
 
 }  // namespace
 
+bool is_valid_filter(std::string_view text) {
+  return std::ranges::count(text, NEGATIVE_SEPARATOR) <= 1;
+}
+
 Filter::Filter(std::string_view text) {
   const FilterParts parts = split_filter(text);
   _positive = parts.positive;
