@@ -21,7 +21,7 @@ Checks: >
   -bugprone-easily-swappable-parameters
 
 WarningsAsErrors: ''
-HeaderFilterRegex: '.*/(modules|hosts|main|tools)/.*'
+HeaderFilterRegex: '.*[/\\](include[/\\]sueve|src[/\\]include)[/\\].*'
 FormatStyle: file
 
 CheckOptions:
