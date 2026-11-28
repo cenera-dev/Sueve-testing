@@ -32,6 +32,7 @@ namespace {
 
 constexpr int EXIT_CODE_PASSED = 0;
 constexpr int EXIT_CODE_FAILED = 1;
+constexpr int EXIT_CODE_USAGE_ERROR = 2;
 constexpr int EXIT_CODE_REGISTRATION_ERROR = 2;
 constexpr int EXIT_CODE_NO_TESTS = 3;
 
@@ -381,11 +382,28 @@ std::string no_match_warning(std::string_view filter) {
   return concat("No tests matched the filter '", filter, "'.");
 }
 
+std::string invalid_filter_error(std::string_view filter) {
+  return concat("invalid value '", filter,
+                "' for the filter: expected a filter with at most one '-'");
+}
+
+int stop_at_invalid_filter(const RunConfig& config, Reporters reporters) {
+  if (!config.list_tests) {
+    send_run_level_failures(reporters);
+  }
+  const std::string error = invalid_filter_error(config.filter);
+  notify(reporters, &Reporter::on_error, std::string_view{error});
+  return EXIT_CODE_USAGE_ERROR;
+}
+
 }  // namespace
 
 int run_tests(std::span<const TestCase> tests, const RunConfig& config,
               Host& host, std::span<Reporter* const> reporters) {
   const RunScope run_scope;
+  if (!is_valid_filter(config.filter)) {
+    return stop_at_invalid_filter(config, reporters);
+  }
   if (const std::vector<std::string> errors = registration_errors(tests);
       !errors.empty()) {
     send_run_level_failures(reporters);
