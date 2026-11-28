@@ -67,12 +67,12 @@ Check names and guards: `cmake -P tools/sueve_check_names.cmake`.
 
 ## 5. Build
 
-The build uses Visual Studio 2022 (MSVC) through the CMake Visual Studio generator.
+The build uses Visual Studio 2026 (MSVC) through the CMake Visual Studio generator.
 
-Requirements: CMake 3.24 or later, Visual Studio 2022 17.6 or later, `/std:c++20`. Build output goes to `build/<preset>/`. Project version: `0.1.0`.
+Requirements: CMake 3.24 or later (CMake 4.2 or later for the presets), Visual Studio 2026 18.0 or later, `/std:c++20`. Build output goes to `build/<preset>/`. Project version: `0.1.0`.
 
 ```
-cmake --preset vs2022            # configure (Visual Studio 17 2022, x64)
+cmake --preset vs2026            # configure (Visual Studio 18 2026, x64)
 cmake --build --preset debug     # build Debug
 cmake --build --preset release   # build Release
 ```
