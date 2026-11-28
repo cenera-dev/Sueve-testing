@@ -189,6 +189,14 @@ std::vector<Failure> take_run_level_failures() {
   return failures;
 }
 
+bool report_pending_run_level_failures(Reporters reporters) {
+  const std::vector<Failure> failures = take_run_level_failures();
+  for (const Failure& failure : failures) {
+    notify(reporters, &Reporter::on_run_level_failure, failure);
+  }
+  return !failures.empty();
+}
+
 #ifdef SUEVE_HAS_EXCEPTIONS
 
 void report_exception(std::string message) {
@@ -229,12 +237,12 @@ class Runner {
   int run(const Plan& plan) {
     const RunInfo info = run_info(plan);
     notify(_reporters, &Reporter::on_run_start, info);
-    report_run_level_failures(take_run_level_failures());
+    report_run_level_failures();
     RunSummary summary;
     for (int index = 0; index < info.repeat; ++index) {
       summary = run_iteration(plan, index, info);
     }
-    report_run_level_failures(take_run_level_failures());
+    report_run_level_failures();
     summary.exit_code = exit_code();
     notify(_reporters, &Reporter::on_run_end, summary);
     return summary.exit_code;
@@ -273,7 +281,7 @@ class Runner {
     for (const Suite& suite : iteration_plan(plan, _config, _seed, index)) {
       run_suite(suite);
     }
-    report_run_level_failures(take_run_level_failures());
+    report_run_level_failures();
     const RunSummary summary = iteration_summary(info, elapsed_ms(start_ns));
     notify(_reporters, &Reporter::on_iteration_end, iteration, summary);
     return summary;
@@ -347,11 +355,10 @@ class Runner {
     }
   }
 
-  void report_run_level_failures(const std::vector<Failure>& failures) {
-    for (const Failure& failure : failures) {
-      notify(_reporters, &Reporter::on_run_level_failure, failure);
+  void report_run_level_failures() {
+    if (report_pending_run_level_failures(_reporters)) {
+      _failed = true;
     }
-    _failed = _failed || !failures.empty();
   }
 
   std::int64_t now_ns() const { return _host.timer().now_ns(); }
@@ -386,18 +393,21 @@ int run_tests(std::span<const TestCase> tests, const RunConfig& config,
               Host& host, std::span<Reporter* const> reporters) {
   if (const std::vector<std::string> errors = registration_errors(tests);
       !errors.empty()) {
+    report_pending_run_level_failures(reporters);
     report_errors(reporters, errors);
     return EXIT_CODE_REGISTRATION_ERROR;
   }
   if (tests.empty()) {
+    report_pending_run_level_failures(reporters);
     notify(reporters, &Reporter::on_warning, NO_TESTS_WARNING);
     return EXIT_CODE_NO_TESTS;
   }
   const Plan plan = plan_suites(tests, Filter{config.filter});
   if (plan.empty()) {
+    const bool failed = report_pending_run_level_failures(reporters);
     const std::string warning = no_match_warning(config.filter);
     notify(reporters, &Reporter::on_warning, std::string_view{warning});
-    return EXIT_CODE_PASSED;
+    return failed ? EXIT_CODE_FAILED : EXIT_CODE_PASSED;
   }
   if (config.list_tests) {
     list_tests(iteration_plan(plan, config, effective_seed(config), 0),
