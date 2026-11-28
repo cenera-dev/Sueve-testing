@@ -13,3 +13,4 @@ When `sueve_tests` covers all rows, delete this file.
 | --- | --- | --- |
 | `include/sueve/sueve_core_export.hpp` | On Windows, `SUEVE_API` is `__declspec(dllexport)` in the shared build and `__declspec(dllimport)` in projects that use the shared build. With GCC-compatible compilers on other platforms, `SUEVE_API` gives default visibility in the shared build and in projects that use it. `SUEVE_API` is empty in all other cases | |
 | `src/include/core/sueve_core_config.hpp` | `SUEVE_HAS_EXCEPTIONS` is defined only when the compiler has exceptions turned on | |
+| `src/core/sueve_core_registry.cpp` | `register_test()` adds the test case to one registry and returns `true`. The registry works during static initialization, before `main()`. `registered_tests()` gives the test cases in registration order. In the shared build, the shared library and the executable use the same registry | |
