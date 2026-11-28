@@ -5,7 +5,7 @@ sueve is a C++20 testing library for a game engine. It has a GTest-like API, ben
 ## 1. Start here
 
 1. Read `spec/sueve_spec.md` (foundations) and `spec/sueve_phase1_spec.md` (current phase) before you do any work. The specs are the source of truth.
-   `spec/` and `reports/` are git-ignored, so they exist only in the main checkout: `C:\workplace\Sueve-testing`. From a worktree, use that path.
+   `spec/` and `reports/` are git-ignored, so they exist only in the main checkout (the worktree that has `main`). From a worktree, find its path with `git worktree list`.
 2. Read `spec/progress.md`. It shows the current step, the claimed steps and the held reviews.
 3. Do not commit `spec/` or `reports/`. Both are in `.gitignore`.
 4. Do not copy spec text into the repository, `docs/` or commit messages.
@@ -118,7 +118,7 @@ Level rules:
 
 1. Use the branch `review/<module>-<topic>` (for example `review/core-registry-api`) in your worktree, not `work/`. Develop the change there. Do not merge it.
 2. Run `/simplify`, remove code smells and run `/code-review high`.
-3. Write the report `C:\workplace\Sueve-testing\reports\<yyyy-mm-dd>_<module>_<topic>.html`. Add it to Held reviews in `spec/progress.md`. Make it self-contained (inline CSS and SVG, no external scripts):
+3. Write the report `reports/<yyyy-mm-dd>_<module>_<topic>.html` in the main checkout. Add it to Held reviews in `spec/progress.md`. Make it self-contained (inline CSS and SVG, no external scripts):
    - For a question: what must be decided, the options and their effects.
    - For a review: the intent, a diagram when the structure changes, the code or diff, and the code review result.
 4. Tell the user that a review is waiting. The user answers in this terminal session.
@@ -130,7 +130,7 @@ While a change waits, continue with independent steps. Stop work that depends on
 
 Several agents can work at the same time. Each agent uses its own git worktree.
 
-1. Claim a step in `C:\workplace\Sueve-testing\spec\progress.md`. Claim only a step whose dependencies are on `main`. Do not take a step that another agent claimed.
+1. Claim a step in `spec/progress.md` in the main checkout. Claim only a step whose dependencies are on `main`. Do not take a step that another agent claimed.
 2. Create your worktree from the main checkout:
    `git worktree add ../Sueve-testing-<module>-<topic> -b work/<module>-<topic> main`
 3. Work, build and commit in your worktree. Keep build output in the worktree.
