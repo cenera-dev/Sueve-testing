@@ -225,7 +225,11 @@ void copy_run_level_failures_for_outer_context() {
 }
 
 std::list<Failure> take_suppressed_failures() {
-  return std::exchange(context_state().suppressed_failures, {});
+  ContextState& state = context_state();
+  if (state.nested) {
+    suppress(state, std::exchange(state.run_level_failures, {}));
+  }
+  return std::exchange(state.suppressed_failures, {});
 }
 
 void record_failures(const std::list<Failure>& failures) {
