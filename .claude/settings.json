@@ -5,7 +5,6 @@
       "Bash(cmake --build:*)",
       "Bash(cmake --list-presets:*)",
       "Bash(cmake -P tools/sueve_check_names.cmake)",
-      "Bash(ctest:*)",
       "Bash(clang-tidy:*)",
       "Bash(clang-format:*)",
       "Bash(where:*)",
