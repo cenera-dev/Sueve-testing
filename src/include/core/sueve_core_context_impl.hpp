@@ -1,6 +1,7 @@
 #ifndef SUEVE_CORE_CONTEXT_IMPL_HPP
 #define SUEVE_CORE_CONTEXT_IMPL_HPP
 
+#include <list>
 #include <span>
 #include <vector>
 
@@ -8,6 +9,21 @@
 #include "sueve/sueve_core_test_case.hpp"
 
 namespace sueve::detail {
+
+struct ContextState;
+
+// A run inside another run gets its own context. The outer context is current
+// again when the scope ends.
+class RunScope {
+ public:
+  RunScope();
+  ~RunScope();
+  RunScope(const RunScope&) = delete;
+  RunScope& operator=(const RunScope&) = delete;
+
+ private:
+  std::list<ContextState>& _states;
+};
 
 // The context keeps test_case and reporters until end_test_case(), so both
 // must outlive the test case.

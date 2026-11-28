@@ -384,6 +384,7 @@ std::string no_match_warning(std::string_view filter) {
 
 int run_tests(std::span<const TestCase> tests, const RunConfig& config,
               Host& host, std::span<Reporter* const> reporters) {
+  const RunScope run_scope;
   if (const std::vector<std::string> errors = registration_errors(tests);
       !errors.empty()) {
     send_run_level_failures(reporters);

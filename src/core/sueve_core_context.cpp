@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
+#include <list>
 #include <source_location>
 #include <span>
 #include <string>
@@ -14,7 +16,7 @@
 
 namespace sueve {
 
-namespace {
+namespace detail {
 
 struct ActiveTest {
   std::span<Reporter* const> reporters;
@@ -31,14 +33,25 @@ struct SuiteScope {
 struct ContextState {
   ActiveTest active;
   SuiteScope suite;
-  std::vector<Failure> run_level_failures;
+  std::list<Failure> run_level_failures;
   bool sending_failure = false;
 };
 
-ContextState& context_state() {
-  static ContextState state;
-  return state;
+}  // namespace detail
+
+namespace {
+
+using detail::ActiveTest;
+using detail::ContextState;
+
+// The last state is the current one. A list keeps the address of the outer
+// state when a nested run adds its own.
+std::list<ContextState>& context_states() {
+  static std::list<ContextState> states(1);
+  return states;
 }
+
+ContextState& context_state() { return context_states().back(); }
 
 bool in_test_case(const ContextState& state) {
   return state.active.result.test_case != nullptr;
@@ -170,6 +183,22 @@ std::size_t fatal_failure_count() {
 
 namespace detail {
 
+RunScope::RunScope() : _states(context_states()) {
+  ContextState& outer = _states.back();
+  const bool nested = _states.size() > 1;
+  ContextState& state = _states.emplace_back();
+  if (!nested) {
+    state.run_level_failures.swap(outer.run_level_failures);
+  }
+}
+
+RunScope::~RunScope() {
+  const auto ended = std::prev(_states.end());
+  std::list<Failure>& unsent = std::prev(ended)->run_level_failures;
+  unsent.splice(unsent.end(), ended->run_level_failures);
+  _states.pop_back();
+}
+
 void begin_test_case(const TestCase& test_case,
                      std::span<Reporter* const> reporters) {
   context_state().active =
@@ -194,7 +223,7 @@ std::vector<Failure> end_suite_scope() {
 
 bool send_run_level_failures(std::span<Reporter* const> reporters) {
   ContextState& state = context_state();
-  const std::vector<Failure> failures =
+  const std::list<Failure> failures =
       std::exchange(state.run_level_failures, {});
   for (const Failure& failure : failures) {
     send_run_level_failure(state, reporters, failure);
