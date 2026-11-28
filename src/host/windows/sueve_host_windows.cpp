@@ -54,7 +54,10 @@ WindowsOutputSink::~WindowsOutputSink() {
   }
   // Text still in the buffer must reach the console with the UTF-8 code page.
   StdOutputSink::flush();
-  SetConsoleOutputCP(_previous_code_page);
+  // A code page that other code set during the run stays.
+  if (GetConsoleOutputCP() == CP_UTF8) {
+    SetConsoleOutputCP(_previous_code_page);
+  }
 }
 
 }  // namespace sueve
