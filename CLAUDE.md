@@ -45,6 +45,7 @@ Modules: `core`, `unit`, `host`, `main`, `bench`, `property`, `chaos`, `report`.
 | Classes, structs, enums, type aliases, template parameters | CamelCase | `TestCase`, `Kind` |
 | Functions, methods, variables, parameters, concepts | snake_case | `run_all()`, `arbitrary<T>` |
 | Private and protected members | `_` + snake_case | `_registry` |
+| Static data members (not constant) | `_` + snake_case | `_instance_count` |
 | Enumerators, constants | UPPER_CASE | `Kind::UNIT`, `MAX_ITERATIONS` |
 | Macros | UPPER_CASE, `SUEVE_` prefix | `SUEVE_TEST` |
 | Library files | `sueve_<folder>_<name>.hpp/.cpp` | `sueve_core_discovery.hpp` |

@@ -62,6 +62,8 @@ CheckOptions:
   readability-identifier-naming.ProtectedMemberPrefix: '_'
   readability-identifier-naming.PrivateMemberCase: lower_case
   readability-identifier-naming.PrivateMemberPrefix: '_'
+  readability-identifier-naming.ClassMemberCase: lower_case
+  readability-identifier-naming.ClassMemberPrefix: '_'
 
   # Namespaces and macros
   readability-identifier-naming.NamespaceCase: lower_case
