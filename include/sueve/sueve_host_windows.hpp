@@ -11,10 +11,17 @@ namespace sueve {
 class SUEVE_API WindowsOutputSink : public StdOutputSink {
  public:
   WindowsOutputSink();
+  ~WindowsOutputSink() override;
+  WindowsOutputSink(const WindowsOutputSink&) = delete;
+  WindowsOutputSink& operator=(const WindowsOutputSink&) = delete;
+  WindowsOutputSink(WindowsOutputSink&&) = delete;
+  WindowsOutputSink& operator=(WindowsOutputSink&&) = delete;
+
   bool supports_color() const override { return _supports_color; }
 
  private:
   bool _supports_color;
+  unsigned int _previous_code_page;
 };
 
 class WindowsHost : public Host {
