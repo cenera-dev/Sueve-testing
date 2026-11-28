@@ -56,7 +56,10 @@ void run_step(Test& test, Step step, std::string_view step_name) {
 
 #else
 
-void run_step(Test& test, Step step, std::string_view) { (test.*step)(); }
+void run_step(Test& test, Step step,
+              [[maybe_unused]] std::string_view step_name) {
+  (test.*step)();
+}
 
 #endif
 
