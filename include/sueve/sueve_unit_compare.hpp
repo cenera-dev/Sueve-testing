@@ -1,9 +1,11 @@
 #ifndef SUEVE_UNIT_COMPARE_HPP
 #define SUEVE_UNIT_COMPARE_HPP
 
+#include <bit>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <ostream>
 #include <source_location>
 #include <sstream>
@@ -70,8 +72,37 @@ using Comparable =
     std::conditional_t<std::is_array_v<T> && std::is_array_v<Other>,
                        std::decay_t<const T&>, T>;
 
+// Fast math lets the compiler remove std::isnan(), so only the bits tell NaN.
+// A reference keeps the value in memory: a fast math parameter is never NaN.
+template <std::unsigned_integral Bits, std::floating_point Float>
+bool has_nan_bits(const Float& value) {
+  constexpr int fraction_digits = std::numeric_limits<Float>::digits - 1;
+  constexpr Bits magnitude_mask = std::numeric_limits<Bits>::max() >> 1;
+  constexpr Bits infinity = (magnitude_mask >> fraction_digits)
+                            << fraction_digits;
+  return (std::bit_cast<Bits>(value) & magnitude_mask) > infinity;
+}
+
+template <typename T>
+bool is_nan(const T& value) {
+  if constexpr (!std::floating_point<T>) {
+    return false;
+  } else if constexpr (sizeof(T) == sizeof(std::uint32_t)) {
+    return detail::has_nan_bits<std::uint32_t>(value);
+  } else if constexpr (sizeof(T) == sizeof(std::uint64_t)) {
+    return detail::has_nan_bits<std::uint64_t>(value);
+  } else {
+    return detail::is_nan(static_cast<double>(value));
+  }
+}
+
 template <Comparison C, typename A, typename B>
 bool values_compare(const A& a, const B& b) {
+  if constexpr (std::is_arithmetic_v<A> && std::is_arithmetic_v<B>) {
+    if (detail::is_nan(a) || detail::is_nan(b)) {
+      return C == Comparison::NE;
+    }
+  }
   if constexpr (integer_pair<A, B>) {
     return integers_compare<C>(to_comparable_integer(a),
                                to_comparable_integer(b));

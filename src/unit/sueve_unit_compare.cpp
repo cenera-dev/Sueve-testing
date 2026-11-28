@@ -43,18 +43,6 @@ void append_operand(std::string& message, const Operand& operand) {
   }
 }
 
-// Fast math lets the compiler remove std::isnan(), so only the bits tell NaN.
-template <std::unsigned_integral Bits, std::floating_point Float>
-bool is_nan(Float value) {
-  constexpr int fraction_digits = std::numeric_limits<Float>::digits - 1;
-  constexpr Bits magnitude_mask = std::numeric_limits<Bits>::max() >> 1;
-  constexpr Bits infinity = (magnitude_mask >> fraction_digits)
-                            << fraction_digits;
-  return (std::bit_cast<Bits>(value) & magnitude_mask) > infinity;
-}
-
-bool is_nan(double value) { return is_nan<std::uint64_t>(value); }
-
 template <std::unsigned_integral Bits>
 Bits biased(Bits bits) {
   constexpr Bits sign_bit = Bits{1} << (std::numeric_limits<Bits>::digits - 1);
@@ -66,7 +54,7 @@ Bits biased(Bits bits) {
 
 template <std::unsigned_integral Bits, std::floating_point Float>
 bool within_max_ulps(Float a, Float b) {
-  if (is_nan<Bits>(a) || is_nan<Bits>(b)) {
+  if (is_nan(a) || is_nan(b)) {
     return false;
   }
   const Bits biased_a = biased(std::bit_cast<Bits>(a));
