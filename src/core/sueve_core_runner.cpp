@@ -212,7 +212,9 @@ void run_guarded(StepFn step, std::string_view step_name) {
   try {
     step();
   } catch (const std::exception& error) {
-    report_exception(concat("C++ exception with description \"", error.what(),
+    const char* description = error.what();
+    report_exception(concat("C++ exception with description \"",
+                            description == nullptr ? "" : description,
                             "\" thrown in ", step_name, "."));
   } catch (...) {
     report_exception(
