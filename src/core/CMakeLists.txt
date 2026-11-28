@@ -1,9 +1,12 @@
 sueve_add_module(sueve_core
     SOURCES
         sueve_core_registry.cpp
+        sueve_core_static_checks.cpp
     HEADERS
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_export.hpp
+        ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_events.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_registry.hpp
+        ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_run_config.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_test_case.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_config.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_registry_impl.hpp)
