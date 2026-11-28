@@ -63,15 +63,19 @@ void run_step(Test& test, Step step,
 
 #endif
 
-bool body_may_run() { return !has_fatal_failure() && !detail::is_skipped(); }
+bool next_step_may_run() {
+  return !has_fatal_failure() && !detail::is_skipped();
+}
 
 }  // namespace
 
 namespace detail {
 
 void run_test(Test& test) {
-  run_step(test, &Test::set_up, "set_up()");
-  if (body_may_run()) {
+  if (next_step_may_run()) {
+    run_step(test, &Test::set_up, "set_up()");
+  }
+  if (next_step_may_run()) {
     run_step(test, &Test::body, "body()");
   }
   run_step(test, &Test::tear_down, "tear_down()");
