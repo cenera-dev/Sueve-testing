@@ -97,7 +97,7 @@ cmake --build --preset release   # build Release
 4. Run clang-format and clang-tidy.
 5. Check the file names and the header guards: `cmake -P tools/sueve_check_names.cmake`.
 6. Do the review steps for the level (table below).
-7. Run the Pierzu analyzer. Keep the score at 90 or more. (Skip this step until Pierzu supports C++.)
+7. Run `pierzu check .`. Keep the score at 90 or more and add no new warning. Do not use suppressions yet: the Pierzu rule names will change.
 8. Commit on your `work/` branch. Use one line: `[TAG] Description`, for example `[CORE] Add test registry`. Then bring the commit to `main` as section 8 says.
    Tags: `[CORE]`, `[UNIT]`, `[HOST]`, `[MAIN]`, `[BENCH]`, `[PROPERTY]`, `[CHAOS]`, `[REPORT]`, `[BUILD]`, `[TOOLS]`, `[DOCS]`, `[TEST]`. For a change across modules, use the main module's tag or split the change.
 9. Delete the temporary files and folders that you made for the change: probe sources, sample trees, extra build folders, scratch scripts. Do this when you no longer need them, at the latest before you report the change. Do not delete the folders that a held review branch still needs.
