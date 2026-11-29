@@ -1,8 +1,12 @@
 include("${PROJECT_SOURCE_DIR}/cmake/sueve_compile_cases.cmake")
 
 sueve_add_compile_cases(
+    test_compile_export.cpp
     test_compile_suite_hooks.cpp
 )
+
+set_source_files_properties(test_compile_export.cpp PROPERTIES COMPILE_DEFINITIONS
+    "SUEVE_TEST_USES_DECLSPEC=$<OR:$<BOOL:${WIN32}>,$<BOOL:${CYGWIN}>>;SUEVE_TEST_IS_SHARED=$<BOOL:${SUEVE_BUILD_SHARED}>")
 
 # No committed file outside src/host/ includes an OS header, so CMake writes
 # the source.
