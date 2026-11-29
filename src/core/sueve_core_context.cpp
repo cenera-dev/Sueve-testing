@@ -257,8 +257,9 @@ const CurrentRun* current_run() {
 }
 
 const CurrentRun& begin_run(RunConfig config, Host& host) {
+  const std::uint64_t seed = config.seed;
   return context_state().run.emplace(
-      CurrentRun{.config = std::move(config), .host = host});
+      CurrentRun{.config = std::move(config), .host = host, .seed = seed});
 }
 
 void set_run_seed(std::uint64_t seed) {

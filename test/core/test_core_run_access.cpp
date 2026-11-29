@@ -251,6 +251,18 @@ void stop_early(const RunConfig& config) {
   run_one([] {}, config, host, seeing);
 }
 
+TEST(RunAccessTest, AnEarlyStopAndAListHaveTheSeedOfTheConfig) {
+  seen_runs.clear();
+  stop_early({.filter = "None.*", .seed = 7});
+  stop_early({.filter = "a-b-c", .seed = 8});
+  stop_early({.seed = 9, .list_tests = true});
+  const std::vector<Seen> seen = take_seen();
+  ASSERT_EQ(seen.size(), 3U);
+  EXPECT_EQ(seen[0].seed, 7U);
+  EXPECT_EQ(seen[1].seed, 8U);
+  EXPECT_EQ(seen[2].seed, 9U);
+}
+
 TEST(RunAccessTest, ANestedEarlyStopHasItsOwnValues) {
   seen_runs.clear();
   sueve_test::FakeHost host;

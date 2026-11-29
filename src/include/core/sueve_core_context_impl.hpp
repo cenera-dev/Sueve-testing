@@ -31,8 +31,8 @@ class RunScope {
   std::list<ContextState>& _states;
 };
 
-// The seed is the chosen one, so it is not always the seed of the config. The
-// repeat index starts at 0.
+// From on_run_start, the seed is the chosen one. An early stop and a list have
+// only the seed of the config. The repeat index starts at 0.
 struct CurrentRun {
   RunConfig config;
   Host& host;
