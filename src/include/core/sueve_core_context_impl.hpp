@@ -29,8 +29,7 @@ class RunScope {
   std::list<ContextState>& _states;
 };
 
-// The outer context gets these failures too when a nested run ends. It is for
-// a run whose exit code does not show them.
+// The outer context gets these failures too when a nested run ends.
 void copy_run_level_failures_for_outer_context();
 
 // Failures of a nested run for the outer context: the copied ones, the unsent
