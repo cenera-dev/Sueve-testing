@@ -26,7 +26,7 @@ struct RunInfo {
   int repeat = 1;
   bool shuffle = false;
   std::uint64_t seed = 0;
-  std::string_view filter;
+  std::string filter;
 };
 
 struct SuiteInfo {
