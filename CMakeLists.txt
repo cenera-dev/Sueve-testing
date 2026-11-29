@@ -52,3 +52,7 @@ target_sources(sueve PRIVATE
     $<TARGET_OBJECTS:sueve_core>
     $<TARGET_OBJECTS:sueve_unit>
     $<TARGET_OBJECTS:sueve_host>)
+
+if(SUEVE_BUILD_TESTS)
+    add_subdirectory(test/bootstrap)
+endif()

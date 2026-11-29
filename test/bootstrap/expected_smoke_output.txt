@@ -1,0 +1,74 @@
+[==========] Running 8 tests from 2 test suites.
+[----------] 7 tests from Smoke
+[ RUN      ] Smoke.Passes
+[       OK ] Smoke.Passes (N ms)
+[ RUN      ] Smoke.ExpectContinues
+test/bootstrap/test_bootstrap_smoke.cpp(109): error: Expected equality of these values:
+  count
+    Which is: 2
+  3
+first failure, count = 2
+test/bootstrap/test_bootstrap_smoke.cpp(110): error: Expected equality of these values:
+  4
+  count
+    Which is: 2
+second failure, count = 2
+[  FAILED  ] Smoke.ExpectContinues (N ms)
+[ RUN      ] Smoke.AssertStops
+test/bootstrap/test_bootstrap_smoke.cpp(115): error: Value of: ready
+  Actual: false
+Expected: true
+[  FAILED  ] Smoke.AssertStops (N ms)
+[ RUN      ] Smoke.Skips
+test/bootstrap/test_bootstrap_smoke.cpp(119): Skipped
+reason
+[  SKIPPED ] Smoke.Skips (N ms)
+[ RUN      ] Smoke.FloatAndStrings
+test/bootstrap/test_bootstrap_smoke.cpp(123): error: Expected equality of these values:
+  length
+    Which is: 1.5
+  1.0F
+    Which is: 1
+test/bootstrap/test_bootstrap_smoke.cpp(125): error: The difference between ratio and 2.0 is 0.5, which exceeds 0.25, where
+ratio evaluates to 1.5,
+2.0 evaluates to 2, and
+0.25 evaluates to 0.25.
+test/bootstrap/test_bootstrap_smoke.cpp(127): error: Expected equality of these values:
+  name
+    Which is: "sueve"
+  "other"
+[  FAILED  ] Smoke.FloatAndStrings (N ms)
+[ RUN      ] Smoke.CustomPrint
+test/bootstrap/test_bootstrap_smoke.cpp(133): error: Expected equality of these values:
+  actual
+    Which is: (1, 2)
+  expected
+    Which is: (3, 4)
+[  FAILED  ] Smoke.CustomPrint (N ms)
+[ RUN      ] Smoke.HelperFatal
+test/bootstrap/test_bootstrap_smoke.cpp(53): error: Value of: loaded
+  Actual: false
+Expected: true
+in the helper
+test/bootstrap/test_bootstrap_smoke.cpp(137): error: Expected: assert_resource_is_loaded() doesn't generate new fatal failures in the current thread.
+  Actual: it does.
+[  FAILED  ] Smoke.HelperFatal (N ms)
+[----------] 7 tests from Smoke (N ms total)
+
+[----------] 1 test from SmokeFixture
+[ RUN      ] SmokeFixture.SetUpAndTearDown
+[       OK ] SmokeFixture.SetUpAndTearDown (N ms)
+[----------] 1 test from SmokeFixture (N ms total)
+
+[==========] 8 tests from 2 test suites ran. (N ms total)
+[  PASSED  ] 2 tests.
+[  SKIPPED ] 1 test, listed below:
+[  SKIPPED ] Smoke.Skips
+[  FAILED  ] 5 tests, listed below:
+[  FAILED  ] Smoke.ExpectContinues
+[  FAILED  ] Smoke.AssertStops
+[  FAILED  ] Smoke.FloatAndStrings
+[  FAILED  ] Smoke.CustomPrint
+[  FAILED  ] Smoke.HelperFatal
+
+ 5 FAILED TESTS
