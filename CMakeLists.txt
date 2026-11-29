@@ -53,6 +53,9 @@ target_sources(sueve PRIVATE
     $<TARGET_OBJECTS:sueve_unit>
     $<TARGET_OBJECTS:sueve_host>)
 
+# An old manifest would let the check scripts run old executables.
+file(REMOVE_RECURSE "${PROJECT_BINARY_DIR}/sueve_test_manifest")
+
 if(SUEVE_BUILD_TESTS)
-    add_subdirectory(test/bootstrap)
+    add_subdirectory(test)
 endif()
