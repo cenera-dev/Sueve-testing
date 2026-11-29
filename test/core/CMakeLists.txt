@@ -3,6 +3,7 @@ sueve_add_tests(
         test_core_entry_public.cpp
         test_core_registry_public.cpp
     PRIVATE
+        test_core_cli.cpp
         test_core_filter.cpp
     HEADERS
         test_core_event_recorder.hpp

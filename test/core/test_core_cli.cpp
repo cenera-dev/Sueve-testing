@@ -1,0 +1,570 @@
+#include <cstdint>
+#include <initializer_list>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/sueve_core_cli.hpp"
+#include "sueve/sueve_core_entry.hpp"
+#include "sueve/sueve_core_run_config.hpp"
+#include "sueve/sueve_unit.hpp"
+
+namespace {
+
+using sueve::ColorMode;
+using sueve::ExtraArgs;
+using sueve::InitStatus;
+using sueve::LocationStyle;
+using sueve::RunConfig;
+using sueve::detail::CliResult;
+using sueve::detail::Environment;
+using sueve::detail::parse_command_line;
+using sueve::detail::usage_text;
+
+using Arguments = std::initializer_list<const char*>;
+
+Environment filter_variable(const std::string& value) {
+  Environment environment;
+  environment.sueve_filter = value;
+  return environment;
+}
+
+Environment seed_variable(const std::string& value) {
+  Environment environment;
+  environment.sueve_seed = value;
+  return environment;
+}
+
+Environment color_variable(const std::string& value) {
+  Environment environment;
+  environment.sueve_color = value;
+  return environment;
+}
+
+Environment no_color(const std::string& value) {
+  Environment environment;
+  environment.no_color = value;
+  return environment;
+}
+
+CliResult parse(Arguments arguments, const Environment& environment = {},
+                ExtraArgs extra = ExtraArgs::ALLOW) {
+  std::vector<const char*> argv{"sueve_tests"};
+  argv.insert(argv.end(), arguments);
+  return parse_command_line(argv, environment, extra);
+}
+
+CliResult parse_and_reject_extra(Arguments arguments) {
+  return parse(arguments, {}, ExtraArgs::REJECT);
+}
+
+std::string usage_error(Arguments arguments,
+                        const Environment& environment = {}) {
+  const CliResult result = parse(arguments, environment);
+  return result.status == InitStatus::USAGE_ERROR ? result.error
+                                                  : "no usage error";
+}
+
+bool is_ready(const CliResult& result) {
+  return result.status == InitStatus::READY && result.error.empty();
+}
+
+bool is_help(const CliResult& result) {
+  return result.status == InitStatus::HELP_SHOWN && result.error.empty();
+}
+
+bool is_usage_error(const CliResult& result) {
+  return result.status == InitStatus::USAGE_ERROR && !result.error.empty();
+}
+
+bool is_refused(const char* argument) {
+  return is_usage_error(parse({argument}));
+}
+
+std::string filter_of(const CliResult& result) {
+  return is_ready(result) ? result.config.filter : "not ready";
+}
+
+std::string filter_from_variable(const std::string& value) {
+  return filter_of(parse({}, filter_variable(value)));
+}
+
+std::string filter_flag(const char* argument) {
+  return filter_of(parse({argument}));
+}
+
+bool usage_lists(const std::string& name) {
+  return usage_text().find("\n  " + name + " ") != std::string_view::npos;
+}
+
+std::string joined(Arguments arguments) {
+  std::string text;
+  for (const char* const argument : arguments) {
+    text.append(" ").append(argument);
+  }
+  return text;
+}
+
+RunConfig accepted_config(Arguments arguments,
+                          const Environment& environment = {}) {
+  const CliResult result = parse(arguments, environment);
+  EXPECT_TRUE(is_ready(result))
+      << "arguments:" << joined(arguments) << ", error: " << result.error;
+  return result.config;
+}
+
+void expect_config(const RunConfig& config, const RunConfig& expected) {
+  EXPECT_EQ(config.filter, expected.filter);
+  EXPECT_EQ(config.repeat, expected.repeat);
+  EXPECT_EQ(config.seed, expected.seed);
+  EXPECT_EQ(config.color, expected.color);
+  EXPECT_EQ(config.location_style, expected.location_style);
+  EXPECT_EQ(config.shuffle, expected.shuffle);
+  EXPECT_EQ(config.fail_fast, expected.fail_fast);
+  EXPECT_EQ(config.list_tests, expected.list_tests);
+}
+
+TEST(CliTest, NoArgumentsGiveTheDefaultConfig) {
+  const CliResult result = parse({});
+  EXPECT_TRUE(is_ready(result));
+  EXPECT_TRUE(result.recognized_indexes.empty());
+  expect_config(result.config, {});
+}
+
+TEST(CliTest, EmptyArgvGivesTheDefaultConfig) {
+  const CliResult result = parse_command_line({}, {});
+  EXPECT_TRUE(is_ready(result));
+  expect_config(result.config, {});
+}
+
+TEST(CliTest, EachValueFlagSetsItsMember) {
+  expect_config(accepted_config({"--filter=A.*", "--repeat=3", "--seed=7",
+                                 "--color=always", "--location-style=gcc"}),
+                {.filter = "A.*",
+                 .repeat = 3,
+                 .seed = 7,
+                 .color = ColorMode::ALWAYS,
+                 .location_style = LocationStyle::GCC});
+}
+
+TEST(CliTest, ShuffleSetsOnlyShuffle) {
+  expect_config(accepted_config({"--shuffle"}), {.shuffle = true});
+}
+
+TEST(CliTest, FailFastSetsOnlyFailFast) {
+  expect_config(accepted_config({"--fail-fast"}), {.fail_fast = true});
+}
+
+TEST(CliTest, ListTestsSetsOnlyListTests) {
+  expect_config(accepted_config({"--list-tests"}), {.list_tests = true});
+}
+
+TEST(CliTest, RepeatedSwitchStaysSet) {
+  expect_config(
+      accepted_config({"--shuffle", "--shuffle", "--fail-fast", "--fail-fast",
+                       "--list-tests", "--list-tests"}),
+      {.shuffle = true, .fail_fast = true, .list_tests = true});
+}
+
+TEST(CliTest, LastValueOfAFlagWins) {
+  expect_config(accepted_config(
+                    {"--filter=A.*", "--filter=B.*", "--repeat=3", "--repeat=2",
+                     "--seed=7", "--seed=8", "--color=always", "--color=never",
+                     "--location-style=gcc", "--location-style=msvc"}),
+                {.filter = "B.*",
+                 .repeat = 2,
+                 .seed = 8,
+                 .color = ColorMode::NEVER,
+                 .location_style = LocationStyle::MSVC});
+}
+
+TEST(CliTest, FirstElementOfArgvIsNotParsed) {
+  const std::vector<const char*> argv{"--shuffle"};
+  const CliResult result = parse_command_line(argv, {}, ExtraArgs::REJECT);
+  EXPECT_TRUE(is_ready(result));
+  EXPECT_FALSE(result.config.shuffle);
+  EXPECT_TRUE(result.recognized_indexes.empty());
+}
+
+TEST(CliTest, EachRecognizedFlagGivesItsIndex) {
+  const CliResult result =
+      parse({"extra", "--shuffle", "--filter=A.*", "--help", "--repeat=3", "--",
+             "--seed=7", "--color=never", "--location-style=gcc", "--fail-fast",
+             "--list-tests"});
+  EXPECT_EQ(result.recognized_indexes,
+            (std::vector<int>{2, 3, 4, 5, 7, 8, 9, 10, 11}));
+}
+
+TEST(CliTest, FlagWithAnErrorGivesItsIndex) {
+  const CliResult result =
+      parse({"--filter=--", "--repeat=0", "--shuffle=1", "extra", "--seed",
+             "--color=x", "--location-style", "--fail-fast=1", "--list-tests=1",
+             "--help=1"});
+  EXPECT_EQ(result.recognized_indexes,
+            (std::vector<int>{1, 2, 3, 5, 6, 7, 8, 9, 10}));
+}
+
+TEST(CliTest, AllowIgnoresOtherArguments) {
+  const CliResult result = parse(
+      {"extra", "--other=1", "shuffle", "-shuffle", "--SHUFFLE", "--shuffled",
+       "", "--", "--filter:A.*", "--helper", "--HELP", "-help"});
+  EXPECT_TRUE(is_ready(result));
+  EXPECT_TRUE(result.recognized_indexes.empty());
+  expect_config(result.config, {});
+}
+
+TEST(CliTest, AllowIsTheDefault) {
+  const std::vector<const char*> argv{"sueve_tests", "extra"};
+  EXPECT_TRUE(is_ready(parse_command_line(argv, {})));
+}
+
+TEST(CliTest, RejectAcceptsFlags) {
+  const CliResult result = parse_and_reject_extra(
+      {"--filter=A.*", "--repeat=3", "--seed=7", "--color=always",
+       "--location-style=gcc", "--shuffle", "--fail-fast", "--list-tests"});
+  EXPECT_TRUE(is_ready(result)) << result.error;
+  EXPECT_TRUE(is_help(parse_and_reject_extra({"--help"})));
+  EXPECT_EQ(result.recognized_indexes,
+            (std::vector<int>{1, 2, 3, 4, 5, 6, 7, 8}));
+  expect_config(result.config, {.filter = "A.*",
+                                .repeat = 3,
+                                .shuffle = true,
+                                .seed = 7,
+                                .color = ColorMode::ALWAYS,
+                                .location_style = LocationStyle::GCC,
+                                .fail_fast = true,
+                                .list_tests = true});
+}
+
+TEST(CliTest, RejectReportsOtherArguments) {
+  const CliResult result = parse_and_reject_extra({"--shuffle", "--other=1"});
+  EXPECT_EQ(result.status, InitStatus::USAGE_ERROR);
+  EXPECT_EQ(result.error, "unexpected argument '--other=1'");
+  EXPECT_EQ(result.recognized_indexes, (std::vector<int>{1}));
+}
+
+TEST(CliTest, RejectRefusesEachOtherForm) {
+  EXPECT_TRUE(is_usage_error(parse_and_reject_extra({""})));
+  EXPECT_TRUE(is_usage_error(parse_and_reject_extra({"-"})));
+  EXPECT_TRUE(is_usage_error(parse_and_reject_extra({"--"})));
+  EXPECT_TRUE(is_usage_error(parse_and_reject_extra({"extra"})));
+  EXPECT_TRUE(is_usage_error(parse_and_reject_extra({"shuffle"})));
+  EXPECT_TRUE(is_usage_error(parse_and_reject_extra({"-shuffle"})));
+  EXPECT_TRUE(is_usage_error(parse_and_reject_extra({"--SHUFFLE"})));
+  EXPECT_TRUE(is_usage_error(parse_and_reject_extra({"--shuffled"})));
+  EXPECT_TRUE(is_usage_error(parse_and_reject_extra({"--filter:A.*"})));
+  EXPECT_TRUE(is_usage_error(parse_and_reject_extra({"--helper"})));
+  EXPECT_TRUE(is_usage_error(parse_and_reject_extra({"--HELP"})));
+  EXPECT_TRUE(is_usage_error(parse_and_reject_extra({"-help"})));
+}
+
+TEST(CliTest, EachEnvironmentVariableSetsItsMember) {
+  expect_config(accepted_config({}, filter_variable("A.*")), {.filter = "A.*"});
+  expect_config(accepted_config({}, seed_variable("7")), {.seed = 7});
+  expect_config(accepted_config({}, color_variable("always")),
+                {.color = ColorMode::ALWAYS});
+  EXPECT_TRUE(parse({}, seed_variable("7")).recognized_indexes.empty());
+  const Environment all{.sueve_filter = "A.*",
+                        .sueve_seed = "7",
+                        .sueve_color = "always",
+                        .no_color = ""};
+  expect_config(accepted_config({}, all),
+                {.filter = "A.*", .seed = 7, .color = ColorMode::ALWAYS});
+}
+
+TEST(CliTest, CommandLineOverridesTheEnvironment) {
+  const Environment environment{.sueve_filter = "A.*",
+                                .sueve_seed = "7",
+                                .sueve_color = "always",
+                                .no_color = ""};
+  expect_config(accepted_config({"--filter=B.*", "--seed=8", "--color=auto"},
+                                environment),
+                {.filter = "B.*", .seed = 8});
+}
+
+TEST(CliTest, EmptyFilterFlagOverridesTheEnvironment) {
+  EXPECT_EQ(accepted_config({"--filter="}, filter_variable("A.*")).filter, "*");
+}
+
+TEST(CliTest, SeedZeroOverridesTheEnvironment) {
+  EXPECT_EQ(accepted_config({"--seed=0"}, seed_variable("7")).seed, 0U);
+}
+
+TEST(CliTest, NonEmptyNoColorSetsNever) {
+  EXPECT_EQ(accepted_config({}, no_color("1")).color, ColorMode::NEVER);
+  EXPECT_EQ(accepted_config({}, no_color("0")).color, ColorMode::NEVER);
+  EXPECT_EQ(accepted_config({}, no_color("always")).color, ColorMode::NEVER);
+  EXPECT_EQ(accepted_config({}, no_color(" ")).color, ColorMode::NEVER);
+  const Environment others{.sueve_filter = "A.*",
+                           .sueve_seed = "7",
+                           .sueve_color = "",
+                           .no_color = "1"};
+  expect_config(accepted_config({}, others),
+                {.filter = "A.*", .seed = 7, .color = ColorMode::NEVER});
+}
+
+TEST(CliTest, SueveColorOverridesNoColor) {
+  Environment environment = no_color("1");
+  environment.sueve_color = "always";
+  EXPECT_EQ(accepted_config({}, environment).color, ColorMode::ALWAYS);
+  environment.sueve_color = "auto";
+  EXPECT_EQ(accepted_config({}, environment).color, ColorMode::AUTO);
+}
+
+TEST(CliTest, CommandLineOverridesNoColor) {
+  EXPECT_EQ(accepted_config({"--color=auto"}, no_color("1")).color,
+            ColorMode::AUTO);
+  EXPECT_EQ(accepted_config({"--color=always"}, no_color("1")).color,
+            ColorMode::ALWAYS);
+}
+
+TEST(CliTest, EmptyEnvironmentValuesHaveNoEffect) {
+  const CliResult result = parse({}, {.sueve_filter = "",
+                                      .sueve_seed = "",
+                                      .sueve_color = "",
+                                      .no_color = ""});
+  EXPECT_TRUE(is_ready(result));
+  expect_config(result.config, {});
+}
+
+TEST(CliTest, EmptySueveColorDoesNotOverrideNoColor) {
+  const Environment environment{
+      .sueve_filter = "", .sueve_seed = "", .sueve_color = "", .no_color = "1"};
+  EXPECT_EQ(accepted_config({}, environment).color, ColorMode::NEVER);
+}
+
+TEST(CliTest, RepeatAcceptsIntegersOfOneOrMore) {
+  EXPECT_EQ(accepted_config({"--repeat=1"}).repeat, 1);
+  EXPECT_EQ(accepted_config({"--repeat=2"}).repeat, 2);
+  EXPECT_EQ(accepted_config({"--repeat=2", "--repeat=1"}).repeat, 1);
+  EXPECT_EQ(accepted_config({"--repeat=2147483647"}).repeat, INT32_MAX);
+  EXPECT_EQ(accepted_config({"--repeat=010"}).repeat, 10);
+}
+
+TEST(CliTest, RepeatRefusesOtherValues) {
+  EXPECT_TRUE(is_refused("--repeat=0"));
+  EXPECT_TRUE(is_refused("--repeat=-1"));
+  EXPECT_TRUE(is_refused("--repeat="));
+  EXPECT_TRUE(is_refused("--repeat=2147483648"));
+  EXPECT_TRUE(is_refused("--repeat=+1"));
+  EXPECT_TRUE(is_refused("--repeat= 1"));
+  EXPECT_TRUE(is_refused("--repeat=1 "));
+  EXPECT_TRUE(is_refused("--repeat=1x"));
+  EXPECT_TRUE(is_refused("--repeat=1.5"));
+  EXPECT_TRUE(is_refused("--repeat=many"));
+}
+
+TEST(CliTest, SeedAcceptsUnsigned64BitIntegers) {
+  EXPECT_EQ(accepted_config({"--seed=0"}).seed, 0U);
+  EXPECT_EQ(accepted_config({"--seed=1"}).seed, 1U);
+  EXPECT_EQ(accepted_config({"--seed=1", "--seed=0"}).seed, 0U);
+  EXPECT_EQ(accepted_config({"--seed=18446744073709551615"}).seed, UINT64_MAX);
+  EXPECT_EQ(accepted_config({"--seed=010"}).seed, 10U);
+}
+
+TEST(CliTest, SeedRefusesOtherValues) {
+  EXPECT_TRUE(is_refused("--seed=18446744073709551616"));
+  EXPECT_TRUE(is_refused("--seed=-1"));
+  EXPECT_TRUE(is_refused("--seed="));
+  EXPECT_TRUE(is_refused("--seed=+1"));
+  EXPECT_TRUE(is_refused("--seed= 1"));
+  EXPECT_TRUE(is_refused("--seed=1 "));
+  EXPECT_TRUE(is_refused("--seed=1x"));
+  EXPECT_TRUE(is_refused("--seed=0x1"));
+  EXPECT_TRUE(is_refused("--seed=1.5"));
+}
+
+TEST(CliTest, ColorAcceptsItsThreeModes) {
+  EXPECT_EQ(accepted_config({"--color=never", "--color=auto"}).color,
+            ColorMode::AUTO);
+  EXPECT_EQ(accepted_config({"--color=always"}).color, ColorMode::ALWAYS);
+  EXPECT_EQ(accepted_config({"--color=never"}).color, ColorMode::NEVER);
+}
+
+TEST(CliTest, ColorRefusesOtherValues) {
+  EXPECT_TRUE(is_refused("--color="));
+  EXPECT_TRUE(is_refused("--color=yes"));
+  EXPECT_TRUE(is_refused("--color=Always"));
+  EXPECT_TRUE(is_refused("--color=always "));
+  EXPECT_TRUE(is_refused("--color=alway"));
+}
+
+TEST(CliTest, LocationStyleAcceptsItsThreeStyles) {
+  EXPECT_EQ(accepted_config({"--location-style=gcc", "--location-style=auto"})
+                .location_style,
+            LocationStyle::AUTO);
+  EXPECT_EQ(accepted_config({"--location-style=msvc"}).location_style,
+            LocationStyle::MSVC);
+  EXPECT_EQ(accepted_config({"--location-style=gcc"}).location_style,
+            LocationStyle::GCC);
+}
+
+TEST(CliTest, LocationStyleRefusesOtherValues) {
+  EXPECT_TRUE(is_refused("--location-style="));
+  EXPECT_TRUE(is_refused("--location-style=clang"));
+  EXPECT_TRUE(is_refused("--location-style=MSVC"));
+  EXPECT_TRUE(is_refused("--location-style=gcc "));
+}
+
+TEST(CliTest, SwitchFlagWithValueIsAnError) {
+  EXPECT_EQ(usage_error({"--shuffle=1"}), "--shuffle takes no value");
+  EXPECT_EQ(usage_error({"--fail-fast=1"}), "--fail-fast takes no value");
+  EXPECT_EQ(usage_error({"--list-tests=1"}), "--list-tests takes no value");
+  EXPECT_EQ(usage_error({"--help=1"}), "--help takes no value");
+  EXPECT_EQ(usage_error({"--shuffle="}), "--shuffle takes no value");
+  EXPECT_EQ(usage_error({"--fail-fast="}), "--fail-fast takes no value");
+  EXPECT_EQ(usage_error({"--list-tests="}), "--list-tests takes no value");
+  EXPECT_EQ(usage_error({"--help="}), "--help takes no value");
+}
+
+TEST(CliTest, ValueFlagWithoutValueIsAnError) {
+  EXPECT_EQ(usage_error({"--filter"}),
+            "--filter needs a value: --filter=PATTERN");
+  EXPECT_EQ(usage_error({"--repeat"}), "--repeat needs a value: --repeat=N");
+  EXPECT_EQ(usage_error({"--seed"}), "--seed needs a value: --seed=N");
+  EXPECT_EQ(usage_error({"--color"}), "--color needs a value: --color=MODE");
+  EXPECT_EQ(usage_error({"--location-style"}),
+            "--location-style needs a value: --location-style=STYLE");
+}
+
+TEST(CliTest, NextArgumentIsNotTheValue) {
+  const CliResult result = parse({"--seed", "7"});
+  EXPECT_TRUE(is_usage_error(result));
+  EXPECT_EQ(result.config.seed, 0U);
+  EXPECT_EQ(result.recognized_indexes, (std::vector<int>{1}));
+}
+
+TEST(CliTest, InvalidFlagValueIsAnError) {
+  EXPECT_EQ(usage_error({"--filter=a-b-c"}),
+            "invalid value 'a-b-c' for --filter: "
+            "expected a filter with at most one '-'");
+  EXPECT_EQ(usage_error({"--repeat=0"}),
+            "invalid value '0' for --repeat: expected an integer of 1 or more");
+  EXPECT_EQ(usage_error({"--seed=-1"}),
+            "invalid value '-1' for --seed: "
+            "expected an unsigned 64-bit integer");
+  EXPECT_EQ(usage_error({"--color=red"}),
+            "invalid value 'red' for --color: expected auto, always or never");
+  EXPECT_EQ(usage_error({"--location-style=x"}),
+            "invalid value 'x' for --location-style: "
+            "expected auto, msvc or gcc");
+}
+
+TEST(CliTest, InvalidEnvironmentValueIsAnError) {
+  EXPECT_EQ(usage_error({}, filter_variable("a-b-c")),
+            "invalid value 'a-b-c' for SUEVE_FILTER: "
+            "expected a filter with at most one '-'");
+  EXPECT_EQ(usage_error({}, seed_variable("x")),
+            "invalid value 'x' for SUEVE_SEED: "
+            "expected an unsigned 64-bit integer");
+  EXPECT_EQ(usage_error({}, color_variable("red")),
+            "invalid value 'red' for SUEVE_COLOR: "
+            "expected auto, always or never");
+}
+
+TEST(CliTest, OverriddenInvalidEnvironmentValueIsAnError) {
+  EXPECT_TRUE(is_usage_error(parse({"--filter=*"}, filter_variable("a-b-c"))));
+  EXPECT_TRUE(is_usage_error(parse({"--seed=7"}, seed_variable("x"))));
+  EXPECT_TRUE(is_usage_error(parse({"--color=auto"}, color_variable("red"))));
+}
+
+TEST(CliTest, EnvironmentRefusesValuesWithOtherCharacters) {
+  EXPECT_TRUE(is_usage_error(parse({}, seed_variable(" 7"))));
+  EXPECT_TRUE(is_usage_error(parse({}, seed_variable("7 "))));
+  EXPECT_TRUE(is_usage_error(parse({}, seed_variable("+7"))));
+  EXPECT_TRUE(is_usage_error(parse({}, seed_variable("7x"))));
+  EXPECT_TRUE(is_usage_error(parse({}, color_variable(" always"))));
+  EXPECT_TRUE(is_usage_error(parse({}, color_variable("always "))));
+  EXPECT_TRUE(is_usage_error(parse({}, color_variable("Always"))));
+}
+
+TEST(CliTest, ErrorTellsAboutTheFirstArgument) {
+  EXPECT_EQ(usage_error({"--shuffle=1", "--fail-fast=1"}),
+            "--shuffle takes no value");
+  EXPECT_EQ(usage_error({"--fail-fast=1", "--shuffle=1"}),
+            "--fail-fast takes no value");
+  EXPECT_EQ(parse_and_reject_extra({"extra", "--shuffle=1"}).error,
+            "unexpected argument 'extra'");
+  EXPECT_EQ(parse_and_reject_extra({"--shuffle=1", "extra"}).error,
+            "--shuffle takes no value");
+  EXPECT_EQ(usage_error({"--shuffle=1", "--repeat=0"}),
+            "--shuffle takes no value");
+  EXPECT_EQ(usage_error({"--shuffle=1", "--seed"}), "--shuffle takes no value");
+}
+
+TEST(CliTest, ErrorTellsAboutTheEnvironmentBeforeTheArguments) {
+  EXPECT_EQ(usage_error({"--shuffle=1"}, seed_variable("x")),
+            "invalid value 'x' for SUEVE_SEED: "
+            "expected an unsigned 64-bit integer");
+  EXPECT_EQ(usage_error({"--seed=y"}, seed_variable("x")),
+            "invalid value 'x' for SUEVE_SEED: "
+            "expected an unsigned 64-bit integer");
+}
+
+TEST(CliTest, FilterLosesLeadingAndTrailingBlanks) {
+  EXPECT_EQ(filter_flag("--filter= A.*"), "A.*");
+  EXPECT_EQ(filter_flag("--filter=\tA.*"), "A.*");
+  EXPECT_EQ(filter_flag("--filter=\rA.*"), "A.*");
+  EXPECT_EQ(filter_flag("--filter=\nA.*"), "A.*");
+  EXPECT_EQ(filter_flag("--filter=A.* "), "A.*");
+  EXPECT_EQ(filter_flag("--filter=A.*\t"), "A.*");
+  EXPECT_EQ(filter_flag("--filter=A.*\r"), "A.*");
+  EXPECT_EQ(filter_flag("--filter=A.*\n"), "A.*");
+  EXPECT_EQ(filter_flag("--filter= \t\r\nA.*\n\r\t "), "A.*");
+}
+
+TEST(CliTest, FilterFromTheEnvironmentLosesItsBlanks) {
+  EXPECT_EQ(filter_from_variable(" \t\r\nA.*\n\r\t "), "A.*");
+  EXPECT_EQ(filter_from_variable(" \t\r\n"), "*");
+}
+
+TEST(CliTest, FilterKeepsItsOtherCharacters) {
+  EXPECT_EQ(filter_flag("--filter=A.*: B.* -C.*"), "A.*: B.* -C.*");
+  EXPECT_EQ(filter_flag("--filter=A=B"), "A=B");
+  EXPECT_EQ(filter_flag("--filter=\vA.*\v"), "\vA.*\v");
+}
+
+TEST(CliTest, EmptyFilterBecomesStar) {
+  EXPECT_EQ(filter_flag("--filter="), "*");
+  EXPECT_EQ(filter_flag("--filter= \t\r\n"), "*");
+}
+
+TEST(CliTest, FilterAcceptsAtMostOneMinus) {
+  EXPECT_EQ(filter_flag("--filter=-B.*"), "-B.*");
+  EXPECT_EQ(filter_flag("--filter=A.*-B.*"), "A.*-B.*");
+  EXPECT_TRUE(is_refused("--filter=--"));
+  EXPECT_TRUE(is_refused("--filter=A.*-B.*-C.*"));
+}
+
+TEST(CliTest, HelpGivesHelpShown) { EXPECT_TRUE(is_help(parse({"--help"}))); }
+
+TEST(CliTest, HelpWinsOverErrors) {
+  EXPECT_TRUE(is_help(parse({"--repeat=0", "--help"})));
+  EXPECT_TRUE(is_help(parse({"--help", "--repeat=0"})));
+  EXPECT_TRUE(is_help(parse({"--help", "--help=1"})));
+  EXPECT_TRUE(is_help(parse({"--help"}, seed_variable("x"))));
+  EXPECT_TRUE(is_help(parse_and_reject_extra({"extra", "--help"})));
+  EXPECT_TRUE(is_help(parse_and_reject_extra({"--help", "extra"})));
+  EXPECT_TRUE(is_help(parse({"--seed", "--help"})));
+}
+
+TEST(CliTest, UsageListsAllFlags) {
+  EXPECT_TRUE(usage_lists("--filter=PATTERN"));
+  EXPECT_TRUE(usage_lists("--repeat=N"));
+  EXPECT_TRUE(usage_lists("--seed=N"));
+  EXPECT_TRUE(usage_lists("--color=MODE"));
+  EXPECT_TRUE(usage_lists("--location-style=STYLE"));
+  EXPECT_TRUE(usage_lists("--shuffle"));
+  EXPECT_TRUE(usage_lists("--fail-fast"));
+  EXPECT_TRUE(usage_lists("--list-tests"));
+  EXPECT_TRUE(usage_lists("--help"));
+}
+
+TEST(CliTest, UsageListsAllEnvironmentVariables) {
+  EXPECT_TRUE(usage_lists("SUEVE_FILTER"));
+  EXPECT_TRUE(usage_lists("SUEVE_SEED"));
+  EXPECT_TRUE(usage_lists("SUEVE_COLOR"));
+  EXPECT_TRUE(usage_lists("NO_COLOR"));
+}
+
+}  // namespace
