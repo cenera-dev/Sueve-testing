@@ -5,13 +5,13 @@
 
 #include "sueve/sueve_unit_compare.hpp"
 
-#define SUEVE_DETAIL_CHECK(check_expr, on_failure, fatal)            \
-  if (const ::sueve::detail::CheckResult sueve_check = (check_expr); \
-      sueve_check.passed)                                            \
-    ;                                                                \
-  else                                                               \
-    on_failure ::sueve::detail::FailureBuilder(                      \
-        sueve_check, ::std::source_location::current(), fatal) =     \
+#define SUEVE_DETAIL_CHECK(check_expr, on_failure, fatal)                   \
+  if (const ::sueve::detail::CheckResult sueve_detail_check = (check_expr); \
+      sueve_detail_check.passed)                                            \
+    ;                                                                       \
+  else                                                                      \
+    on_failure ::sueve::detail::FailureBuilder(                             \
+        sueve_detail_check, ::std::source_location::current(), fatal) =     \
         ::sueve::detail::Message()
 
 #define SUEVE_DETAIL_EXPECT(check_expr) SUEVE_DETAIL_CHECK(check_expr, , false)

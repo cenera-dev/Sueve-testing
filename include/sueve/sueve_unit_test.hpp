@@ -68,12 +68,13 @@ constexpr bool names_tear_down_hook() {
 template <std::derived_from<Test> Fixture>
 class SuiteHookFinder : public Fixture {
  public:
-  static constexpr SuiteHooks hooks() {
-    return {.set_up = set_up_hook(), .tear_down = tear_down_hook()};
+  static constexpr SuiteHooks sueve_detail_hooks() {
+    return {.set_up = sueve_detail_set_up_hook(),
+            .tear_down = sueve_detail_tear_down_hook()};
   }
 
  private:
-  static constexpr HookFn set_up_hook() {
+  static constexpr HookFn sueve_detail_set_up_hook() {
     if constexpr (names_set_up_hook<Fixture>()) {
       static_assert(
           requires {
@@ -88,7 +89,7 @@ class SuiteHookFinder : public Fixture {
     }
   }
 
-  static constexpr HookFn tear_down_hook() {
+  static constexpr HookFn sueve_detail_tear_down_hook() {
     if constexpr (names_tear_down_hook<Fixture>()) {
       static_assert(
           requires {
@@ -106,7 +107,7 @@ class SuiteHookFinder : public Fixture {
 
 template <std::derived_from<Test> Fixture>
 constexpr SuiteHooks suite_hooks_of() {
-  return SuiteHookFinder<Fixture>::hooks();
+  return SuiteHookFinder<Fixture>::sueve_detail_hooks();
 }
 
 template <std::derived_from<Test> Fixture>
