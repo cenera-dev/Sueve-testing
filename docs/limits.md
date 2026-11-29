@@ -1,0 +1,341 @@
+# Limits
+
+[User guide](README.md)
+
+This page lists all known limits of this version. Most limits have a simple solution.
+
+## Not in this version
+
+- Parameterized tests, typed tests and death tests.
+- Built-in matchers.
+- Benchmarks, property tests, chaos tests, fuzz tests and image tests.
+- JSON results, HTML reports and files attached to results.
+- CTest discovery. Add the complete executable as one CTest test.
+- Parallel runs. All test cases run on one thread. Do not use checks in other threads.
+- Install rules. See [Build and use](build.md).
+
+## Executables and libraries
+
+### Test cases in a static library
+
+The linker takes an object from a static library only when something uses it.
+An object that contains only test cases is not used, so its test cases do not run. There is no error.
+Compile test sources directly into the test executable.
+
+### One test executable
+
+Put all test cases of a program in the executable. sueve does not support test cases in more than one module of a program.
+
+- On GCC, equal class names in two modules can remove a test case without an error.
+- On MSVC, with a static sueve in each module, each module has its own list of test cases.
+- A suite with test cases in two modules can be a registration error: each module can have its own fixture identity.
+
+You can have many test executables. Each one is a separate program.
+
+### Equal names
+
+Equal full names in one namespace of one module do not compile or do not link.
+When two modules of a program have them, the program can lose a test case without an error.
+
+### Shared library
+
+- The DLL and the executable must use the same compiler version and the same runtime library.
+- A build with `SUEVE_EXCEPTIONS` off needs exceptions and RTTI off in your targets too.
+
+### Link without CMake
+
+`sueve_main.lib` contains `main()`. With the MSVC linker, set `/SUBSYSTEM:CONSOLE`. CMake sets it for you.
+
+## Test cases and fixtures
+
+### Names with an underscore
+
+The class name of a test case joins the two names with `_`. `TEST(A_B, C)` and `TEST(A, B_C)` make the same class.
+Do not use `_` in the names.
+
+### TEST_F with an alias
+
+The argument of `TEST_F` can be an alias. Its class can have a member type with the same name as the alias.
+When that member type is another fixture, sueve uses the suite hooks of that other fixture. There is no error.
+Give the alias a different name.
+
+### TEST_F with a namespace
+
+`TEST_F(engine::Door, Opens)` does not compile. Use an alias or a `using` declaration:
+
+```cpp
+#include "sueve/sueve_unit.hpp"
+
+namespace engine {
+
+class Door : public sueve::Test {};
+
+}  // namespace engine
+
+using engine::Door;
+
+TEST_F(Door, Opens) { EXPECT_EQ(1, 1); }
+```
+
+### Reserved names
+
+Do not use names that start with `SueveDetail`, `sueve_detail_` or `_sueve_detail_` in a fixture or test body.
+
+### Fixture macros
+
+- A fixture name that is a macro with a comma in its expansion can fail to compile. Use an alias.
+- A name that another macro makes is not expanded, for example `TEST(Suite, __LINE__)`.
+- To expand such a name, put one more macro around `TEST`.
+- A macro with `...` around `TEST` does not compile with the traditional MSVC preprocessor. Use named parameters.
+
+```cpp
+#include "sueve/sueve_unit.hpp"
+
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage)
+#define ENGINE_TEST(suite, name) TEST(suite, name)
+
+ENGINE_TEST(Wrapped, Passes) { EXPECT_EQ(1, 1); }
+```
+
+### Hidden names
+
+A test body is a member function. The members of its class and of its base classes hide equal outer names.
+Examples are `Test`, `set_up` and `tear_down`. Qualify a call of an outer function:
+
+```cpp
+#include "sueve/sueve_unit.hpp"
+
+namespace {
+
+int set_up_count = 0;
+
+}  // namespace
+
+void set_up() { ++set_up_count; }
+
+TEST(HiddenNames, Qualify) {
+  set_up();    // calls the function of sueve::Test
+  ::set_up();  // calls the function above
+  EXPECT_EQ(set_up_count, 1);
+}
+```
+
+Without the qualifier, the call can run the member, and there is no error.
+The class of a test case has a name such as `Door_Opens_SueveTest`. It hides an equal name in the fixture.
+
+### Suite hooks
+
+A private hook does not compile, also when it is in a base class of the fixture.
+An overloaded hook does not compile. Other members with the name of a hook do not compile.
+
+### Destructors that throw
+
+A fixture destructor that throws an exception calls `std::terminate()`. The process ends.
+
+## Checks
+
+### Functions that return void
+
+`ASSERT_*`, `FAIL()` and `SKIP()` contain a `return`, so they compile only in a function that returns `void`.
+They leave only that function or that lambda.
+A constructor or destructor cannot contain them directly. Call a `void` function from there, or use `set_up()`.
+Use them in a helper function, and call it with `ASSERT_NO_FATAL_FAILURE`.
+
+A `return`, a `SKIP()` or an `ASSERT_*` in the argument of `NO_FATAL_FAILURE` leaves only that statement.
+
+### Braces
+
+A check without braces in an `if` works correctly, but GCC and Clang can give a dangling-else warning. Use braces:
+
+```cpp
+#include "sueve/sueve_unit.hpp"
+
+TEST(Braces, AreBetter) {
+  const bool online = false;
+  if (online) {
+    EXPECT_TRUE(online);
+  }
+}
+```
+
+### Commas
+
+The preprocessor reads a comma outside parentheses as the end of an argument.
+Put parentheses around such an argument:
+
+```cpp
+#include <utility>
+
+#include "sueve/sueve_unit.hpp"
+
+TEST(Commas, NeedParentheses) {
+  const std::pair<int, int> origin;
+  EXPECT_EQ(origin, (std::pair<int, int>(0, 0)));
+}
+```
+
+The argument of `NO_FATAL_FAILURE` is a statement, so call a function or a lambda there.
+
+### Many checks in one test case
+
+The clang-tidy check `readability-function-cognitive-complexity` adds 2 for each check of sueve.
+With its default threshold of 25, a test body without other control flow can have 12 checks.
+With 13 checks, clang-tidy gives a warning. Loops and conditions decrease the limit.
+Move some checks to a function.
+
+### A check in a check
+
+A check in an operand, in a streamed text or in `NO_FATAL_FAILURE` can give a shadow warning.
+The warning is `-Wshadow` with GCC and `-Wshadow-uncaptured-local` with Clang.
+An example is `EXPECT_NO_FATAL_FAILURE(EXPECT_EQ(1, 1))`. Put the inner check in a function:
+
+```cpp
+#include "sueve/sueve_unit.hpp"
+
+namespace {
+
+void check_sum() { EXPECT_EQ(1 + 1, 2); }
+
+}  // namespace
+
+TEST(Nested, NoShadow) { EXPECT_NO_FATAL_FAILURE(check_sum()); }
+```
+
+### Short names
+
+- The preprocessor replaces a short `EXPECT_*` or `ASSERT_*` name also when no `(` follows it.
+- Some headers define `FAIL` or `SUCCEED`, for example `odbcss.h`. With such a header after sueve, `FAIL()` can do nothing.
+
+Define `SUEVE_NO_SHORT_MACROS` in these cases. See [Configuration](configuration.md#macros-that-you-can-define).
+
+### Pointers and NULL
+
+A comparison of a pointer with `NULL` does not compile. Use `nullptr`.
+
+### C strings and arrays
+
+- `EQ` and the other comparisons compare two C strings or two `char` arrays as pointers. Use `STREQ`.
+- A comparison of two arrays that are not `char` arrays does not compile. Use `std::array` or pointers.
+- An operand that is an array of unknown bound prints as an address.
+
+### Enumerations
+
+A comparison of an unscoped enumeration with an integer uses the operator of the language.
+The compiler can give a warning about signs, and a negative value can compare incorrectly. Cast the enumeration:
+
+```cpp
+#include "sueve/sueve_unit.hpp"
+
+namespace {
+
+enum Depth { BELOW = -1, SURFACE = 0 };
+
+}  // namespace
+
+TEST(Enumerations, Cast) {
+  const unsigned depth = 4294967295U;
+  EXPECT_NE(static_cast<int>(BELOW), depth);
+}
+```
+
+### Static constants
+
+A check takes a reference to each operand. GCC can refuse to link a `static const` member without a definition.
+Use `constexpr` or `inline` for the member, or write `+Settings::MAX_PLAYERS` in the check.
+
+### Functions as operands
+
+GCC can give a warning for a function operand of `NE` or `TRUE`. Use a function pointer.
+
+### Floating-point numbers
+
+- `NEAR` uses `double`. Integers above 2^53 can lose digits, so different integers can be equal.
+- `NEAR` passes for equal values, also when `abs_error` is negative.
+- `NEAR` always fails when `abs_error` is NaN.
+- `FLOAT_EQ` and `DOUBLE_EQ` see infinity as 1 ULP from the largest finite value.
+- NaN in an enumeration, in a wrapper or in a user type is not found. The operator of the type gives the result.
+- A `long double` with more than 64 bits converts to `double` for the NaN test. This can set the overflow flag.
+
+### Fast math
+
+sueve finds NaN by its bits, also when the compiler uses fast math. Fast math with Clang is not tested.
+
+### Failures in a nested run
+
+`NO_FATAL_FAILURE` around a nested run does not see the failures of its test cases. Use the exit code.
+Around a run that is not nested, it also does not see two groups of failures of a reporter.
+These are failures during a failure event, and failures during `on_warning` or `on_error` of an early stop.
+
+## Value printing
+
+- sueve finds `print_to()` by argument-dependent lookup. Put it in the namespace of the type.
+- sueve does not find an `operator<<` that has all of these properties. Its type is in a different namespace. It is in the global namespace. Its declaration is after the header.
+- An object that converts to a `char*` prints `NULL` when the pointer is null.
+- A visible `operator<<` for an optional type also prints `std::nullopt`.
+- `std::monostate` prints its byte, and a member pointer prints its bytes.
+- `std::u8string` and the other strings that are not `char` strings print as ranges of characters.
+- A range prints 32 elements, then `, ...`.
+- A range that you cannot iterate when it is `const` does not print its elements. An example is `std::views::filter`.
+- A `char` array prints only up to its first null character.
+- A volatile object of a class type uses only a `print_to()` or `operator<<` that accepts a volatile object.
+- A volatile enumeration or pointer does not use a `print_to()` that takes `const T&`.
+- A volatile object without its own rule prints `<unprintable object>`. Also a volatile member pointer does.
+
+### Text after a check
+
+- A streamed `char` array is safe without a terminator.
+- A `char*`, an array of unknown bound and an object that converts to a pointer must have a terminator.
+- The same rule applies to an operand that is a `char*`.
+- With MSVC, sueve does not use an `operator<<` that has all of these properties. It is in the global namespace. Its declaration is after the header. Its type is in a different namespace. It accepts only exactly `std::ostringstream`.
+
+## Run
+
+### Exit codes
+
+| Code | Causes that you cannot separate by the code |
+| --- | --- |
+| 0 | All passed, all skipped, a filter that matches nothing, `--help` or `--list-tests` |
+| 1 | A failed test case, or only a run-level failure. A run with a run-level failure can print no `FAILED` line |
+| 2 | An incorrect flag, variable or filter, a left argument, or a registration error |
+| 3 | No test cases, or with MSVC also `abort()` when the crash dialogs are off |
+
+- `--help` and `--list-tests` can return 0 after a failure before `main()`.
+- `--list-tests` still returns 2 for a registration error and 3 for no test cases.
+- A crash gives the exit code of the operating system or of the runtime library. It can be equal to a code above.
+- In continuous integration, look for the line `[  PASSED  ]` with a number above 0 too.
+
+### Flags and filter
+
+- A filter that matches nothing is not an error.
+- A filter can contain only one `-`.
+- An incorrect `SUEVE_*` variable is an error, also when a flag sets the same option.
+- `--fail-fast` reacts to a failed test case. It does not react to a run-level failure.
+
+### Crashes
+
+sueve does not catch crashes. After a crash, the last `[ RUN      ]` line shows the test case. No summary follows.
+
+## Reporters and nested runs
+
+- A reporter must not throw an exception. The same rule applies to an output sink and a timer.
+- A `TestCase` pointer stays valid until the registry is destroyed at process exit. Do not use it in static destructors.
+- A `TestCase` pointer does not identify a test case across runs.
+- Registration during a run has no effect on that run. `init()` and changes of the `RunConfig` have no effect on it.
+- A failure in a suite or test event becomes a run-level failure. sueve sends it at the end of the repeat.
+- sueve counts a failure that a reporter causes during a failure event, but sends no event for it.
+- In a nested run, a failure in `on_run_start`, `on_iteration_end` or `on_run_end` gives its exit code 1. The outer context does not receive it.
+- A reporter of a nested run can cause a failure during a failure event, `on_warning` or `on_error`. The outer context also receives it.
+- The outer context is the test case, the suite hook or the run that called the nested run.
+
+## Windows
+
+- sueve sets the code page of the console to UTF-8. At the end, it sets the previous code page again.
+- A crash, `abort()` or Ctrl+C leaves the console at UTF-8.
+- `setlocale(LC_ALL, "")` with a locale that does not use UTF-8 changes the output bytes.
+- `std::cout` writes CRLF line ends to a file or a pipe.
+- The detection of a console and the code page have no automatic test.
+
+## Other platforms
+
+- sueve cannot see a terminal there, so `auto` turns colour off.
+- For Clang, ARM64, 32-bit platforms and macOS, see [Supported compilers](configuration.md#supported-compilers).
