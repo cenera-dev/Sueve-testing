@@ -1,7 +1,11 @@
+#include <algorithm>
 #include <array>
 #include <atomic>
+#include <clocale>
+#include <locale>
 #include <ostream>
 #include <source_location>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -149,8 +153,127 @@ TEST(UnitCompareMessages, ExplicitOutcomes) {
   EXPECT_EQ(sueve::detail::failed_check().message, "Failed");
 }
 
+// Not a std::numpunct: libstdc++ uses dynamic_cast to install one, so a test
+// without RTTI would crash.
+class UserNumbers final : public std::num_put<char> {
+ protected:
+  using std::num_put<char>::do_put;
+
+  iter_type do_put(iter_type out, std::ios_base& /*stream*/, char /*fill*/,
+                   decltype(0L) /*value*/) const override {
+    return write("<long>", out);
+  }
+  iter_type do_put(iter_type out, std::ios_base& /*stream*/, char /*fill*/,
+                   double /*value*/) const override {
+    return write("<double>", out);
+  }
+  iter_type do_put(iter_type out, std::ios_base& /*stream*/, char /*fill*/,
+                   bool /*value*/) const override {
+    return write("<bool>", out);
+  }
+
+ private:
+  static iter_type write(std::string_view text, iter_type out) {
+    return std::ranges::copy(text, out).out;
+  }
+};
+
+class UserLetters final : public std::ctype<char> {
+ protected:
+  using std::ctype<char>::do_toupper;
+
+  char do_toupper(char /*letter*/) const override { return '$'; }
+};
+
+std::locale user_locale_facets() {
+  return {std::locale(std::locale(), new UserNumbers), new UserLetters};
+}
+
+class UserLocale {
+ public:
+  explicit UserLocale(const std::locale& locale = user_locale_facets())
+      : _previous(std::locale::global(locale)) {}
+  UserLocale(const UserLocale&) = delete;
+  UserLocale& operator=(const UserLocale&) = delete;
+  ~UserLocale() { std::locale::global(_previous); }
+
+ private:
+  std::locale _previous;
+};
+
 std::string text_of(const Message& message) {
   return std::string(message.text());
+}
+
+TEST(UnitCompareLocale, TheUserLocaleChangesTheNumbersOfAStream) {
+  const UserLocale user_locale;
+  std::ostringstream os;
+  os << 12345 << ' ' << 1.5 << ' ' << true;
+  EXPECT_EQ(os.str(), "<long> <double> <bool>");
+}
+
+TEST(UnitCompareLocale, OperandsHaveClassicNumbers) {
+  const UserLocale user_locale;
+  EXPECT_EQ(sueve::detail::printed_value(12345), "12345");
+  EXPECT_EQ(sueve::detail::check_eq("12345", "b", 12345, 1.5).message,
+            "Expected equality of these values:\n"
+            "  12345\n"
+            "  b\n    Which is: 1.5");
+}
+
+TEST(UnitCompareLocale, MatcherDescriptionsHaveClassicNumbers) {
+  const UserLocale user_locale;
+  EXPECT_EQ(sueve::detail::check_that("v", 4321, IsMoreThan(5000)).message,
+            "Value of: v\nExpected: is more than 5000\n  Actual: 4321");
+}
+
+TEST(UnitCompareLocale, StreamedValuesHaveClassicNumbers) {
+  const UserLocale user_locale;
+  EXPECT_EQ(text_of(Message() << 12345 << ' ' << 1.5), "12345 1.5");
+  EXPECT_EQ(text_of(Message() << std::boolalpha << true), "true");
+}
+
+struct Price {
+  int amount;
+};
+
+std::ostream& operator<<(std::ostream& os, const Price& price) {
+  return os << std::use_facet<std::ctype<char>>(os.getloc()).toupper('a')
+            << price.amount;
+}
+
+TEST(UnitCompareLocale, KeepsTheOtherFacetsOfTheLocale) {
+  const UserLocale user_locale;
+  EXPECT_EQ(sueve::detail::printed_value(Price{12345}), "$12345");
+  EXPECT_EQ(text_of(Message() << Price{12345}), "$12345");
+}
+
+bool has_locale(const char* name) {
+  const std::string previous = std::setlocale(LC_ALL, nullptr);
+  const bool found = std::setlocale(LC_ALL, name) != nullptr;
+  std::setlocale(LC_ALL, previous.c_str());
+  return found;
+}
+
+// Not all machines have a locale with a name, and a skipped test would stop the
+// count script.
+TEST(UnitCompareLocale, ALocaleWithSomeClassicFacetsHasClassicNumbers) {
+  const char* const german = "de-DE";
+  if (has_locale(german)) {
+    const UserLocale user_locale(std::locale(
+        std::locale(german), std::locale::classic(), std::locale::time));
+    std::ostringstream os;
+    os << 12345;
+    EXPECT_EQ(os.str(), "12.345");
+    EXPECT_EQ(sueve::detail::printed_value(12345), "12345");
+  }
+}
+
+TEST(UnitCompareLocale, KeepsTheClassicLocale) {
+  std::ostringstream os;
+  os.imbue(std::locale::classic());
+  sueve::detail::use_classic_numbers(os);
+  EXPECT_TRUE(os.getloc() == std::locale::classic());
 }
 
 TEST(UnitCompareMessage, CollectsTheValues) {

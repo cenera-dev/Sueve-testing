@@ -129,9 +129,12 @@ bool values_compare(const A& a, const B& b) {
   }
 }
 
+SUEVE_API void use_classic_numbers(std::ostream& os);
+
 template <typename T>
 std::string printed_value(const T& value) {
   std::ostringstream os;
+  use_classic_numbers(os);
   sueve::print_value(os, value);
   return std::move(os).str();
 }
@@ -258,6 +261,7 @@ CheckResult check_that(std::string_view value_expression, const T& value,
     return passed_check();
   }
   std::ostringstream description;
+  use_classic_numbers(description);
   value_matcher.describe(description);
   return matcher_failure(detail::printed_operand(value_expression, value),
                          std::move(description).str());
@@ -302,6 +306,8 @@ concept narrow_text_pointer =
 
 class Message {
  public:
+  Message() { use_classic_numbers(_stream); }
+
   template <typename T>
   Message& operator<<(const T& value) {
     if constexpr (streams_standard_text<T>()) {

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <locale>
 #include <ostream>
 #include <string>
 #include <string_view>
@@ -95,6 +96,13 @@ CheckResult equality_failure(const Operand& a, const Operand& b) {
   return {.message = std::move(message)};
 }
 
+// MSVC compares locales by name, and gives the name of the classic locale to a
+// locale that has only some of its facets.
+template <typename Facet>
+bool shares_facet(const std::locale& a, const std::locale& b) {
+  return &std::use_facet<Facet>(a) == &std::use_facet<Facet>(b);
+}
+
 bool c_strings_equal(const char* a, const char* b) {
   if (a == nullptr || b == nullptr) {
     return a == b;
@@ -103,6 +111,17 @@ bool c_strings_equal(const char* a, const char* b) {
 }
 
 }  // namespace
+
+void use_classic_numbers(std::ostream& os) {
+  using Digits = std::numpunct<char>;
+  using Writer = std::num_put<char>;
+  const std::locale& classic = std::locale::classic();
+  const std::locale current = os.getloc();
+  if (!shares_facet<Digits>(current, classic) ||
+      !shares_facet<Writer>(current, classic)) {
+    os.imbue(current.combine<Digits>(classic).combine<Writer>(classic));
+  }
+}
 
 CheckResult boolean_failure(std::string_view expression, bool expected) {
   std::string message = "Value of: ";
