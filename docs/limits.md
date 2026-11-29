@@ -13,6 +13,8 @@ This page lists all known limits of this version. Most limits have a simple solu
 - CTest discovery. Add the complete executable as one CTest test.
 - Parallel runs. All test cases run on one thread. Do not use checks in other threads.
 - Install rules. See [Build and use](build.md).
+- These `RunConfig` members have no effect yet: `bench`, `bench_samples`, `bench_time_ms`, `bench_threshold` and `fail_on_regression`.
+  The members `property_cases`, `results_path` and `baseline_path` also have no effect yet.
 
 ## Executables and libraries
 
