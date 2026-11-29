@@ -121,37 +121,37 @@ const void* fixture_id_of() {
 
 }  // namespace sueve
 
-#define SUEVE_TEST(suite_name, test_name) \
-  SUEVE_DETAIL_TEST(suite_name, test_name, ::sueve::Test)
-#define SUEVE_TEST_F(fixture, test_name) \
-  SUEVE_DETAIL_TEST(fixture, test_name, fixture)
+// A name that is also a macro stays as written only as an operand of # or ##.
+#define SUEVE_TEST(suite_name, test_name)                              \
+  SUEVE_DETAIL_TEST(suite_name##_##test_name##_SueveTest, #suite_name, \
+                    #test_name, ::sueve::Test)
+#define SUEVE_TEST_F(fixture, test_name)                                     \
+  SUEVE_DETAIL_TEST(fixture##_##test_name##_SueveTest, #fixture, #test_name, \
+                    fixture)
 
-#define SUEVE_DETAIL_TEST(suite_name, test_name, base)             \
-  /* NOLINTNEXTLINE(bugprone-macro-parentheses) */                 \
-  class suite_name##_##test_name##_SueveTest final : public base { \
-   public:                                                         \
-    static void run_case() {                                       \
-      ::sueve::detail::run_test_object<                            \
-          suite_name##_##test_name##_SueveTest>();                 \
-    }                                                              \
-                                                                   \
-   private:                                                        \
-    void body() override;                                          \
-    /* NOLINTNEXTLINE(bugprone-throwing-static-initialization) */  \
-    static inline const bool _registered = ::sueve::register_test( \
-        {.kind = ::sueve::Kind::UNIT,                              \
-         .suite = #suite_name,                                     \
-         .name = #test_name,                                       \
-         .location = ::std::source_location::current(),            \
-         .run = &run_case,                                         \
-         .suite_hooks = ::sueve::detail::suite_hooks_of<base>(),   \
-         .fixture_id = ::sueve::detail::fixture_id_of<base>()});   \
-  };                                                               \
-  void suite_name##_##test_name##_SueveTest::body()
+#define SUEVE_DETAIL_TEST(test_class, suite_text, test_text, base)             \
+  /* NOLINTNEXTLINE(bugprone-macro-parentheses) */                             \
+  class test_class final : public base {                                       \
+   public:                                                                     \
+    static void run_case() { ::sueve::detail::run_test_object<test_class>(); } \
+                                                                               \
+   private:                                                                    \
+    void body() override;                                                      \
+    /* NOLINTNEXTLINE(bugprone-throwing-static-initialization) */              \
+    static inline const bool _registered = ::sueve::register_test(             \
+        {.kind = ::sueve::Kind::UNIT,                                          \
+         .suite = (suite_text),                                                \
+         .name = (test_text),                                                  \
+         .location = ::std::source_location::current(),                        \
+         .run = &run_case,                                                     \
+         .suite_hooks = ::sueve::detail::suite_hooks_of<base>(),               \
+         .fixture_id = ::sueve::detail::fixture_id_of<base>()});               \
+  };                                                                           \
+  void test_class::body()
 
 #ifndef SUEVE_NO_SHORT_MACROS
-#define TEST(suite_name, test_name) SUEVE_TEST(suite_name, test_name)
-#define TEST_F(fixture, test_name) SUEVE_TEST_F(fixture, test_name)
+#define TEST SUEVE_TEST
+#define TEST_F SUEVE_TEST_F
 #endif
 
 #endif  // SUEVE_UNIT_TEST_HPP
