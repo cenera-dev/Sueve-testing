@@ -26,7 +26,15 @@
       "Bash(git worktree:*)",
       "Bash(git rev-parse:*)",
       "Bash(git restore:*)",
-      "Bash(pierzu check:*)"
+      "Bash(pierzu check:*)",
+      "Bash(cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -P tools/sueve_check_test_count.cmake)",
+      "Bash(cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -P tools/sueve_check_smoke.cmake)",
+      "Bash(cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -P tools/sueve_check_process.cmake)",
+      "Bash(cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -P tools/sueve_check_compile.cmake)",
+      "Bash(cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Release -P tools/sueve_check_test_count.cmake)",
+      "Bash(cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Release -P tools/sueve_check_smoke.cmake)",
+      "Bash(cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Release -P tools/sueve_check_process.cmake)",
+      "Bash(cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Release -P tools/sueve_check_compile.cmake)"
     ],
     "deny": [
       "Bash(git push:*)",
