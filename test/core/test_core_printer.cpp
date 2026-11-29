@@ -12,6 +12,7 @@
 #include <optional>
 #include <ostream>
 #include <ranges>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -19,6 +20,7 @@
 #include <tuple>
 #include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace printer_test {
@@ -445,6 +447,18 @@ TEST(PrinterRuleTest, OtherObjectsPrintTheirBytes) {
   const TriviallyCopyable object{.bytes = {0x0A, 0x1B}};
   EXPECT_EQ(printed_value(object), "<2-byte object 0A 1B>");
   EXPECT_EQ(printed_value(NotTriviallyCopyable{}), "<unprintable object>");
+}
+
+template <typename T>
+std::string expected_bytes(const T& value) {
+  std::ostringstream os;
+  sueve::detail::print_object_bytes(os, std::as_bytes(std::span(&value, 1)));
+  return std::move(os).str();
+}
+
+TEST(PrinterRuleTest, MonostatePrintsItsByte) {
+  const std::monostate value;
+  EXPECT_EQ(printed_value(value), expected_bytes(value));
 }
 
 TEST(PrinterRuleTest, VolatileObjectPrintsAsUnprintable) {

@@ -66,6 +66,9 @@ static_assert(SUEVE_EXPANDED_TEXT(ADD_FAILURE) == "ADD_FAILURE");
 static_assert(SUEVE_EXPANDED_TEXT(FAIL) == "FAIL");
 static_assert(SUEVE_EXPANDED_TEXT(SKIP) == "SKIP");
 
+static_assert(SUEVE_EXPANDED_TEXT(EXPECT_TRUE(A))
+                  .find(" sueve_detail_check = ") != std::string_view::npos);
+
 using Body = void (*)();
 
 struct Trace {

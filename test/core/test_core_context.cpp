@@ -1,11 +1,13 @@
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <list>
 #include <ranges>
 #include <source_location>
 #include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -50,6 +52,9 @@ using sueve::detail::take_suppressed_failures;
 using sueve_test::EventRecorder;
 
 using Lines = std::vector<std::string>;
+
+static_assert(
+    std::is_same_v<std::underlying_type_t<EarlierFailures>, std::uint8_t>);
 
 // Removes the unsent failures, so that they do not reach the running test.
 class TestedRun {

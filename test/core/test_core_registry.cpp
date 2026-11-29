@@ -170,10 +170,13 @@ TEST(RegistryTest, TestCasePointersOfARunStayValidAfterRegistrations) {
 TEST(RegistryTest, EachRunUsesTheCurrentAddresses) {
   const EmptyRegistry registry;
   sueve::register_test(test_case_named("Fails", fail));
-  EXPECT_EQ(failed_test_of_a_run(), sueve::registered_tests().data());
+  const TestCase* const before = failed_test_of_a_run();
+  EXPECT_EQ(before, sueve::registered_tests().data());
   register_numbered_tests(0, CASE_COUNT);
   EXPECT_GT(sueve::detail::test_registry().size(), 2U);
-  EXPECT_EQ(failed_test_of_a_run(), sueve::registered_tests().data());
+  const TestCase* const after = failed_test_of_a_run();
+  EXPECT_EQ(after, sueve::registered_tests().data());
+  EXPECT_NE(after, before);
 }
 
 void register_more_tests() {

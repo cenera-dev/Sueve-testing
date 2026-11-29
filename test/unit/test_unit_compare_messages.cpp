@@ -32,6 +32,8 @@ struct GuardedUnsignedChars {
   unsigned char text[2];
   unsigned char guard[2];
 };
+
+extern const char UNSIZED_MESSAGE_TEXT[];
 }
 
 using Digest = decltype(DigestHolder::digest);
@@ -336,6 +338,10 @@ TEST(UnitCompareMessage, StopsAtTheTerminatorOfACharArray) {
   EXPECT_EQ(text_of(Message() << ""), "");
 }
 
+TEST(UnitCompareMessage, ReadsAnArrayOfUnknownBoundUpToItsTerminator) {
+  EXPECT_EQ(text_of(Message() << UNSIZED_MESSAGE_TEXT), "ab");
+}
+
 TEST(UnitCompareMessage, UsesTheOperatorOfACharArray) {
   constexpr DigestHolder terminated{
       .digest = {1, 2, 0, 4, 5, 6, 7, 8, 9, 10, 11}};
@@ -552,3 +558,7 @@ TEST(UnitCompareBuilders, ReportTheSkipWithTheStreamedText) {
 }
 
 }  // namespace
+
+extern "C" {
+const char UNSIZED_MESSAGE_TEXT[] = {'a', 'b', '\0', '!', '\0'};
+}

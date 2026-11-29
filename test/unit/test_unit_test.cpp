@@ -143,6 +143,13 @@ TEST(UnitTest, OnlyOneMoreMacroExpandsAName) {
   EXPECT_TRUE(expanded.find("UnitTest_WrongSuite_SueveTest") != expanded.npos);
 }
 
+TEST(UnitTest, TheGeneratedMembersHaveTheirDocumentedNames) {
+  constexpr std::string_view written = SUEVE_EXPANDED_TEXT(TEST(Suite, Name));
+  EXPECT_NE(written.find(" sueve_detail_run_case()"), written.npos);
+  EXPECT_NE(written.find(" sueve_detail_body()"), written.npos);
+  EXPECT_NE(written.find(" _sueve_detail_registered "), written.npos);
+}
+
 using ConstAlias = const PlainFixture;
 using VolatileAlias = volatile PlainFixture;
 

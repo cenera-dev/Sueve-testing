@@ -1,12 +1,27 @@
 #include <atomic>
 #include <cstdint>
+#include <optional>
 #include <ostream>
 #include <type_traits>
 
+struct OptionalOperator {};
+
+// Before the header, so that print_value() finds it.
+std::ostream& operator<<(std::ostream& os,
+                         const std::optional<OptionalOperator>& value);
+
+union StreamedUnion {
+  int number;
+  float real;
+};
+std::ostream& operator<<(std::ostream& os, const StreamedUnion& value);
+
+#include "sueve/sueve_core_entry.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_matcher.hpp"
 #include "sueve/sueve_core_printer.hpp"
 #include "sueve/sueve_core_run_config.hpp"
+#include "sueve/sueve_unit_compare.hpp"
 
 namespace {
 
@@ -21,6 +36,15 @@ constexpr PrintRule TEXT_RULE = PrintRule::STRING;
 // COMPILE_ERROR WRONG_PRINT_RULE: print rule of const char*
 static_assert(sueve::detail::PRINT_RULE<const char*> == TEXT_RULE,
               "print rule of const char*");
+
+static_assert(sueve::detail::PRINT_RULE<std::nullopt_t> == PrintRule::STREAM,
+              "an operator for an optional type prints std::nullopt");
+
+static_assert(sueve::detail::PRINT_RULE<StreamedUnion> == PrintRule::STREAM,
+              "print rule of a union with an operator");
+static_assert(sueve::detail::PRINT_RULE<volatile StreamedUnion> ==
+                  PrintRule::FALLBACK,
+              "print rule of a volatile union");
 
 #ifdef WRONG_STANDARD_TEXT
 using TextObject = std::atomic<int>;
@@ -59,6 +83,15 @@ static_assert(
     std::is_same_v<std::underlying_type_t<sueve::ColorMode>, EnumBase>,
     "base of ColorMode");
 
+template <typename Enum>
+constexpr bool HAS_BYTE_BASE =
+    std::is_same_v<std::underlying_type_t<Enum>, std::uint8_t>;
+
+static_assert(HAS_BYTE_BASE<sueve::InitStatus>, "base of InitStatus");
+static_assert(HAS_BYTE_BASE<sueve::ExtraArgs>, "base of ExtraArgs");
+static_assert(HAS_BYTE_BASE<PrintRule>, "base of PrintRule");
+static_assert(HAS_BYTE_BASE<sueve::detail::Comparison>, "base of Comparison");
+
 class IntMatcher {
  public:
 #ifdef WITHOUT_MATCHES
@@ -75,12 +108,17 @@ class IntMatcher {
 #endif
 #ifdef WITHOUT_DESCRIBE
 #else
+#ifdef WITH_MUTABLE_DESCRIBE
+  void describe(std::ostream& os);
+#else
   void describe(std::ostream& os) const;
+#endif
 #endif
 };
 // COMPILE_ERROR WITH_VOID_MATCHES: complete matcher
 // COMPILE_ERROR WITH_MUTABLE_MATCHES: complete matcher
 // COMPILE_ERROR WITHOUT_MATCHES: complete matcher
+// COMPILE_ERROR WITH_MUTABLE_DESCRIBE: complete matcher
 // COMPILE_ERROR WITHOUT_DESCRIBE: complete matcher
 static_assert(sueve::matcher<IntMatcher, int>, "complete matcher");
 
