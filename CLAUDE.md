@@ -49,7 +49,7 @@ Modules: `core`, `unit`, `host`, `main`, `bench`, `property`, `chaos`, `report`.
 | Enumerators, constants | UPPER_CASE | `Kind::UNIT`, `MAX_ITERATIONS` |
 | Macros | UPPER_CASE, `SUEVE_` prefix | `SUEVE_TEST` |
 | Library files | `sueve_<folder>_<name>.hpp/.cpp` | `sueve_core_discovery.hpp` |
-| Test files | `test_<module>_<name>.cpp` | `test_core_discovery.cpp` |
+| Test files | `test_<module>_<name>.hpp/.cpp` | `test_core_discovery.cpp` |
 
 A class exposes no data members: give access through member functions. A struct holds only public data, for example `TestCase` and `RunConfig`. clang-tidy checks this in part. Code review checks the rest.
 
@@ -69,6 +69,8 @@ Header guard = file name in upper case, dot replaced by underscore:
 Formatting: `.clang-format` (Google style). Static analysis: `.clang-tidy`. "clang-tidy clean" means zero warnings in changed files.
 
 Check names and guards: `cmake -P tools/sueve_check_names.cmake`.
+Run the tests: `cmake -DBUILD_DIR=<build> -DCONFIG=<configuration> -P tools/sueve_check_<name>.cmake`,
+with the names `test_count`, `smoke`, `process` and `compile`.
 
 ## 5. Build
 
