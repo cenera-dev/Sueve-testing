@@ -119,7 +119,7 @@ Level rules:
 
 1. The highest level that matches applies.
 2. If you are not sure, go one level up. Never go down.
-3. Until sueve runs its own tests, a behaviour change goes one level up.
+3. A behaviour change includes tests that fail without the change.
 4. Split a refactor and a behaviour change into two commits.
 5. Platform code is not Human review by itself. A host implementation in `src/host/<platform>/` and its CMake platform selection (`if(WIN32)`) get their level from the normal criteria.
 
@@ -157,19 +157,13 @@ Never run `git push`. The human pushes.
 - Show each concept with a code example that compiles.
 - Show flows, architecture and dependencies with a diagram.
 
-## 10. Current phase: bootstrap
+## 10. Tests
 
-sueve cannot test itself yet. Follow the implementation order in `spec/sueve_phase1_spec.md`. Build only the bootstrap set:
+sueve tests itself with `sueve_tests`, `sueve_public_tests` and the check scripts in `tools/`.
 
-1. `core`: registry, discovery, run config, assertions, events, host interfaces
-2. std host and `sueve_main`
-3. `unit`: `TEST`, `TEST_F`, `EXPECT_*`, `ASSERT_*`
-4. Console reporter
-
-Until self-hosting:
-
+- Every behaviour change includes tests in the same commit. Show that each new test can fail: plant one fault.
 - Use `static_assert` and concepts for compile-time checks.
-- Keep a smoke executable with passing and failing tests. Run every smoke check and compare the output and exit codes yourself. Then write a Human review question so the user confirms the colours in a real console.
-- Add each untested file to `docs/bootstrap_debt.md`.
-
-When `unit` works, write tests for every file on the debt list. Then delete the list. After that, every behaviour change includes tests.
+- A compile error, a link error, an exit code or process output gets a case in `test/compile/` or `test/process/`.
+- Write each limit in `docs/limits.md`. A behaviour without a test needs a user decision in the spec.
+- Build one variant for a commit: the Debug preset. Run all variants when a milestone is complete.
+- The console code page and the colours are a manual check by the user.
