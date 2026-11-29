@@ -97,17 +97,8 @@ bool is_nan(const T& value) {
 }
 
 template <Comparison C, typename A, typename B>
-bool values_compare(const A& a, const B& b) {
-  if constexpr (std::is_arithmetic_v<A> && std::is_arithmetic_v<B> &&
-                !integer_pair<A, B>) {
-    if (detail::is_nan(a) || detail::is_nan(b)) {
-      return C == Comparison::NE;
-    }
-  }
-  if constexpr (integer_pair<A, B>) {
-    return integers_compare<C>(to_comparable_integer(a),
-                               to_comparable_integer(b));
-  } else if constexpr (C == Comparison::EQ) {
+bool operators_compare(const A& a, const B& b) {
+  if constexpr (C == Comparison::EQ) {
     return a == b;
   } else if constexpr (C == Comparison::NE) {
     return a != b;
@@ -120,6 +111,21 @@ bool values_compare(const A& a, const B& b) {
   } else {
     static_assert(C == Comparison::GE);
     return a >= b;
+  }
+}
+
+template <Comparison C, typename A, typename B>
+bool values_compare(const A& a, const B& b) {
+  if constexpr (integer_pair<A, B>) {
+    return integers_compare<C>(to_comparable_integer(a),
+                               to_comparable_integer(b));
+  } else {
+    if constexpr (std::is_arithmetic_v<A> && std::is_arithmetic_v<B>) {
+      if (detail::is_nan(a) || detail::is_nan(b)) {
+        return C == Comparison::NE;
+      }
+    }
+    return detail::operators_compare<C, A, B>(a, b);
   }
 }
 
