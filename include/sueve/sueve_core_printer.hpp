@@ -167,6 +167,21 @@ concept prints_standard_text =
     text_probe::standard_text_result<text_probe::PrintResult<T>>;
 
 template <typename T>
+constexpr PrintRule print_rule_by_interface() {
+  if constexpr (streamable<T>) {
+    return PrintRule::STREAM;
+  } else if constexpr (specialization_of<T, std::optional>) {
+    return PrintRule::OPTIONAL_VALUE;
+  } else if constexpr (tuple_like<T>) {
+    return PrintRule::TUPLE;
+  } else if constexpr (std::ranges::range<const T>) {
+    return PrintRule::RANGE;
+  } else {
+    return PrintRule::FALLBACK;
+  }
+}
+
+template <typename T>
 constexpr PrintRule print_rule() {
   if constexpr (adl::custom_printable<T>) {
     return PrintRule::CUSTOM;
@@ -184,16 +199,8 @@ constexpr PrintRule print_rule() {
     return PrintRule::FLOATING;
   } else if constexpr (std::is_enum_v<T>) {
     return PrintRule::ENUMERATION;
-  } else if constexpr (streamable<T>) {
-    return PrintRule::STREAM;
-  } else if constexpr (specialization_of<T, std::optional>) {
-    return PrintRule::OPTIONAL_VALUE;
-  } else if constexpr (tuple_like<T>) {
-    return PrintRule::TUPLE;
-  } else if constexpr (std::ranges::range<const T>) {
-    return PrintRule::RANGE;
   } else {
-    return PrintRule::FALLBACK;
+    return detail::print_rule_by_interface<T>();
   }
 }
 
@@ -323,6 +330,22 @@ void print_fallback(std::ostream& os, const T& value) {
   }
 }
 
+template <PrintRule Rule, typename T>
+void print_by_interface(std::ostream& os, const T& value) {
+  if constexpr (Rule == PrintRule::STREAM) {
+    detail::print_streamed(os, value);
+  } else if constexpr (Rule == PrintRule::OPTIONAL_VALUE) {
+    detail::print_optional(os, value);
+  } else if constexpr (Rule == PrintRule::TUPLE) {
+    detail::print_tuple(os, value);
+  } else if constexpr (Rule == PrintRule::RANGE) {
+    detail::print_range(os, value);
+  } else {
+    static_assert(Rule == PrintRule::FALLBACK);
+    detail::print_fallback(os, value);
+  }
+}
+
 }  // namespace detail
 
 template <typename T>
@@ -345,17 +368,8 @@ void print_value(std::ostream& os, const T& value) {
     detail::print_floating(os, value);
   } else if constexpr (rule == PrintRule::ENUMERATION) {
     detail::print_enumeration(os, value);
-  } else if constexpr (rule == PrintRule::STREAM) {
-    detail::print_streamed(os, value);
-  } else if constexpr (rule == PrintRule::OPTIONAL_VALUE) {
-    detail::print_optional(os, value);
-  } else if constexpr (rule == PrintRule::TUPLE) {
-    detail::print_tuple(os, value);
-  } else if constexpr (rule == PrintRule::RANGE) {
-    detail::print_range(os, value);
   } else {
-    static_assert(rule == PrintRule::FALLBACK);
-    detail::print_fallback(os, value);
+    detail::print_by_interface<rule>(os, value);
   }
 }
 
