@@ -5,6 +5,8 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <iterator>
 #include <limits>
 #include <ostream>
 #include <source_location>
@@ -320,15 +322,21 @@ class Stream : public std::ostringstream {};
 }  // namespace text_probe
 
 template <typename T>
+concept narrow_character =
+    one_of<std::remove_const_t<T>, char, signed char, unsigned char>;
+
+template <typename T>
+concept narrow_text_array =
+    std::is_bounded_array_v<T> && narrow_character<std::remove_extent_t<T>>;
+
+template <typename T>
 concept message_prints_standard_text =
-    class_or_union<T> &&
+    (class_or_union<T> || narrow_text_array<T>) &&
     text_probe::standard_text_result<text_probe::MessageResult<T>>;
 
 template <typename T>
 concept narrow_text_pointer =
-    std::is_pointer_v<T> &&
-    one_of<std::remove_const_t<std::remove_pointer_t<T>>, char, signed char,
-           unsigned char>;
+    std::is_pointer_v<T> && narrow_character<std::remove_pointer_t<T>>;
 
 class Message {
  public:
@@ -336,7 +344,14 @@ class Message {
 
   template <typename T>
   Message& operator<<(const T& value) {
-    if constexpr (streams_standard_text<T>()) {
+    if constexpr (narrow_text_array<T> && streams_standard_text<T>()) {
+      if (std::memchr(value, '\0', sizeof(value)) == nullptr) {
+        std::operator<<(_stream,
+                        std::string(std::begin(value), std::end(value)));
+      } else {
+        _stream << value;
+      }
+    } else if constexpr (streams_standard_text<T>()) {
       detail::print_standard_text<
           typename text_probe::MessageResult<T>::Pointer>(_stream, value);
     } else if constexpr (narrow_text_pointer<T>) {

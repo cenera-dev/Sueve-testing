@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <iomanip>
 #include <locale>
 #include <ostream>
 #include <source_location>
@@ -10,6 +11,35 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+
+// C linkage, because clang-tidy permits arrays only there.
+extern "C" {
+struct DigestHolder {
+  unsigned char digest[11];
+};
+
+struct GuardedChars {
+  char text[2];
+  char guard[2];
+};
+
+struct GuardedSignedChars {
+  signed char text[2];
+  signed char guard[2];
+};
+
+struct GuardedUnsignedChars {
+  unsigned char text[2];
+  unsigned char guard[2];
+};
+}
+
+using Digest = decltype(DigestHolder::digest);
+
+// Before the header, so that Message finds it.
+inline std::ostream& operator<<(std::ostream& os, const Digest& digest) {
+  return os << "digest " << +digest[0];
+}
 
 #include "core/test_core_event_recorder.hpp"
 #include "core/test_core_fake_host.hpp"
@@ -287,6 +317,38 @@ TEST(UnitCompareMessage, WritesATextPointerAsText) {
   EXPECT_EQ(text_of(Message() << text.data()), "t");
   EXPECT_EQ(text_of(Message() << unsigned_text.data()), "u");
   EXPECT_EQ(text_of(Message() << signed_text.data()), "s");
+}
+
+TEST(UnitCompareMessage, StopsAtTheEndOfACharArray) {
+  constexpr GuardedChars chars{.text = {'a', 'b'}, .guard = {'!', '\0'}};
+  constexpr GuardedSignedChars signed_chars{.text = {'a', 'b'},
+                                            .guard = {'!', '\0'}};
+  constexpr GuardedUnsignedChars unsigned_chars{.text = {'a', 'b'},
+                                                .guard = {'!', '\0'}};
+  EXPECT_EQ(text_of(Message() << chars.text << '|'), "ab|");
+  EXPECT_EQ(text_of(Message() << signed_chars.text << '|'), "ab|");
+  EXPECT_EQ(text_of(Message() << unsigned_chars.text << '|'), "ab|");
+}
+
+TEST(UnitCompareMessage, StopsAtTheTerminatorOfACharArray) {
+  constexpr GuardedChars chars{.text = {'a', '\0'}, .guard = {'!', '\0'}};
+  EXPECT_EQ(text_of(Message() << chars.text), "a");
+  EXPECT_EQ(text_of(Message() << ""), "");
+}
+
+TEST(UnitCompareMessage, UsesTheOperatorOfACharArray) {
+  constexpr DigestHolder terminated{
+      .digest = {1, 2, 0, 4, 5, 6, 7, 8, 9, 10, 11}};
+  constexpr DigestHolder unterminated{
+      .digest = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}};
+  EXPECT_EQ(text_of(Message() << terminated.digest), "digest 1");
+  EXPECT_EQ(text_of(Message() << unterminated.digest), "digest 1");
+}
+
+TEST(UnitCompareMessage, FormatsACharArrayLikeText) {
+  constexpr GuardedChars chars{.text = {'a', 'b'}, .guard = {'!', '\0'}};
+  EXPECT_EQ(text_of(Message() << std::setw(4) << chars.text << '|'), "  ab|");
+  EXPECT_EQ(text_of(Message() << std::setw(4) << "cd" << '|'), "  cd|");
 }
 
 template <typename Text>
