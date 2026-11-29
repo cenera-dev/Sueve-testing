@@ -17,12 +17,12 @@ namespace sueve {
 namespace {
 
 static_assert(std::is_same_v<std::underlying_type_t<Kind>, std::uint8_t>);
-static_assert(static_cast<int>(Kind::UNIT) == 0);
-static_assert(static_cast<int>(Kind::PROPERTY) == 1);
-static_assert(static_cast<int>(Kind::BENCH) == 2);
-static_assert(static_cast<int>(Kind::CHAOS) == 3);
-static_assert(static_cast<int>(Kind::FUZZ) == 4);
-static_assert(static_cast<int>(Kind::IMAGE) == 5);
+static_assert(Kind::UNIT == Kind{0});
+static_assert(Kind::PROPERTY == Kind{1});
+static_assert(Kind::BENCH == Kind{2});
+static_assert(Kind::CHAOS == Kind{3});
+static_assert(Kind::FUZZ == Kind{4});
+static_assert(Kind::IMAGE == Kind{5});
 
 constexpr TestCase DEFAULT_TEST_CASE{};
 static_assert(DEFAULT_TEST_CASE.kind == Kind::UNIT);

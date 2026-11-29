@@ -239,7 +239,11 @@ void print_character(std::ostream& os, T value) {
 
 template <byte_like T>
 void print_byte(std::ostream& os, T value) {
-  os << static_cast<int>(value);
+  if constexpr (std::same_as<T, std::byte>) {
+    os << std::to_integer<int>(value);
+  } else {
+    os << int{value};
+  }
 }
 
 template <string_like T>

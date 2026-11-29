@@ -319,8 +319,12 @@ class Parser {
 CliResult parse_command_line(std::span<const char* const> argv,
                              const Environment& environment, ExtraArgs extra) {
   Parser parser(environment, extra);
-  for (std::size_t index = 1; index < argv.size(); ++index) {
-    parser.apply_argument(static_cast<int>(index), argv[index]);
+  int index = 0;
+  for (const char* const argument : argv) {
+    if (index > 0) {
+      parser.apply_argument(index, argument);
+    }
+    ++index;
   }
   return parser.finish();
 }
