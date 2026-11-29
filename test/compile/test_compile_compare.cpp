@@ -4,6 +4,12 @@
 
 #include "sueve/sueve_unit.hpp"
 
+// C linkage, because clang-tidy permits arrays only there.
+extern "C" {
+extern const int FIRST_NUMBERS[2];
+extern const int SECOND_NUMBERS[2];
+}
+
 namespace {
 
 // COMPILE_ERROR NULL_POINTER: C2446 || between pointer and integer
@@ -29,6 +35,15 @@ TEST(CompileCompare, WrongMatcher) {
   EXPECT_THAT(nullptr, IsNumber{1});
 #else
   EXPECT_THAT(1, IsNumber{1});
+#endif
+}
+
+// COMPILE_ERROR TWO_ARRAYS: two arrays that are not char arrays
+TEST(CompileCompare, TwoArrays) {
+#ifdef TWO_ARRAYS
+  EXPECT_EQ(FIRST_NUMBERS, SECOND_NUMBERS);
+#else
+  EXPECT_EQ(FIRST_NUMBERS, &SECOND_NUMBERS[0]);
 #endif
 }
 

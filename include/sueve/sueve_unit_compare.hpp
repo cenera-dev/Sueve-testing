@@ -72,6 +72,11 @@ using Comparable =
     std::conditional_t<std::is_array_v<T> && std::is_array_v<Other>,
                        std::decay_t<const T&>, T>;
 
+template <typename T>
+concept non_char_array =
+    std::is_array_v<T> &&
+    !std::same_as<std::remove_cv_t<std::remove_extent_t<T>>, char>;
+
 // Fast math lets the compiler remove std::isnan(), so only the bits tell NaN.
 // A reference keeps the value in memory: a fast math parameter is never NaN.
 template <std::unsigned_integral Bits, std::floating_point Float>
@@ -201,6 +206,9 @@ template <Comparison C, typename A, typename B>
 CheckResult check_comparison(std::string_view a_expression,
                              std::string_view b_expression, const A& a,
                              const B& b) {
+  static_assert(!(non_char_array<A> && non_char_array<B>),
+                "two arrays that are not char arrays compare as pointers: "
+                "compare std::array or std::vector values, or pointers");
   if (detail::values_compare<C, Comparable<A, B>, Comparable<B, A>>(a, b)) {
     return passed_check();
   }

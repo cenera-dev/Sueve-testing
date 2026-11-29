@@ -344,6 +344,18 @@ TEST(UnitComparePointers, AMatcherFailurePrintsAnArrayOfUnknownBound) {
                 sueve::detail::printed_value(first));
 }
 
+template <typename T>
+constexpr bool NON_CHAR_ARRAY =
+    sueve::detail::non_char_array<std::remove_reference_t<T>>;
+
+static_assert(NON_CHAR_ARRAY<decltype(SIZED_NUMBERS)>);
+static_assert(NON_CHAR_ARRAY<decltype(UNSIZED_NUMBERS)>);
+static_assert(NON_CHAR_ARRAY<decltype(L"a")>);
+static_assert(NON_CHAR_ARRAY<decltype(u8"a")>);
+static_assert(!NON_CHAR_ARRAY<decltype("a")>);
+static_assert(!NON_CHAR_ARRAY<decltype(UNSIZED_TEXT)>);
+static_assert(!NON_CHAR_ARRAY<const int*>);
+
 class CountsPrints {
  public:
   explicit CountsPrints(int* count) : _count(count) {}
