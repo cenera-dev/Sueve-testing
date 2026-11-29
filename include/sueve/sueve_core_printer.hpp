@@ -54,7 +54,8 @@ enum class PrintRule : std::uint8_t {
 
 inline constexpr std::size_t MAX_PRINTED_ELEMENTS = 32;
 
-SUEVE_API void print_character_code(std::ostream& os, char32_t code);
+SUEVE_API void print_character_code(std::ostream& os, char32_t code,
+                                    std::int64_t value);
 SUEVE_API void print_string(std::ostream& os, std::string_view text);
 SUEVE_API void print_address(std::ostream& os, std::uintptr_t address);
 SUEVE_API void print_object_bytes(std::ostream& os,
@@ -215,7 +216,8 @@ inline void print_bool(std::ostream& os, bool value) {
 template <character T>
 void print_character(std::ostream& os, T value) {
   print_character_code(
-      os, static_cast<char32_t>(static_cast<std::make_unsigned_t<T>>(value)));
+      os, static_cast<char32_t>(static_cast<std::make_unsigned_t<T>>(value)),
+      static_cast<std::int64_t>(value));
 }
 
 template <byte_like T>

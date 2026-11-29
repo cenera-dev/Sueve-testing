@@ -1,6 +1,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <ios>
 #include <span>
 #include <sstream>
 #include <string>
@@ -59,6 +60,23 @@ TEST(PrinterTextTest, OtherCharactersPrintInHexadecimal) {
   EXPECT_EQ(printed_value(L'\x20AC'), "'\\x20AC' (8364)");
   EXPECT_EQ(printed_value(u'\xFFFF'), "'\\xFFFF' (65535)");
   EXPECT_EQ(printed_value(U'\x1F600'), "'\\x1F600' (128512)");
+}
+
+TEST(PrinterTextTest, NegativeCharacterPrintsItsValue) {
+  constexpr auto narrow = static_cast<char>(-1);
+  constexpr auto wide = static_cast<wchar_t>(-1);
+  const std::string narrow_value = std::to_string(std::int64_t{narrow});
+  const std::string wide_value = std::to_string(std::int64_t{wide});
+  EXPECT_EQ(printed_value(narrow), "'\\xFF' (" + narrow_value + ")");
+  EXPECT_TRUE(printed_value(wide).ends_with("' (" + wide_value + ")"));
+  EXPECT_EQ(printed_value(U'\xFF'), "'\\xFF' (255)");
+}
+
+TEST(PrinterTextTest, NumberOfACharacterIsDecimalInAHexStream) {
+  std::ostringstream os;
+  os << std::hex;
+  sueve::print_value(os, 'a');
+  EXPECT_EQ(os.str(), "'a' (97)");
 }
 
 TEST(PrinterTextTest, StringPrintsInDoubleQuotes) {

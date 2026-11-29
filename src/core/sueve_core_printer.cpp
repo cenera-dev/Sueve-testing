@@ -73,10 +73,10 @@ void print_escaped(std::ostream& os, char32_t code, char quote) {
 
 }  // namespace
 
-void print_character_code(std::ostream& os, char32_t code) {
+void print_character_code(std::ostream& os, char32_t code, std::int64_t value) {
   os << '\'';
   print_escaped(os, code, '\'');
-  os << "' (" << static_cast<std::uint32_t>(code) << ')';
+  os << "' (" << std::to_string(value) << ')';
 }
 
 void print_string(std::ostream& os, std::string_view text) {
