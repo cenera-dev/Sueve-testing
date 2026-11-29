@@ -67,6 +67,11 @@ void begin_test_case(const TestCase& test_case,
 bool is_skipped();
 TestResult end_test_case();
 
+// A later result replaces the earlier one. Outside a test case, each of them
+// keeps nothing and returns false.
+bool attach_bench_result(BenchResult result);
+bool attach_property_result(PropertyResult result);
+
 // Between these calls, a failure outside a test case belongs to the suite
 // scope, not to the run-level list, and goes to on_run_level_failure at once.
 void begin_suite_scope(std::span<Reporter* const> reporters);

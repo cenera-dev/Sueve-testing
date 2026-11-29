@@ -291,6 +291,24 @@ TestResult end_test_case() {
   return std::move(finished.result);
 }
 
+bool attach_bench_result(BenchResult result) {
+  ContextState& state = context_state();
+  if (!in_test_case(state)) {
+    return false;
+  }
+  state.active.result.bench = std::move(result);
+  return true;
+}
+
+bool attach_property_result(PropertyResult result) {
+  ContextState& state = context_state();
+  if (!in_test_case(state)) {
+    return false;
+  }
+  state.active.result.property = std::move(result);
+  return true;
+}
+
 void begin_suite_scope(std::span<Reporter* const> reporters) {
   context_state().suite = SuiteScope{.active = true, .reporters = reporters};
 }
