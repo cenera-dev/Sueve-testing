@@ -1,4 +1,22 @@
+if(WIN32)
+    sueve_add_tests(
+        PUBLIC
+            test_host_windows.cpp
+        NOT_BUILT
+            test_host_std_platform.cpp
+    )
+else()
+    sueve_add_tests(
+        PRIVATE
+            test_host_std_platform.cpp
+        NOT_BUILT
+            test_host_windows.cpp
+    )
+endif()
+
 sueve_add_tests(
     PUBLIC
+        test_host_interfaces.cpp
+        test_host_std.cpp
     PRIVATE
 )
