@@ -23,4 +23,44 @@ class PlainFixture : public sueve::Test {};
 
 TEST_F(PlainFixture, DerivesFromTest) { SUCCEED(); }
 
+// COMPILE_ERROR EMPTY_SUITE: empty suite name
+#ifdef EMPTY_SUITE
+TEST(, Name) { SUCCEED(); }
+#endif
+
+// COMPILE_ERROR EMPTY_NAME: empty test name
+#ifdef EMPTY_NAME
+TEST(Suite, ) { SUCCEED(); }
+#endif
+
+// COMPILE_ERROR EMPTY_SUITE_F: empty suite name
+#ifdef EMPTY_SUITE_F
+TEST_F(, Name) { SUCCEED(); }
+#endif
+
+// COMPILE_ERROR EMPTY_NAME_F: empty test name
+#ifdef EMPTY_NAME_F
+TEST_F(PlainFixture, ) { SUCCEED(); }
+#endif
+
+// COMPILE_ERROR SUEVE_EMPTY_SUITE: empty suite name
+#ifdef SUEVE_EMPTY_SUITE
+SUEVE_TEST(, Name) { SUCCEED(); }
+#endif
+
+// COMPILE_ERROR SUEVE_EMPTY_NAME: empty test name
+#ifdef SUEVE_EMPTY_NAME
+SUEVE_TEST(Suite, ) { SUCCEED(); }
+#endif
+
+// COMPILE_ERROR SUEVE_EMPTY_SUITE_F: empty suite name
+#ifdef SUEVE_EMPTY_SUITE_F
+SUEVE_TEST_F(, Name) { SUCCEED(); }
+#endif
+
+// COMPILE_ERROR SUEVE_EMPTY_NAME_F: empty test name
+#ifdef SUEVE_EMPTY_NAME_F
+SUEVE_TEST_F(PlainFixture, ) { SUCCEED(); }
+#endif
+
 }  // namespace

@@ -139,6 +139,8 @@ const void* fixture_id_of() {
     }                                                                \
                                                                      \
    private:                                                          \
+    static_assert(sizeof(suite_text) > 1, "empty suite name");       \
+    static_assert(sizeof(test_text) > 1, "empty test name");         \
     void sueve_detail_body() override;                               \
     /* NOLINTNEXTLINE(bugprone-throwing-static-initialization) */    \
     static inline const bool _sueve_detail_registered =              \
