@@ -1,5 +1,6 @@
 sueve_add_tests(
     PUBLIC
+        test_core_context_public.cpp
         test_core_entry_public.cpp
         test_core_events.cpp
         test_core_printer.cpp
@@ -9,6 +10,7 @@ sueve_add_tests(
         test_core_cli.cpp
         test_core_config.cpp
         test_core_console_reporter.cpp
+        test_core_context.cpp
         test_core_entry.cpp
         test_core_filter.cpp
         test_core_registry.cpp
