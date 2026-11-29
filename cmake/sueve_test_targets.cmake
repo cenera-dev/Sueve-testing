@@ -128,3 +128,8 @@ function(sueve_add_tests)
     endforeach()
     sueve_list_not_built_files(${arg_NOT_BUILT})
 endfunction()
+
+function(sueve_add_process_cases)
+    sueve_list_test_files(${ARGN})
+    sueve_add_manifest_paths(sueve_process_cases ${ARGN})
+endfunction()

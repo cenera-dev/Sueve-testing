@@ -1,0 +1,10 @@
+sueve_add_library_test_executable(sueve_process_passing test_process_passing.cpp)
+sueve_add_library_test_executable(sueve_process_failing test_process_failing.cpp)
+sueve_add_object_test_executable(sueve_process_failing_objects test_process_failing.cpp)
+sueve_add_library_test_executable(sueve_process_no_tests)
+sueve_add_library_test_executable(sueve_process_duplicate test_process_duplicate.cpp)
+sueve_add_library_test_executable(sueve_process_static_failure test_process_static_failure.cpp)
+
+sueve_add_process_cases(
+    test_process_exit_codes.cmake
+)
