@@ -85,3 +85,5 @@ build/vs2026/bin/Debug/sueve_smoke
 
 Passing tags are green, failing tags are red, and skip tags are yellow.
 Five test cases fail on purpose, and one test case is skipped.
+
+Also check the code page. Run `chcp` before and after the executable. The two numbers must be equal.

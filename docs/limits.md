@@ -56,7 +56,8 @@ Do not use `_` in the names.
 ### TEST_F with an alias
 
 The argument of `TEST_F` can be an alias. Its class can have a member type with the same name as the alias.
-When that member type is another fixture, sueve uses the suite hooks of that other fixture. There is no error.
+When that member type is another fixture, sueve uses the suite hooks and the identity of that other fixture. There is no error.
+The identity decides if all test cases of a suite have the same fixture.
 Give the alias a different name.
 
 ### TEST_F with a namespace
@@ -245,7 +246,9 @@ Use `constexpr` or `inline` for the member, or write `+Settings::MAX_PLAYERS` in
 
 ### Functions as operands
 
-GCC can give a warning for a function operand of `TRUE`. Use a function pointer.
+GCC 13.3 with `-Wall -Wextra` gives a warning for a function operand of `TRUE` and `FALSE`.
+It also gives one for `EQ` and `NE` of a function and `nullptr`. Use a function pointer.
+`EQ` and `NE` of two functions give no warning.
 
 ### Floating-point numbers
 
@@ -258,7 +261,8 @@ GCC can give a warning for a function operand of `TRUE`. Use a function pointer.
 
 ### Fast math
 
-sueve finds NaN by its bits, also when the compiler uses fast math. Fast math with Clang is not tested.
+sueve finds NaN by its bits, also when the compiler uses fast math.
+No automatic test of sueve uses fast math. Manual checks with MSVC and GCC found no wrong result. Fast math with Clang is not tested.
 
 ### Failures in a nested run
 

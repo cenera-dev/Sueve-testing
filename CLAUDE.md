@@ -29,7 +29,7 @@ include/sueve/          public API headers (flat)
 src/include/<module>/   private headers
 src/<module>/           sources (.cpp)
 src/host/<platform>/    host implementations (only place for OS headers)
-test/<module>/          self-tests
+test/<module>/          self-tests (also test/compile/, test/process/ and test/bootstrap/)
 docs/                   public documentation (STE)
 tools/                  helper tools and scripts
 spec/                   private spec       (git-ignored)
@@ -84,7 +84,7 @@ cmake --build --preset debug     # build Debug
 cmake --build --preset release   # build Release
 ```
 
-- Use the presets in `CMakePresets.json`. Do not pass generator or compiler flags by hand.
+- Use the presets in `CMakePresets.json`. Do not pass generator or compiler flags by hand. The variants of a milestone are an exception: see `docs/development.md`.
 - List every source file and header file by name in the `CMakeLists.txt` of its module. Do not use `file(GLOB)`.
 - Find tool locations on this machine yourself (for example `where`, or `vswhere` for Visual Studio and its Clang tools). Do not write machine-specific paths into committed files.
 - `.claude/settings.json` lists the commands that run without a prompt. The allow list applies to the Bash tool only. Its deny rules catch common forms of `git push` and `cmake -E`. They do not stop every form.
@@ -119,9 +119,8 @@ Level rules:
 
 1. The highest level that matches applies.
 2. If you are not sure, go one level up. Never go down.
-3. A behaviour change includes tests that fail without the change.
-4. Split a refactor and a behaviour change into two commits.
-5. Platform code is not Human review by itself. A host implementation in `src/host/<platform>/` and its CMake platform selection (`if(WIN32)`) get their level from the normal criteria.
+3. Split a refactor and a behaviour change into two commits.
+4. Platform code is not Human review by itself. A host implementation in `src/host/<platform>/` and its CMake platform selection (`if(WIN32)`) get their level from the normal criteria.
 
 ## 7. Human review
 
@@ -160,10 +159,12 @@ Never run `git push`. The human pushes.
 ## 10. Tests
 
 sueve tests itself with `sueve_tests`, `sueve_public_tests` and the check scripts in `tools/`.
+`spec/progress.md` gives the current phase. Work outside that phase is Human review.
 
-- Every behaviour change includes tests in the same commit. Show that each new test can fail: plant one fault.
+- Before each commit that changes code, tests or CMake, build the Debug preset and run the four scripts: `test_count`, `smoke`, `process` and `compile`.
+- Every behaviour change includes tests in the same commit. Show that each new test can fail: plant one fault. The only exceptions are gaps that the user accepted in the spec.
 - Use `static_assert` and concepts for compile-time checks.
-- A compile error, a link error, an exit code or process output gets a case in `test/compile/` or `test/process/`.
-- Write each limit in `docs/limits.md`. A behaviour without a test needs a user decision in the spec.
-- Build one variant for a commit: the Debug preset. Run all variants when a milestone is complete.
-- The console code page and the colours are a manual check by the user.
+- Put a case in `test/compile/` for a compile or link error. Put a case in `test/process/` for behaviour that only a separate process shows. A change of the console layout also updates `test/bootstrap/expected_smoke_output.txt`.
+- Write each limit in `docs/limits.md`.
+- When a milestone is complete, run all variants: static and shared, Debug and Release, exceptions on and off, with MSVC and GCC.
+- When a change touches the console output or the Windows host, ask the user to check the colours and the code page (`docs/development.md`).
