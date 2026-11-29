@@ -1,6 +1,7 @@
 include("${PROJECT_SOURCE_DIR}/cmake/sueve_compile_cases.cmake")
 
 sueve_add_compile_cases(
+    test_compile_assertions.cpp
     test_compile_compare.cpp
     test_compile_export.cpp
     test_compile_static_checks.cpp
@@ -9,6 +10,13 @@ sueve_add_compile_cases(
 
 set_source_files_properties(test_compile_export.cpp PROPERTIES COMPILE_DEFINITIONS
     "SUEVE_TEST_USES_DECLSPEC=$<OR:$<BOOL:${WIN32}>,$<BOOL:${CYGWIN}>>;SUEVE_TEST_IS_SHARED=$<BOOL:${SUEVE_BUILD_SHARED}>")
+
+# The objects of the second target have the same test names as its source.
+sueve_add_library_test_executable(sueve_equal_names_one test_compile_assertions.cpp)
+sueve_add_library_test_executable(sueve_equal_names_two test_compile_assertions.cpp)
+target_sources(sueve_equal_names_two PRIVATE $<TARGET_OBJECTS:sueve_test_compile_assertions>)
+sueve_expect_build_failure(sueve_equal_names_two
+    "EqualNames_Linked_SueveTest::sueve_detail_body" "two equal test names")
 
 # No committed file outside src/host/ includes an OS header, so CMake writes
 # the source.
