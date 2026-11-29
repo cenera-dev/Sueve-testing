@@ -8,10 +8,11 @@ option(SUEVE_EXCEPTIONS   "Build sueve with exceptions and RTTI" ON)
 
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# The test executables load sueve.dll at run time, so the shared build puts
+# The test executables load sueve.dll at run time, so a build with tests puts
 # all binaries in one folder. The user or a parent project can choose others.
 function(sueve_default_output_directory kind folder)
-    if(PROJECT_IS_TOP_LEVEL AND NOT DEFINED CMAKE_${kind}_OUTPUT_DIRECTORY)
+    if((PROJECT_IS_TOP_LEVEL OR SUEVE_BUILD_TESTS)
+       AND NOT DEFINED CMAKE_${kind}_OUTPUT_DIRECTORY)
         set(CMAKE_${kind}_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/${folder}" PARENT_SCOPE)
     endif()
 endfunction()
