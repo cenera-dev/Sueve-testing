@@ -2,6 +2,8 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <string_view>
+#include <type_traits>
 #include <vector>
 
 #include "core/sueve_core_console_reporter.hpp"
@@ -24,6 +26,12 @@ using sueve::TestStatus;
 using sueve::detail::ConsoleReporter;
 using sueve::detail::resolve_location_style;
 using sueve::detail::use_color;
+
+static_assert(std::is_same_v<std::underlying_type_t<sueve::detail::ConsoleTag>,
+                             std::uint8_t>);
+static_assert(
+    std::is_same_v<std::underlying_type_t<sueve::detail::ConsoleColor>,
+                   std::uint8_t>);
 
 constexpr TestCase ADD{.suite = "Math", .name = "Add"};
 constexpr TestCase NORMALIZE{.suite = "Math", .name = "Normalize"};
@@ -421,6 +429,14 @@ TEST(ConsoleFailureTest, MessageIsWrittenAsItIs) {
             "a.cpp:3: error: " + message + "\n");
 }
 
+TEST(ConsoleFailureTest, AMessageCanHaveANullCharacter) {
+  using std::string_view_literals::operator""sv;
+  EXPECT_EQ(failure_text(
+                LocationStyle::GCC,
+                {.file = "a.cpp", .line = 3, .message = std::string("a\0b"sv)}),
+            "a.cpp:3: error: a\0b\n"sv);
+}
+
 TEST(ConsoleFailureTest, ARunLevelFailurePrintsAFailureLine) {
   const Failure failure{.file = "a.cpp", .line = 3, .message = "text"};
   EXPECT_EQ(run_level_failure_text(LocationStyle::MSVC, failure),
@@ -489,6 +505,21 @@ TEST(ConsoleTestLineTest, ASkipLineOfZeroKeepsTheFile) {
                   .starts_with("src/render_test.cpp:0: Skipped\n"));
 }
 
+TEST(ConsoleTestLineTest, ASkipLineCanHaveAllDigits) {
+  TestResult result = sample_skip();
+  result.skip_line = MAX_LINE;
+  EXPECT_TRUE(test_end_text(LocationStyle::GCC, result)
+                  .starts_with("src/render_test.cpp:4294967295: Skipped\n"));
+}
+
+TEST(ConsoleTestLineTest, ASkipReasonCanHaveSeveralLines) {
+  TestResult result = sample_skip();
+  result.skip_reason = "no GPU\n\n  driver 7\n";
+  EXPECT_EQ(test_end_text(LocationStyle::GCC, result),
+            "src/render_test.cpp:10: Skipped\nno GPU\n\n  driver 7\n\n"
+            "[  SKIPPED ] Render.Pbr (5 ms)\n");
+}
+
 TEST(ConsoleTestLineTest, AnEmptySkipReasonKeepsItsLine) {
   EXPECT_EQ(test_end_text(LocationStyle::GCC,
                           {.test_case = &PBR, .status = TestStatus::SKIPPED}),
@@ -540,6 +571,22 @@ TEST(ConsoleSummaryTest, ListsFailedTests) {
             "[  FAILED  ] Math.Add\n"
             "\n"
             " 2 FAILED TESTS\n");
+}
+
+TEST(ConsoleSummaryTest, PassedCountIsTheGivenCount) {
+  EXPECT_EQ(iteration_end_text({.test_count = 9,
+                                .suite_count = 1,
+                                .passed = 2,
+                                .failed = {&ADD},
+                                .skipped = {&PBR}}),
+            "[==========] 9 tests from 1 test suite ran. (0 ms total)\n"
+            "[  PASSED  ] 2 tests.\n"
+            "[  SKIPPED ] 1 test, listed below:\n"
+            "[  SKIPPED ] Render.Pbr\n"
+            "[  FAILED  ] 1 test, listed below:\n"
+            "[  FAILED  ] Math.Add\n"
+            "\n"
+            " 1 FAILED TEST\n");
 }
 
 TEST(ConsoleSummaryTest, FailedCountHasAMinimumWidthOfTwo) {
@@ -605,6 +652,21 @@ TEST(ConsoleColorTest, RunLevelFailureHasNoColor) {
   console.reporter().on_run_level_failure(
       {.file = "a.cpp", .line = 3, .message = "text"});
   EXPECT_EQ(console.text(), "a.cpp:3: error: text\n");
+}
+
+TEST(ConsoleColorTest, UnknownFileHasNoColor) {
+  Console console(true);
+  console.reporter().on_assertion_failed(ADD, {.message = "failure"});
+  console.reporter().on_run_level_failure({.message = "run level"});
+  console.reporter().on_test_end({.test_case = &PBR,
+                                  .status = TestStatus::SKIPPED,
+                                  .skip_reason = "fail-fast"});
+  EXPECT_EQ(console.text(),
+            "unknown file: error: failure\n"
+            "unknown file: error: run level\n"
+            "unknown file: Skipped\n"
+            "fail-fast\n"
+            "\x1b[33m[  SKIPPED ]\x1b[0m Render.Pbr (0 ms)\n");
 }
 
 TEST(ConsoleColorTest, OnlyTheTagHasColorAfterTheBanner) {
