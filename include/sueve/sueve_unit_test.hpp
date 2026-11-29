@@ -69,18 +69,18 @@ constexpr bool names_tear_down_hook() {
 template <std::derived_from<Test> Fixture>
 class SuiteHookFinder : public Fixture {
  public:
-  static constexpr SuiteHooks sueve_detail_hooks() {
+  static constexpr ::sueve::SuiteHooks sueve_detail_hooks() {
     return {.set_up = sueve_detail_set_up_hook(),
             .tear_down = sueve_detail_tear_down_hook()};
   }
 
  private:
-  static constexpr HookFn sueve_detail_set_up_hook() {
+  static constexpr ::sueve::HookFn sueve_detail_set_up_hook() {
     if constexpr (names_set_up_hook<Fixture>()) {
       static_assert(
           requires {
             &SuiteHookFinder::set_up_test_suite;
-            HookFn{&SuiteHookFinder::set_up_test_suite};
+            ::sueve::HookFn{&SuiteHookFinder::set_up_test_suite};
           },
           "set_up_test_suite() must be one static void function without "
           "parameters, public or protected");
@@ -90,12 +90,12 @@ class SuiteHookFinder : public Fixture {
     }
   }
 
-  static constexpr HookFn sueve_detail_tear_down_hook() {
+  static constexpr ::sueve::HookFn sueve_detail_tear_down_hook() {
     if constexpr (names_tear_down_hook<Fixture>()) {
       static_assert(
           requires {
             &SuiteHookFinder::tear_down_test_suite;
-            HookFn{&SuiteHookFinder::tear_down_test_suite};
+            ::sueve::HookFn{&SuiteHookFinder::tear_down_test_suite};
           },
           "tear_down_test_suite() must be one static void function without "
           "parameters, public or protected");
