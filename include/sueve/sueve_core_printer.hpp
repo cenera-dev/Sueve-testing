@@ -2,6 +2,7 @@
 #define SUEVE_CORE_PRINTER_HPP
 
 #include <array>
+#include <bit>
 #include <charconv>
 #include <concepts>
 #include <cstddef>
@@ -245,8 +246,12 @@ template <pointer_like T>
 void print_pointer(std::ostream& os, T value) {
   if constexpr (std::is_null_pointer_v<T>) {
     print_address(os, 0);
+  } else if constexpr (std::is_function_v<std::remove_pointer_t<T>>) {
+    print_address(os, std::bit_cast<std::uintptr_t>(value));
   } else {
-    print_address(os, reinterpret_cast<std::uintptr_t>(value));
+    // The cast widens a __ptr32 pointer, which std::bit_cast refuses.
+    print_address(os, std::bit_cast<std::uintptr_t>(
+                          static_cast<const volatile void*>(value)));
   }
 }
 

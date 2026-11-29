@@ -240,12 +240,19 @@ TEST(PrinterRuleTest, OtherArraysPrintAsRanges) {
   EXPECT_EQ(printed_value(volatile_text), "{ 'a' (97), '\\x00' (0) }");
 }
 
+template <typename T>
+std::string expected_address(T* pointer) {
+  std::ostringstream os;
+  sueve::detail::print_address(os, std::bit_cast<std::uintptr_t>(pointer));
+  return std::move(os).str();
+}
+
 TEST(PrinterRuleTest, PointersPrintTheAddress) {
   const int value = 0;
   const std::string address = printed_value(&value);
-  std::ostringstream expected;
-  sueve::detail::print_address(expected, std::bit_cast<std::uintptr_t>(&value));
-  EXPECT_EQ(address, expected.str());
+  const int* const pointer = &value;
+  EXPECT_EQ(address, expected_address(&value));
+  EXPECT_EQ(printed_value(&pointer), expected_address(&pointer));
   EXPECT_EQ(printed_value(static_cast<const void*>(&value)), address);
   EXPECT_EQ(printed_value(static_cast<const volatile int*>(&value)), address);
 }
@@ -262,7 +269,7 @@ TEST(PrinterRuleTest, TextOfOtherCharacterTypesPrintsTheAddress) {
 void empty_function() {}
 
 TEST(PrinterRuleTest, FunctionPointerPrintsTheAddress) {
-  EXPECT_TRUE(printed_value(&empty_function).starts_with("0x"));
+  EXPECT_EQ(printed_value(&empty_function), expected_address(&empty_function));
 }
 
 TEST(PrinterRuleTest, NullPointersPrintNullptr) {
