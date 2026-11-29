@@ -19,6 +19,16 @@
 
 #include "sueve/sueve_core_export.hpp"
 
+namespace sueve::detail::text_probe {
+
+struct Never {};
+
+}  // namespace sueve::detail::text_probe
+
+// `using ::operator<<` needs at least one operator in the global namespace.
+void operator<<(sueve::detail::text_probe::Never,
+                sueve::detail::text_probe::Never) = delete;
+
 namespace sueve {
 
 template <typename T>
@@ -112,6 +122,50 @@ template <typename T>
 concept tuple_like =
     specialization_of<T, std::pair> || specialization_of<T, std::tuple>;
 
+namespace text_probe {
+
+// The operators below would hide those of the global namespace, which
+// print_value() finds too.
+using ::operator<<;
+
+template <typename Char>
+struct StandardText {
+  using Pointer = const Char*;
+};
+
+template <typename Traits>
+concept default_char_traits = std::same_as<Traits, std::char_traits<char>>;
+
+// Only for unevaluated use. Each operator has the signature of the standard
+// one and a constraint, so overload resolution selects it where it would
+// select the standard one, also for a value that converts to the pointer.
+template <default_char_traits Traits>
+StandardText<char> operator<<(std::basic_ostream<char, Traits>& os,
+                              const char* text);
+template <default_char_traits Traits>
+StandardText<signed char> operator<<(std::basic_ostream<char, Traits>& os,
+                                     const signed char* text);
+template <default_char_traits Traits>
+StandardText<unsigned char> operator<<(std::basic_ostream<char, Traits>& os,
+                                       const unsigned char* text);
+
+template <typename R>
+concept standard_text_result = specialization_of<R, StandardText>;
+
+template <typename T>
+using PrintResult =
+    decltype(std::declval<std::ostream&>() << std::declval<const T&>());
+
+}  // namespace text_probe
+
+template <typename T>
+concept class_or_union = std::is_class_v<T> || std::is_union_v<T>;
+
+template <typename T>
+concept prints_standard_text =
+    class_or_union<T> &&
+    text_probe::standard_text_result<text_probe::PrintResult<T>>;
+
 template <typename T>
 constexpr PrintRule print_rule() {
   if constexpr (adl::custom_printable<T>) {
@@ -201,6 +255,27 @@ void print_enumeration(std::ostream& os, T value) {
   os << +static_cast<std::underlying_type_t<T>>(value);
 }
 
+// Names the standard operator: a user operator for the pointer is not the one
+// that a converted object would use.
+template <typename Pointer>
+void print_standard_text(std::ostream& os, Pointer text) {
+  if (text == nullptr) {
+    os << "NULL";
+  } else {
+    std::operator<<(os, text);
+  }
+}
+
+template <typename T>
+void print_streamed(std::ostream& os, const T& value) {
+  if constexpr (prints_standard_text<T>) {
+    detail::print_standard_text<typename text_probe::PrintResult<T>::Pointer>(
+        os, value);
+  } else {
+    os << value;
+  }
+}
+
 template <typename T>
 void print_optional(std::ostream& os, const T& value) {
   if (value.has_value()) {
@@ -271,7 +346,7 @@ void print_value(std::ostream& os, const T& value) {
   } else if constexpr (rule == PrintRule::ENUMERATION) {
     detail::print_enumeration(os, value);
   } else if constexpr (rule == PrintRule::STREAM) {
-    os << value;
+    detail::print_streamed(os, value);
   } else if constexpr (rule == PrintRule::OPTIONAL_VALUE) {
     detail::print_optional(os, value);
   } else if constexpr (rule == PrintRule::TUPLE) {

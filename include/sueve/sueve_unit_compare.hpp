@@ -19,16 +19,6 @@
 #include "sueve/sueve_core_matcher.hpp"
 #include "sueve/sueve_core_printer.hpp"
 
-namespace sueve::detail::text_probe {
-
-struct Never {};
-
-}  // namespace sueve::detail::text_probe
-
-// `using ::operator<<` needs at least one operator in the global namespace.
-void operator<<(sueve::detail::text_probe::Never,
-                sueve::detail::text_probe::Never) = delete;
-
 namespace sueve::detail {
 
 struct CheckResult {
@@ -275,49 +265,23 @@ CheckResult check_no_fatal_failure(std::string_view statement_text,
 
 namespace text_probe {
 
-// The operators below would hide those of the global namespace, which Message
-// finds too.
+// Adds the global operators that were declared after the printer header, which
+// Message finds too.
 using ::operator<<;
 
-template <typename Char>
-struct StandardText {
-  using Pointer = const Char*;
-};
-
-template <typename Traits>
-concept default_char_traits = std::same_as<Traits, std::char_traits<char>>;
-
-// Only for unevaluated use. Each operator has the signature of the standard
-// one and a constraint, so overload resolution selects it where it would
-// select the standard one, also for a value that converts to the pointer.
-template <default_char_traits Traits>
-StandardText<char> operator<<(std::basic_ostream<char, Traits>& os,
-                              const char* text);
-template <default_char_traits Traits>
-StandardText<signed char> operator<<(std::basic_ostream<char, Traits>& os,
-                                     const signed char* text);
-template <default_char_traits Traits>
-StandardText<unsigned char> operator<<(std::basic_ostream<char, Traits>& os,
-                                       const unsigned char* text);
-
 template <typename T>
-using Result =
+using MessageResult =
     decltype(std::declval<std::ostringstream&>() << std::declval<const T&>());
 
-template <typename R>
-concept standard_text_result =
-    one_of<R, StandardText<char>, StandardText<signed char>,
-           StandardText<unsigned char>>;
-
-// Finds the operators above by argument-dependent lookup.
+// Finds the probe operators by argument-dependent lookup.
 class Stream : public std::ostringstream {};
 
 }  // namespace text_probe
 
 template <typename T>
-concept converts_to_standard_text =
-    (std::is_class_v<T> || std::is_union_v<T>) &&
-    text_probe::standard_text_result<text_probe::Result<T>>;
+concept message_prints_standard_text =
+    class_or_union<T> &&
+    text_probe::standard_text_result<text_probe::MessageResult<T>>;
 
 template <typename T>
 concept narrow_text_pointer =
@@ -330,7 +294,8 @@ class Message {
   template <typename T>
   Message& operator<<(const T& value) {
     if constexpr (streams_standard_text<T>()) {
-      stream_standard_text<typename text_probe::Result<T>::Pointer>(value);
+      detail::print_standard_text<
+          typename text_probe::MessageResult<T>::Pointer>(_stream, value);
     } else if constexpr (narrow_text_pointer<T>) {
       if (value == nullptr) {
         _stream << "NULL";
@@ -356,23 +321,12 @@ class Message {
   // probe stream only here, where no earlier operator is selected.
   template <typename T>
   static constexpr bool streams_standard_text() {
-    if constexpr (converts_to_standard_text<T>) {
+    if constexpr (message_prints_standard_text<T>) {
       return text_probe::standard_text_result<
           decltype(std::declval<text_probe::Stream&>()
                    << std::declval<const T&>())>;
     } else {
       return false;
-    }
-  }
-
-  // Names the standard operator: a user operator for the pointer is not the one
-  // that the object would use.
-  template <typename Pointer>
-  void stream_standard_text(Pointer text) {
-    if (text == nullptr) {
-      _stream << "NULL";
-    } else {
-      std::operator<<(_stream, text);
     }
   }
 

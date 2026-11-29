@@ -23,15 +23,15 @@ struct TextWithOperator : std::atomic<const char*> {
                                   const TextWithOperator& text);
 };
 
-static_assert(converts_to_standard_text<std::atomic<char*>>);
-static_assert(converts_to_standard_text<std::atomic<const char*>>);
-static_assert(converts_to_standard_text<std::atomic<const signed char*>>);
-static_assert(converts_to_standard_text<std::atomic<unsigned char*>>);
-static_assert(!converts_to_standard_text<TextWithOperator>);
-static_assert(!converts_to_standard_text<std::atomic<volatile char*>>);
-static_assert(!converts_to_standard_text<std::atomic<int>>);
-static_assert(!converts_to_standard_text<std::string>);
-static_assert(!converts_to_standard_text<const char*>);
+static_assert(message_prints_standard_text<std::atomic<char*>>);
+static_assert(message_prints_standard_text<std::atomic<const char*>>);
+static_assert(message_prints_standard_text<std::atomic<const signed char*>>);
+static_assert(message_prints_standard_text<std::atomic<unsigned char*>>);
+static_assert(!message_prints_standard_text<TextWithOperator>);
+static_assert(!message_prints_standard_text<std::atomic<volatile char*>>);
+static_assert(!message_prints_standard_text<std::atomic<int>>);
+static_assert(!message_prints_standard_text<std::string>);
+static_assert(!message_prints_standard_text<const char*>);
 
 std::string_view operator_text(Comparison comparison) {
   switch (comparison) {

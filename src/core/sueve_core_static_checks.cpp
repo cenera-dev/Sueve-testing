@@ -1,4 +1,5 @@
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -40,6 +41,7 @@ namespace {
 
 using detail::PRINT_RULE;
 using detail::PrintRule;
+using detail::prints_standard_text;
 
 struct CustomOnly {};
 void print_to(const CustomOnly& value, std::ostream& os);
@@ -53,6 +55,11 @@ void print_to(CustomEnum value, std::ostream& os);
 
 struct StreamOnly {};
 std::ostream& operator<<(std::ostream& os, const StreamOnly& value);
+
+struct TextWithOperator : std::atomic<const char*> {
+  friend std::ostream& operator<<(std::ostream& os,
+                                  const TextWithOperator& text);
+};
 
 enum class StreamEnum : std::uint8_t { VALUE };
 std::ostream& operator<<(std::ostream& os, StreamEnum value);
@@ -112,6 +119,17 @@ static_assert(PRINT_RULE<StreamEnum> == PrintRule::ENUMERATION);
 static_assert(PRINT_RULE<int> == PrintRule::STREAM);
 static_assert(PRINT_RULE<std::int64_t> == PrintRule::STREAM);
 static_assert(PRINT_RULE<StreamOnly> == PrintRule::STREAM);
+
+static_assert(PRINT_RULE<std::atomic<const char*>> == PrintRule::STREAM);
+static_assert(PRINT_RULE<TextWithOperator> == PrintRule::STREAM);
+
+static_assert(prints_standard_text<std::atomic<char*>>);
+static_assert(prints_standard_text<std::atomic<const char*>>);
+static_assert(prints_standard_text<std::atomic<const signed char*>>);
+static_assert(prints_standard_text<std::atomic<unsigned char*>>);
+static_assert(!prints_standard_text<TextWithOperator>);
+static_assert(!prints_standard_text<std::atomic<volatile char*>>);
+static_assert(!prints_standard_text<std::atomic<int>>);
 
 static_assert(PRINT_RULE<std::optional<int>> == PrintRule::OPTIONAL_VALUE);
 static_assert(PRINT_RULE<std::optional<std::string>> ==
