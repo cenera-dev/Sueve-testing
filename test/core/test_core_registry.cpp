@@ -265,26 +265,68 @@ TEST(RegistryRunTest, RunAllPrintsNoSeedWithoutASelectedProperty) {
                   .starts_with("Note: filter = *.Unit\n["));
 }
 
-class RegisteringHost final : public sueve::Host {
- public:
-  sueve_test::FakeSink& output() override {
-    if (sueve::registered_tests().empty()) {
-      register_property_and_unit_test();
-    }
-    return _host.output();
+enum class HostCall : std::uint8_t { OUTPUT, SUPPORTS_COLOR, LOCATION_STYLE };
+
+void register_in_call(HostCall call, HostCall registering_call) {
+  if (call == registering_call && sueve::registered_tests().empty()) {
+    register_property_and_unit_test();
   }
-  sueve_test::FakeTimer& timer() override { return _host.timer(); }
-  const std::string& text() const { return _host.text(); }
+}
+
+class RegisteringSink final : public sueve::OutputSink {
+ public:
+  explicit RegisteringSink(HostCall registering_call)
+      : _registering_call(registering_call) {}
+  void write(std::string_view text) override { _text += text; }
+  bool supports_color() const override {
+    register_in_call(HostCall::SUPPORTS_COLOR, _registering_call);
+    return false;
+  }
+  const std::string& text() const { return _text; }
 
  private:
-  sueve_test::FakeHost _host;
+  HostCall _registering_call;
+  std::string _text;
 };
 
-TEST(RegistryRunTest, RunAllSeesTheTestsThatTheHostRegisters) {
+class RegisteringHost final : public sueve::Host {
+ public:
+  explicit RegisteringHost(HostCall registering_call)
+      : _registering_call(registering_call), _sink(registering_call) {}
+  sueve::OutputSink& output() override {
+    register_in_call(HostCall::OUTPUT, _registering_call);
+    return _sink;
+  }
+  sueve_test::FakeTimer& timer() override { return _timer; }
+  sueve::LocationStyle default_location_style() const override {
+    register_in_call(HostCall::LOCATION_STYLE, _registering_call);
+    return sueve::LocationStyle::GCC;
+  }
+  const std::string& text() const { return _sink.text(); }
+
+ private:
+  HostCall _registering_call;
+  RegisteringSink _sink;
+  sueve_test::FakeTimer _timer;
+};
+
+void expect_run_sees_the_property_of(HostCall registering_call) {
   const EmptyRegistry registry;
-  RegisteringHost host;
+  RegisteringHost host(registering_call);
   EXPECT_EQ(sueve::run_all({.seed = 7}, host), 0);
-  EXPECT_TRUE(host.text().starts_with("Note: seed = 7\n["));
+  EXPECT_TRUE(host.text().starts_with("Note: seed = 7\n[")) << host.text();
+}
+
+TEST(RegistryRunTest, RunAllSeesTheTestsThatOutputRegisters) {
+  expect_run_sees_the_property_of(HostCall::OUTPUT);
+}
+
+TEST(RegistryRunTest, RunAllSeesTheTestsThatSupportsColorRegisters) {
+  expect_run_sees_the_property_of(HostCall::SUPPORTS_COLOR);
+}
+
+TEST(RegistryRunTest, RunAllSeesTheTestsThatTheLocationStyleRegisters) {
+  expect_run_sees_the_property_of(HostCall::LOCATION_STYLE);
 }
 
 TEST(RegistryRunTest, AListWithAPropertyPrintsNoSeed) {

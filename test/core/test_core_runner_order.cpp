@@ -333,6 +333,18 @@ TEST(RunnerOrderTest, SeedZeroWithASelectedPropertyChoosesTheSeedInRunInfo) {
   EXPECT_FALSE(first.run_info.shuffle);
 }
 
+TEST(RunnerOrderTest, SeedZeroWithShuffleAndAPropertyChoosesASeed) {
+  const RunData data = run(unit_test_and_property(), {.shuffle = true}).data;
+  EXPECT_TRUE(data.run_info.shuffle);
+  EXPECT_NE(data.run_info.seed, 0U);
+}
+
+TEST(RunnerOrderTest, APropertyThatIsNotTheFirstTestOfItsSuiteChoosesASeed) {
+  TestCase property = make_test("A", "2");
+  property.kind = sueve::Kind::PROPERTY;
+  EXPECT_NE(run({make_test("A", "1"), property}).data.run_info.seed, 0U);
+}
+
 TEST(RunnerOrderTest, EachIterationOfAPropertyRunHasTheSeedOfTheRun) {
   const RunData data = run(unit_test_and_property(), {.repeat = 2}).data;
   ASSERT_EQ(data.iteration_infos.size(), 2U);
