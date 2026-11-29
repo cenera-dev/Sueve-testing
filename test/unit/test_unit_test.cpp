@@ -143,6 +143,19 @@ TEST(UnitTest, OnlyOneMoreMacroExpandsAName) {
   EXPECT_TRUE(expanded.find("UnitTest_WrongSuite_SueveTest") != expanded.npos);
 }
 
+using ConstAlias = const PlainFixture;
+using VolatileAlias = volatile PlainFixture;
+
+TEST_F(ConstAlias, Registers) { SUCCEED(); }
+TEST_F(VolatileAlias, Registers) { SUCCEED(); }
+
+TEST(UnitTest, AQualifiedAliasHasTheFixtureIdOfTheFixture) {
+  const void* const expected = fixture_id_of<PlainFixture>();
+  EXPECT_EQ(fixture_id_of<const volatile PlainFixture>(), expected);
+  EXPECT_EQ(registered_test("ConstAlias", "Registers").fixture_id, expected);
+  EXPECT_EQ(registered_test("VolatileAlias", "Registers").fixture_id, expected);
+}
+
 struct HookCalls {
   int set_up = 0;
   int tear_down = 0;
@@ -202,6 +215,13 @@ TEST(UnitTest, TheHooksOfAFixtureAreRegistered) {
   expect_hooks_count(
       registered_test("ProtectedHooks", "SetUpRanBefore").suite_hooks,
       ProtectedHooks::calls());
+}
+
+TEST(UnitTest, AQualifiedAliasHasTheHooksOfTheFixture) {
+  expect_hooks_count(suite_hooks_of<const ProtectedHooks>(),
+                     ProtectedHooks::calls());
+  expect_hooks_count(suite_hooks_of<volatile ProtectedHooks>(),
+                     ProtectedHooks::calls());
 }
 
 class OnlySetUpHook : public sueve::Test {

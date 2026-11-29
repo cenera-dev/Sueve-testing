@@ -4,6 +4,7 @@
 #include <concepts>
 #include <memory>
 #include <source_location>
+#include <type_traits>
 
 #include "sueve/sueve_core_export.hpp"
 #include "sueve/sueve_core_registry.hpp"
@@ -111,11 +112,17 @@ constexpr SuiteHooks suite_hooks_of() {
 }
 
 template <std::derived_from<Test> Fixture>
-const void* fixture_id_of() {
+const void* fixture_tag() {
   // Writable on purpose: the linker can fold identical read-only data
   // (MSVC /OPT:ICF), which would give two fixtures the same address.
   static char tag = 0;
   return &tag;
+}
+
+// A const or volatile alias gives the same base class.
+template <std::derived_from<Test> Fixture>
+const void* fixture_id_of() {
+  return ::sueve::detail::fixture_tag<std::remove_cv_t<Fixture>>();
 }
 
 }  // namespace detail
