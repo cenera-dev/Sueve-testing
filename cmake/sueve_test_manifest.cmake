@@ -44,12 +44,34 @@ function(sueve_write_test_manifest source_dir binary_dir)
             sueve_test_executables sueve_process_cases sueve_build_failures)
         string(APPEND header "set(${list})\n")
     endforeach()
+    sueve_add_module_manifest_lines()
     get_property(content GLOBAL PROPERTY SUEVE_TEST_MANIFEST)
     # A build without a build type has the name None.
     set(configuration "$<IF:$<CONFIG:>,None,$<CONFIG>>")
     file(GENERATE
         OUTPUT "${binary_dir}/sueve_test_manifest/${configuration}.cmake"
         CONTENT "${header}${content}")
+endfunction()
+
+# The sources of a module are relative to its folder.
+function(sueve_add_module_manifest_lines)
+    set(platform NON_WINDOWS)
+    set(other_platform WINDOWS)
+    if(WIN32)
+        set(platform WINDOWS)
+        set(other_platform NON_WINDOWS)
+    endif()
+    sueve_add_manifest_line("set(sueve_platform_property SUEVE_${platform}_SOURCES)")
+    sueve_add_manifest_line("set(sueve_other_platform_property SUEVE_${other_platform}_SOURCES)")
+    get_property(modules GLOBAL PROPERTY SUEVE_MODULES)
+    sueve_add_manifest_line("set(sueve_modules [==[${modules}]==])")
+    foreach(module IN LISTS modules)
+        foreach(property IN ITEMS
+                SOURCES SUEVE_WINDOWS_SOURCES SUEVE_NON_WINDOWS_SOURCES SOURCE_DIR)
+            sueve_add_manifest_line(
+                "set(${module}_${property} [==[$<TARGET_PROPERTY:${module},${property}>]==])")
+        endforeach()
+    endforeach()
 endfunction()
 
 # The normal build would skip sueve, so the checks would run old executables.

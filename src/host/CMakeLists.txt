@@ -23,6 +23,11 @@ sueve_add_module(sueve_host
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_host_std.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/host/sueve_host_environment.hpp
         ${sueve_host_platform_headers})
+# Each platform checks that its own list is built. So a file that no platform
+# builds fails only on the platform of its list.
+set_target_properties(sueve_host PROPERTIES
+    SUEVE_WINDOWS_SOURCES "${sueve_host_windows_sources}"
+    SUEVE_NON_WINDOWS_SOURCES "${sueve_host_default_sources}")
 
 if(WIN32)
     target_compile_definitions(sueve_host PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)

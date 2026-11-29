@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.24)
 
 # A run that selects no test exits with 0. So this script compares the tests
-# that passed with the test macros in the sources.
+# that passed with the test macros in the sources. It also compares the test
+# files and the .cpp files of src/ on disk with the lists of the CMake targets.
 
 include("${CMAKE_CURRENT_LIST_DIR}/sueve_check_support.cmake")
 load_test_manifest()
@@ -92,6 +93,66 @@ function(check_all_test_files_are_listed)
   endforeach()
 endfunction()
 
+function(module_files property out)
+  set(all_files "")
+  foreach(module IN LISTS sueve_modules)
+    foreach(file IN LISTS ${module}_${property})
+      cmake_path(ABSOLUTE_PATH file BASE_DIRECTORY "${${module}_SOURCE_DIR}" NORMALIZE)
+      list(APPEND all_files "${file}")
+    endforeach()
+  endforeach()
+  set(${out} "${all_files}" PARENT_SCOPE)
+endfunction()
+
+# Only these folders have sources that the other platform builds.
+set(SUEVE_WINDOWS_SOURCES_FOLDER src/host/windows)
+set(SUEVE_NON_WINDOWS_SOURCES_FOLDER src/host/std)
+
+function(check_other_platform_source file built_files)
+  set(folder "${sueve_source_dir}/${${sueve_other_platform_property}_FOLDER}")
+  cmake_path(IS_PREFIX folder "${file}" NORMALIZE in_folder)
+  if(NOT in_folder)
+    report_check_failure(sources
+      "${file} is in ${sueve_other_platform_property}, but it is not in ${folder}")
+  elseif(NOT EXISTS "${file}")
+    report_check_failure(sources "${file} does not exist")
+  elseif(file IN_LIST built_files)
+    report_check_failure(sources "${file} is also a source of this platform")
+  endif()
+endfunction()
+
+function(check_platform_sources)
+  count_check()
+  module_files(SOURCES built_files)
+  module_files(${sueve_platform_property} platform_files)
+  module_files(${sueve_other_platform_property} other_platform_files)
+  foreach(file IN LISTS platform_files)
+    if(NOT file IN_LIST built_files)
+      report_check_failure(sources "${sueve_platform_property} has ${file}, but no module builds it")
+    endif()
+  endforeach()
+  foreach(file IN LISTS other_platform_files)
+    message(STATUS "built on another platform: ${file}")
+    check_other_platform_source("${file}" "${built_files}")
+  endforeach()
+endfunction()
+
+# A source that no module lists is not compiled, so its static_assert checks
+# do not run, and no error shows it.
+function(check_all_sources_are_listed)
+  count_check()
+  module_files(SOURCES built_files)
+  module_files(${sueve_other_platform_property} other_platform_files)
+  find_files(sources "${sueve_source_dir}/src" files *.cpp)
+  foreach(file IN LISTS files)
+    if(NOT file IN_LIST built_files AND NOT file IN_LIST other_platform_files)
+      report_check_failure(sources "no module builds ${file} in this configuration")
+    endif()
+  endforeach()
+endfunction()
+
+check_all_sources_are_listed()
+check_platform_sources()
 check_all_test_files_are_listed()
 check_tests_of(sueve_tests)
 check_tests_of(sueve_public_tests)
