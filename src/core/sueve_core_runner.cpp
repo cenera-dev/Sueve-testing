@@ -14,18 +14,14 @@
 #include <utility>
 #include <vector>
 
-#include "core/sueve_core_config.hpp"
 #include "core/sueve_core_context_impl.hpp"
+#include "core/sueve_core_exceptions.hpp"
 #include "core/sueve_core_filter.hpp"
 #include "sueve/sueve_core_context.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_core_test_case.hpp"
 #include "sueve/sueve_host.hpp"
-
-#ifdef SUEVE_HAS_EXCEPTIONS
-#include <exception>
-#endif
 
 namespace sueve::detail {
 
@@ -54,7 +50,6 @@ constexpr std::string_view FIXTURE_LIFETIME_STEP =
     "the test fixture's constructor or destructor";
 
 using Reporters = std::span<Reporter* const>;
-using StepFn = void (*)();
 
 template <typename... Params, typename... Args>
 void notify(Reporters reporters, void (Reporter::*event)(Params...),
@@ -200,34 +195,6 @@ void list_tests(const Plan& plan, OutputSink& output) {
   }
   output.flush();
 }
-
-#ifdef SUEVE_HAS_EXCEPTIONS
-
-void report_exception(std::string message) {
-  report_failure(std::source_location{}, true, std::move(message));
-}
-
-void run_guarded(StepFn step, std::string_view step_name) {
-  try {
-    step();
-  } catch (const std::exception& error) {
-    const char* description = error.what();
-    report_exception(concat("C++ exception with description \"",
-                            description == nullptr ? "" : description,
-                            "\" thrown in ", step_name, "."));
-  } catch (...) {
-    report_exception(
-        concat("Unknown C++ exception thrown in ", step_name, "."));
-  }
-}
-
-#else
-
-void run_guarded(StepFn step, [[maybe_unused]] std::string_view step_name) {
-  step();
-}
-
-#endif
 
 struct Tally {
   std::size_t passed = 0;
