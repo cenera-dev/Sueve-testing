@@ -2,6 +2,7 @@
 #define SUEVE_CORE_RUN_CONFIG_HPP
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace sueve {
@@ -18,6 +19,14 @@ struct RunConfig {
   LocationStyle location_style = LocationStyle::AUTO;
   bool fail_fast = false;
   bool list_tests = false;
+  bool bench = false;
+  int bench_samples = 30;
+  int bench_time_ms = 10;
+  double bench_threshold = 10.0;
+  bool fail_on_regression = false;
+  int property_cases = 100;
+  std::optional<std::string> results_path = std::nullopt;
+  std::optional<std::string> baseline_path = std::nullopt;
 };
 
 }  // namespace sueve

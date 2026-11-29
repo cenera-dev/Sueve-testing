@@ -113,6 +113,18 @@ RunConfig accepted_config(Arguments arguments,
   return result.config;
 }
 
+void expect_measurement_options(const RunConfig& config,
+                                const RunConfig& expected) {
+  EXPECT_EQ(config.bench, expected.bench);
+  EXPECT_EQ(config.bench_samples, expected.bench_samples);
+  EXPECT_EQ(config.bench_time_ms, expected.bench_time_ms);
+  EXPECT_EQ(config.bench_threshold, expected.bench_threshold);
+  EXPECT_EQ(config.fail_on_regression, expected.fail_on_regression);
+  EXPECT_EQ(config.property_cases, expected.property_cases);
+  EXPECT_EQ(config.results_path, expected.results_path);
+  EXPECT_EQ(config.baseline_path, expected.baseline_path);
+}
+
 void expect_config(const RunConfig& config, const RunConfig& expected) {
   EXPECT_EQ(config.filter, expected.filter);
   EXPECT_EQ(config.repeat, expected.repeat);
@@ -122,6 +134,7 @@ void expect_config(const RunConfig& config, const RunConfig& expected) {
   EXPECT_EQ(config.shuffle, expected.shuffle);
   EXPECT_EQ(config.fail_fast, expected.fail_fast);
   EXPECT_EQ(config.list_tests, expected.list_tests);
+  expect_measurement_options(config, expected);
 }
 
 TEST(CliTest, NoArgumentsGiveTheDefaultConfig) {

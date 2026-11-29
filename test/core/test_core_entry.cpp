@@ -27,13 +27,21 @@ using sueve::RunConfig;
 using sueve::detail::stored_init_status;
 using sueve::detail::stored_run_config;
 
+bool has_default_bench_options(const RunConfig& config) noexcept {
+  return !config.bench && config.bench_samples == 30 &&
+         config.bench_time_ms == 10 && config.bench_threshold == 10.0 &&
+         !config.fail_on_regression;
+}
+
 bool is_stored_state_default() noexcept {
   const RunConfig& config = stored_run_config();
   return stored_init_status() == InitStatus::READY && config.filter == "*" &&
          config.repeat == 1 && !config.shuffle && config.seed == 0 &&
          config.color == ColorMode::AUTO &&
          config.location_style == LocationStyle::AUTO && !config.fail_fast &&
-         !config.list_tests;
+         !config.list_tests && has_default_bench_options(config) &&
+         config.property_cases == 100 && !config.results_path.has_value() &&
+         !config.baseline_path.has_value();
 }
 
 // Static initialization is the only time before the init() of main().

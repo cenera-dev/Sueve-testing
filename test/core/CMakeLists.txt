@@ -6,6 +6,7 @@ sueve_add_tests(
         test_core_printer.cpp
         test_core_printer_text.cpp
         test_core_registry_public.cpp
+        test_core_run_config.cpp
     PRIVATE
         test_core_cli.cpp
         test_core_config.cpp
