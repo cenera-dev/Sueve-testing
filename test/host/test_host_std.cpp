@@ -48,8 +48,10 @@ std::string written_text(sueve::OutputSink& sink, std::string_view text) {
   return capture_cout([&] { sink.write(text); }).text;
 }
 
-int flush_count(sueve::OutputSink& sink) {
-  return capture_cout([&] { sink.flush(); }).flush_count;
+void expect_flush_only(sueve::OutputSink& sink) {
+  const CapturedCout captured = capture_cout([&] { sink.flush(); });
+  EXPECT_GE(captured.flush_count, 1);
+  EXPECT_EQ(captured.text, "");
 }
 
 std::int64_t steady_clock_ns() {
@@ -97,7 +99,7 @@ TEST(StdOutputSinkTest, IgnoresTheFieldWidthOfCout) {
 
 TEST(StdOutputSinkTest, FlushFlushesCout) {
   sueve::StdOutputSink sink;
-  EXPECT_GE(flush_count(sink), 1);
+  expect_flush_only(sink);
 }
 
 TEST(StdOutputSinkTest, SupportsNoColor) {
@@ -129,7 +131,7 @@ TEST(StdHostTest, OutputIsOneStdOutputSink) {
   sueve::StdHost host;
   EXPECT_EQ(&host.output(), &host.output());
   EXPECT_EQ(written_text(host.output(), "text"), "text");
-  EXPECT_GE(flush_count(host.output()), 1);
+  expect_flush_only(host.output());
   EXPECT_FALSE(host.output().supports_color());
 }
 
@@ -137,6 +139,13 @@ TEST(StdHostTest, TimerIsOneStdTimer) {
   sueve::StdHost host;
   EXPECT_EQ(&host.timer(), &host.timer());
   expect_steady_clock(host.timer());
+}
+
+TEST(StdHostTest, EachHostHasItsOwnSinkAndTimer) {
+  sueve::StdHost first;
+  sueve::StdHost second;
+  EXPECT_NE(&first.output(), &second.output());
+  EXPECT_NE(&first.timer(), &second.timer());
 }
 
 TEST(StdHostTest, LocationStyleIsGcc) {
@@ -154,7 +163,7 @@ TEST(DefaultHostTest, WritesToCout) {
 }
 
 TEST(DefaultHostTest, FlushesCout) {
-  EXPECT_GE(flush_count(sueve::default_host().output()), 1);
+  expect_flush_only(sueve::default_host().output());
 }
 
 TEST(DefaultHostTest, HasTheSteadyClock) {

@@ -66,6 +66,13 @@ TEST(WindowsHostTest, TimerIsOneStdTimer) {
   expect_std_timer(host.timer());
 }
 
+TEST(WindowsHostTest, EachHostHasItsOwnSinkAndTimer) {
+  sueve::WindowsHost first;
+  sueve::WindowsHost second;
+  EXPECT_NE(&first.output(), &second.output());
+  EXPECT_NE(&first.timer(), &second.timer());
+}
+
 TEST(WindowsHostTest, LocationStyleIsMsvc) {
   const sueve::WindowsHost host;
   const sueve::Host& base = host;
