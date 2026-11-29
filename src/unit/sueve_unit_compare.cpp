@@ -1,11 +1,13 @@
 #include "sueve/sueve_unit_compare.hpp"
 
+#include <atomic>
 #include <bit>
 #include <cmath>
 #include <concepts>
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <ostream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -15,6 +17,21 @@ namespace sueve::detail {
 namespace {
 
 constexpr std::uint32_t MAX_ULPS = 4;
+
+struct TextWithOperator : std::atomic<const char*> {
+  friend std::ostream& operator<<(std::ostream& os,
+                                  const TextWithOperator& text);
+};
+
+static_assert(converts_to_standard_text<std::atomic<char*>>);
+static_assert(converts_to_standard_text<std::atomic<const char*>>);
+static_assert(converts_to_standard_text<std::atomic<const signed char*>>);
+static_assert(converts_to_standard_text<std::atomic<unsigned char*>>);
+static_assert(!converts_to_standard_text<TextWithOperator>);
+static_assert(!converts_to_standard_text<std::atomic<volatile char*>>);
+static_assert(!converts_to_standard_text<std::atomic<int>>);
+static_assert(!converts_to_standard_text<std::string>);
+static_assert(!converts_to_standard_text<const char*>);
 
 std::string_view operator_text(Comparison comparison) {
   switch (comparison) {
