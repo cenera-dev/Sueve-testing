@@ -43,8 +43,9 @@ struct CurrentRun {
 // Null outside a run. The object is valid until the run ends.
 const CurrentRun* current_run();
 
-// The run and its copy of the config end with the RunScope. The host must
-// outlive the scope.
+// Call it one time, directly after the RunScope: a second call would replace
+// the config that the runner uses. The run and its copy of the config end with
+// the RunScope. The host must outlive the scope.
 const CurrentRun& begin_run(RunConfig config, Host& host);
 
 // Each of them does nothing outside a run.
@@ -82,7 +83,8 @@ bool attach_property_result(PropertyResult result);
 //
 // A trial outside a test case or in another trial is not active and changes
 // nothing. A trial that is destroyed before its end() drops its failures.
-// end() gives nothing when the trial was not active or has ended.
+// end_test_case() makes the trial inactive. end() gives the failures of the
+// trial one time, also then. Destroy a trial before its RunScope ends.
 class TrialScope {
  public:
   TrialScope();
