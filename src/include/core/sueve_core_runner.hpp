@@ -10,6 +10,7 @@
 
 namespace sueve::detail {
 
+// Runs with a copy of config: a test case can change the object of the caller.
 int run_tests(std::span<const TestCase> tests, const RunConfig& config,
               Host& host, std::span<Reporter* const> reporters);
 

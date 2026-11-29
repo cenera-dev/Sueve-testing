@@ -461,7 +461,8 @@ int run_tests(std::span<const TestCase> tests, const RunConfig& config,
   {
     const RunScope run_scope(config.list_tests ? EarlierFailures::KEEP
                                                : EarlierFailures::TAKE);
-    exit_code = run_in_current_context(tests, config, host, reporters);
+    exit_code =
+        run_in_current_context(tests, RunConfig{config}, host, reporters);
     suppressed_failures = take_suppressed_failures();
   }
   record_failures(suppressed_failures);

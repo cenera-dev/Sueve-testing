@@ -6,8 +6,7 @@
 
 namespace sueve::detail {
 
-// A copy, because init() can change the stored config during a run.
-RunConfig stored_run_config();
+const RunConfig& stored_run_config();
 InitStatus stored_init_status();
 
 }  // namespace sueve::detail
