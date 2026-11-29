@@ -18,6 +18,16 @@ target_sources(sueve_equal_names_two PRIVATE $<TARGET_OBJECTS:sueve_test_compile
 sueve_expect_build_failure(sueve_equal_names_two
     "EqualNames_Linked_SueveTest::sueve_detail_body" "two equal test names")
 
+sueve_list_test_files(test_compile_permissive.cpp)
+sueve_add_normal_compile_target(sueve_test_compile_permissive test_compile_permissive.cpp)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+    # Replaced: cl gives warning D9025 when both options are on its command line.
+    get_target_property(options sueve_test_compile_permissive COMPILE_OPTIONS)
+    list(TRANSFORM options REPLACE "^/permissive-$" "/permissive")
+    set_target_properties(sueve_test_compile_permissive PROPERTIES COMPILE_OPTIONS "${options}")
+    target_compile_definitions(sueve_test_compile_permissive PRIVATE SUEVE_TEST_IS_PERMISSIVE)
+endif()
+
 # No committed file outside src/host/ includes an OS header, so CMake writes
 # the source.
 if(WIN32)
