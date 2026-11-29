@@ -40,11 +40,10 @@ concept integer_pair = std::integral<A> && std::integral<B>;
 template <std::integral T>
 constexpr auto to_comparable_integer(T value) {
   if constexpr (std::same_as<T, bool>) {
-    return static_cast<int>(value);
+    return value ? 1 : 0;
   } else if constexpr (character<T>) {
-    return static_cast<std::conditional_t<std::signed_integral<T>,
-                                          std::intmax_t, std::uintmax_t>>(
-        value);
+    return std::conditional_t<std::signed_integral<T>, std::intmax_t,
+                              std::uintmax_t>{value};
   } else {
     return value;
   }
