@@ -241,10 +241,15 @@ SUEVE_API CheckResult check_float_eq(std::string_view a_expression,
 SUEVE_API CheckResult check_double_eq(std::string_view a_expression,
                                       std::string_view b_expression, double a,
                                       double b);
-SUEVE_API CheckResult check_near(std::string_view a_expression,
-                                 std::string_view b_expression,
-                                 std::string_view abs_error_expression,
-                                 double a, double b, double abs_error);
+
+struct NearExpressions {
+  std::string_view a;
+  std::string_view b;
+  std::string_view abs_error;
+};
+
+SUEVE_API CheckResult check_near(const NearExpressions& expressions, double a,
+                                 double b, double abs_error);
 
 template <typename T, matcher<T> M>
 CheckResult check_that(std::string_view value_expression, const T& value,

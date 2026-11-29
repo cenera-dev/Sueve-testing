@@ -78,12 +78,12 @@
 #define SUEVE_ASSERT_DOUBLE_EQ(a, b) \
   SUEVE_DETAIL_ASSERT(::sueve::detail::check_double_eq(#a, #b, (a), (b)))
 
-#define SUEVE_EXPECT_NEAR(a, b, abs_error) \
-  SUEVE_DETAIL_EXPECT(                     \
-      ::sueve::detail::check_near(#a, #b, #abs_error, (a), (b), (abs_error)))
-#define SUEVE_ASSERT_NEAR(a, b, abs_error) \
-  SUEVE_DETAIL_ASSERT(                     \
-      ::sueve::detail::check_near(#a, #b, #abs_error, (a), (b), (abs_error)))
+#define SUEVE_EXPECT_NEAR(a, b, abs_error)                                   \
+  SUEVE_DETAIL_EXPECT(::sueve::detail::check_near({#a, #b, #abs_error}, (a), \
+                                                  (b), (abs_error)))
+#define SUEVE_ASSERT_NEAR(a, b, abs_error)                                   \
+  SUEVE_DETAIL_ASSERT(::sueve::detail::check_near({#a, #b, #abs_error}, (a), \
+                                                  (b), (abs_error)))
 
 #define SUEVE_EXPECT_THAT(value, value_matcher) \
   SUEVE_DETAIL_EXPECT(                          \

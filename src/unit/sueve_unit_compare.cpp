@@ -188,31 +188,29 @@ CheckResult check_double_eq(std::string_view a_expression,
                             printed_operand(b_expression, b));
 }
 
-CheckResult check_near(std::string_view a_expression,
-                       std::string_view b_expression,
-                       std::string_view abs_error_expression, double a,
-                       double b, double abs_error) {
+CheckResult check_near(const NearExpressions& expressions, double a, double b,
+                       double abs_error) {
   if (within_abs_error(a, b, abs_error)) {
     return passed_check();
   }
   std::string message = "The difference between ";
-  message += a_expression;
+  message += expressions.a;
   message += " and ";
-  message += b_expression;
+  message += expressions.b;
   message += " is ";
   message += printed_value(std::abs(a - b));
   message += ", which exceeds ";
-  message += abs_error_expression;
+  message += expressions.abs_error;
   message += ", where\n";
-  message += a_expression;
+  message += expressions.a;
   message += " evaluates to ";
   message += printed_value(a);
   message += ",\n";
-  message += b_expression;
+  message += expressions.b;
   message += " evaluates to ";
   message += printed_value(b);
   message += ", and\n";
-  message += abs_error_expression;
+  message += expressions.abs_error;
   message += " evaluates to ";
   message += printed_value(abs_error);
   message += '.';
