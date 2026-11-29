@@ -380,6 +380,11 @@ TEST(PrinterRuleTest, OptionalPrintsItsValue) {
   EXPECT_EQ(printed_value(nested), "\"a\"");
 }
 
+TEST(PrinterRuleTest, NulloptPrintsAsAnEmptyOptional) {
+  EXPECT_EQ(printed_value(std::nullopt), "(nullopt)");
+  EXPECT_EQ(printed_value(std::pair(std::nullopt, 1)), "((nullopt), 1)");
+}
+
 TEST(PrinterRuleTest, PairAndTuplePrintEachElement) {
   EXPECT_EQ(printed_value(std::pair(1, 'a')), "(1, 'a' (97))");
   EXPECT_EQ(printed_value(std::tuple<>()), "()");

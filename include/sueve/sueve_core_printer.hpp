@@ -173,7 +173,8 @@ template <typename T>
 constexpr PrintRule print_rule_by_interface() {
   if constexpr (streamable<T>) {
     return PrintRule::STREAM;
-  } else if constexpr (specialization_of<T, std::optional>) {
+  } else if constexpr (specialization_of<T, std::optional> ||
+                       std::same_as<T, std::nullopt_t>) {
     return PrintRule::OPTIONAL_VALUE;
   } else if constexpr (tuple_like<T>) {
     return PrintRule::TUPLE;
@@ -291,12 +292,16 @@ void print_streamed(std::ostream& os, const T& value) {
   }
 }
 
+inline void print_optional(std::ostream& os, std::nullopt_t /*value*/) {
+  os << "(nullopt)";
+}
+
 template <typename T>
 void print_optional(std::ostream& os, const T& value) {
   if (value.has_value()) {
     sueve::print_value(os, *value);
   } else {
-    os << "(nullopt)";
+    detail::print_optional(os, std::nullopt);
   }
 }
 

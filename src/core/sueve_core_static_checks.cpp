@@ -133,6 +133,7 @@ static_assert(!prints_standard_text<TextWithOperator>);
 static_assert(!prints_standard_text<std::atomic<volatile char*>>);
 static_assert(!prints_standard_text<std::atomic<int>>);
 
+static_assert(PRINT_RULE<std::nullopt_t> == PrintRule::OPTIONAL_VALUE);
 static_assert(PRINT_RULE<std::optional<int>> == PrintRule::OPTIONAL_VALUE);
 static_assert(PRINT_RULE<std::optional<std::string>> ==
               PrintRule::OPTIONAL_VALUE);
