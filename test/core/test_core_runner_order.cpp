@@ -425,6 +425,15 @@ TEST(RunnerOrderTest, TestDurationsAreWholeMillisecondsOfTheHostTimer) {
   EXPECT_EQ(data.test_results[5].duration_ms, 3);
 }
 
+TEST(RunnerOrderTest, TestDurationsAlsoHaveTheNanoseconds) {
+  const RunData data = run_with_durations();
+  ASSERT_EQ(data.test_results.size(), 6U);
+  EXPECT_EQ(data.test_results[0].duration_ns, (2 * NS_PER_MS) - 1);
+  EXPECT_EQ(data.test_results[1].duration_ns, 1);
+  EXPECT_EQ(data.test_results[2].duration_ns, 3 * NS_PER_MS);
+  EXPECT_EQ(data.test_results[5].duration_ns, 3 * NS_PER_MS);
+}
+
 TEST(RunnerOrderTest, SuiteDurationsIncludeTheHooks) {
   const RunData data = run_with_durations();
   ASSERT_EQ(data.suite_results.size(), 4U);

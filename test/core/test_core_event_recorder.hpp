@@ -34,6 +34,11 @@ class EventRecorder final : public sueve::Reporter {
     record(failure.fatal ? "fatal_run_level_failure" : "run_level_failure",
            failure.message);
   }
+  void on_bench_result(const sueve::TestCase& test_case,
+                       const sueve::BenchResult& result) override {
+    record("bench_result",
+           full_name(test_case) + " " + std::to_string(result.iterations));
+  }
   void on_test_end(const sueve::TestResult& result) override {
     record("test_end", full_name(*result.test_case) + " " +
                            std::string(status_name(result.status)));

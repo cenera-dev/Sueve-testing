@@ -28,6 +28,35 @@ static_assert(static_cast<int>(TestStatus::PASSED) == 0);
 static_assert(static_cast<int>(TestStatus::FAILED) == 1);
 static_assert(static_cast<int>(TestStatus::SKIPPED) == 2);
 
+static_assert(
+    std::is_same_v<std::underlying_type_t<BenchVerdict>, std::uint8_t>);
+
+static_assert(static_cast<int>(BenchVerdict::NONE) == 0);
+static_assert(static_cast<int>(BenchVerdict::NEW) == 1);
+static_assert(static_cast<int>(BenchVerdict::SAME) == 2);
+static_assert(static_cast<int>(BenchVerdict::FASTER) == 3);
+static_assert(static_cast<int>(BenchVerdict::REGRESSION) == 4);
+
+static_assert(BenchResult{}.iterations == 0);
+static_assert(BenchResult{}.samples_ns.empty());
+static_assert(BenchResult{}.median_ns == 0);
+static_assert(BenchResult{}.low_ns == 0);
+static_assert(BenchResult{}.high_ns == 0);
+static_assert(BenchResult{}.min_ns == 0);
+static_assert(BenchResult{}.max_ns == 0);
+static_assert(BenchResult{}.baseline_median_ns == 0);
+static_assert(BenchResult{}.change == 0);
+static_assert(BenchResult{}.verdict == BenchVerdict::NONE);
+
+static_assert(PropertyResult{}.cases == 0);
+static_assert(PropertyResult{}.discarded == 0);
+static_assert(PropertyResult{}.shrinks == 0);
+static_assert(PropertyResult{}.seed == 0);
+static_assert(PropertyResult{}.counterexample.empty());
+
+static_assert(Artifact{.path = "p", .label = "l"}.label == "l");
+static_assert(PropertyArgument{.name = "n", .text = "t"}.text == "t");
+
 static_assert(RunConfig{}.filter == "*");
 static_assert(RunConfig{}.repeat == 1);
 static_assert(!RunConfig{}.shuffle);

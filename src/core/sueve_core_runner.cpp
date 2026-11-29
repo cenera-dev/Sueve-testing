@@ -308,7 +308,8 @@ class Runner {
     begin_test_case(test_case, _reporters);
     run_body(test_case, suite_set_up_failed);
     TestResult result = end_test_case();
-    result.duration_ms = elapsed_ms(start_ns);
+    result.duration_ns = now_ns() - start_ns;
+    result.duration_ms = result.duration_ns / NS_PER_MS;
     record(result);
     notify(_reporters, &Reporter::on_test_end, result);
   }

@@ -1,3 +1,4 @@
+#include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -24,6 +25,7 @@ void send_all_events(Reporter& reporter) {
   reporter.on_test_start(TEST_CASE);
   reporter.on_assertion_failed(TEST_CASE, {.message = "failed"});
   reporter.on_run_level_failure({.message = "outside"});
+  reporter.on_bench_result(TEST_CASE, {.iterations = 3});
   reporter.on_test_end({.test_case = &TEST_CASE});
   reporter.on_suite_end({.name = "Suite"});
   reporter.on_iteration_end(1, {});
@@ -40,6 +42,7 @@ void call_all_base_functions(sueve_test::EventRecorder& recorder) {
   recorder.Reporter::on_test_start(TEST_CASE);
   recorder.Reporter::on_assertion_failed(TEST_CASE, {.message = "failed"});
   recorder.Reporter::on_run_level_failure({.message = "outside"});
+  recorder.Reporter::on_bench_result(TEST_CASE, {.iterations = 3});
   recorder.Reporter::on_test_end({.test_case = &TEST_CASE});
   recorder.Reporter::on_suite_end({.name = "Suite"});
   recorder.Reporter::on_iteration_end(1, {});
@@ -69,15 +72,43 @@ TEST(ReporterTest, EachEventFunctionCanBeOverridden) {
   EXPECT_EQ(recorder.events(),
             (Events{"run_start 0", "iteration_start 1", "suite_start Suite",
                     "test_start Suite.Name", "failure failed",
-                    "run_level_failure outside", "test_end Suite.Name PASSED",
-                    "suite_end Suite", "iteration_end 1", "run_end 0",
-                    "warning warning text", "error error text"}));
+                    "run_level_failure outside", "bench_result Suite.Name 3",
+                    "test_end Suite.Name PASSED", "suite_end Suite",
+                    "iteration_end 1", "run_end 0", "warning warning text",
+                    "error error text"}));
 }
 
 TEST(ReporterTest, OneOverrideLeavesTheOtherEventsEmpty) {
   WarningReporter reporter;
   send_all_events(reporter);
   EXPECT_EQ(reporter.text(), "warning text");
+}
+
+TEST(TestResultTest, TheNewMembersAreEmptyByDefault) {
+  const sueve::TestResult result;
+  EXPECT_EQ(result.duration_ns, 0);
+  EXPECT_FALSE(result.bench.has_value());
+  EXPECT_FALSE(result.property.has_value());
+  EXPECT_TRUE(result.artifacts.empty());
+}
+
+TEST(TestResultTest, TheNewMembersFollowTheOldOnesInOrder) {
+  const sueve::TestResult result{
+      .duration_ms = 1,
+      .duration_ns = 2,
+      .bench = sueve::BenchResult{.iterations = 3},
+      .property = sueve::PropertyResult{.cases = 4},
+      .artifacts = {{.path = "path", .label = "label"}}};
+  const auto& [test_case, status, failures, skip_reason, skip_file, skip_line,
+               seventh, eighth, ninth, tenth, eleventh] = result;
+  EXPECT_EQ(seventh, 1);
+  EXPECT_EQ(eighth, 2);
+  static_assert(
+      std::is_same_v<decltype(ninth), const std::optional<sueve::BenchResult>>);
+  static_assert(std::is_same_v<decltype(tenth),
+                               const std::optional<sueve::PropertyResult>>);
+  static_assert(
+      std::is_same_v<decltype(eleventh), const std::vector<sueve::Artifact>>);
 }
 
 }  // namespace

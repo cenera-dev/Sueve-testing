@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -34,6 +35,39 @@ struct SuiteInfo {
   std::size_t test_count = 0;
 };
 
+struct Artifact {
+  std::string path;
+  std::string label;
+};
+
+enum class BenchVerdict : std::uint8_t { NONE, NEW, SAME, FASTER, REGRESSION };
+
+struct BenchResult {
+  std::uint64_t iterations = 0;
+  std::vector<double> samples_ns;
+  double median_ns = 0;
+  double low_ns = 0;
+  double high_ns = 0;
+  double min_ns = 0;
+  double max_ns = 0;
+  double baseline_median_ns = 0;
+  double change = 0;
+  BenchVerdict verdict = BenchVerdict::NONE;
+};
+
+struct PropertyArgument {
+  std::string name;
+  std::string text;
+};
+
+struct PropertyResult {
+  std::size_t cases = 0;
+  std::size_t discarded = 0;
+  std::size_t shrinks = 0;
+  std::uint64_t seed = 0;
+  std::vector<PropertyArgument> counterexample;
+};
+
 struct TestResult {
   const TestCase* test_case = nullptr;
   TestStatus status = TestStatus::PASSED;
@@ -42,6 +76,10 @@ struct TestResult {
   std::string_view skip_file;
   std::uint_least32_t skip_line = 0;
   std::int64_t duration_ms = 0;
+  std::int64_t duration_ns = 0;
+  std::optional<BenchResult> bench;
+  std::optional<PropertyResult> property;
+  std::vector<Artifact> artifacts;
 };
 
 struct SuiteResult {
@@ -71,6 +109,8 @@ class Reporter {
   virtual void on_assertion_failed([[maybe_unused]] const TestCase& test_case,
                                    [[maybe_unused]] const Failure& failure) {}
   virtual void on_run_level_failure([[maybe_unused]] const Failure& failure) {}
+  virtual void on_bench_result([[maybe_unused]] const TestCase& test_case,
+                               [[maybe_unused]] const BenchResult& result) {}
   virtual void on_test_end([[maybe_unused]] const TestResult& result) {}
   virtual void on_suite_end([[maybe_unused]] const SuiteResult& suite) {}
   virtual void on_iteration_end([[maybe_unused]] int iteration,
