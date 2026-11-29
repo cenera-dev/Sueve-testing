@@ -7,7 +7,9 @@
 #include <vector>
 
 #include "sueve/sueve_core_events.hpp"
+#include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_core_test_case.hpp"
+#include "sueve/sueve_host.hpp"
 
 namespace sueve::detail {
 
@@ -28,6 +30,26 @@ class RunScope {
  private:
   std::list<ContextState>& _states;
 };
+
+// The seed is the chosen one, so it is not always the seed of the config. The
+// repeat index starts at 0.
+struct CurrentRun {
+  RunConfig config;
+  Host& host;
+  std::uint64_t seed = 0;
+  int repeat_index = 0;
+};
+
+// Null outside a run. The object is valid until the run ends.
+const CurrentRun* current_run();
+
+// The run and its copy of the config end with the RunScope. The host must
+// outlive the scope.
+const CurrentRun& begin_run(RunConfig config, Host& host);
+
+// Each of them does nothing outside a run.
+void set_run_seed(std::uint64_t seed);
+void set_repeat_index(int index);
 
 // The outer context gets these failures too when a nested run ends.
 void copy_run_level_failures_for_outer_context();

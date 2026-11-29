@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
 #include <list>
+#include <optional>
 #include <ranges>
 #include <source_location>
 #include <span>
@@ -13,7 +15,9 @@
 
 #include "core/sueve_core_context_impl.hpp"
 #include "sueve/sueve_core_events.hpp"
+#include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_core_test_case.hpp"
+#include "sueve/sueve_host.hpp"
 
 namespace sueve {
 
@@ -39,6 +43,7 @@ struct ContextState {
   bool nested = false;
   std::list<Failure> suppressed_failures;
   std::size_t recorded_fatal_failures = 0;
+  std::optional<CurrentRun> run;
 };
 
 }  // namespace detail
@@ -229,6 +234,28 @@ RunScope::~RunScope() {
   std::list<Failure>& unsent = outer.run_level_failures;
   unsent.splice(unsent.end(), ended->run_level_failures);
   _states.pop_back();
+}
+
+const CurrentRun* current_run() {
+  const std::optional<CurrentRun>& run = context_state().run;
+  return run.has_value() ? &*run : nullptr;
+}
+
+const CurrentRun& begin_run(RunConfig config, Host& host) {
+  return context_state().run.emplace(
+      CurrentRun{.config = std::move(config), .host = host});
+}
+
+void set_run_seed(std::uint64_t seed) {
+  if (std::optional<CurrentRun>& run = context_state().run; run.has_value()) {
+    run->seed = seed;
+  }
+}
+
+void set_repeat_index(int index) {
+  if (std::optional<CurrentRun>& run = context_state().run; run.has_value()) {
+    run->repeat_index = index;
+  }
 }
 
 void begin_test_case(const TestCase& test_case,

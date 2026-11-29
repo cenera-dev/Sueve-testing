@@ -1,10 +1,12 @@
 #include <array>
+#include <cstdint>
 #include <exception>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_runner.hpp"
 #include "core/test_core_event_recorder.hpp"
 #include "core/test_core_fake_host.hpp"
@@ -202,6 +204,52 @@ TEST(RunnerExceptionsTest, TearDownRunsAfterAnExceptionInSetUp) {
   tear_down_calls = 0;
   run_hooks({.set_up = throw_unknown, .tear_down = count_tear_down});
   EXPECT_EQ(tear_down_calls, 1);
+}
+
+class ThrowingReporter final : public sueve::Reporter {
+ public:
+  void on_test_start(const TestCase& /*test_case*/) override {
+    throw_unknown();
+  }
+};
+
+bool nested_run_was_left() {
+  sueve_test::FakeHost host;
+  ThrowingReporter throwing;
+  const std::array<sueve::Reporter*, 1> reporters{&throwing};
+  const std::array tests{make_test("1", pass)};
+  try {
+    sueve::detail::run_tests(tests, {.seed = 9}, host, reporters);
+  } catch (int) {
+    return true;
+  }
+  return false;
+}
+
+struct LeftRun {
+  bool left = false;
+  const sueve::detail::CurrentRun* before = nullptr;
+  const sueve::detail::CurrentRun* after = nullptr;
+  std::uint64_t seed_after = 0;
+};
+
+LeftRun left_run;
+
+void leave_nested_run() {
+  left_run.before = sueve::detail::current_run();
+  left_run.left = nested_run_was_left();
+  left_run.after = sueve::detail::current_run();
+  left_run.seed_after = left_run.after->seed;
+}
+
+TEST(RunnerExceptionsTest, TheOuterRunIsCurrentAfterAnExceptionEndsANestedRun) {
+  left_run = {};
+  sueve_test::FakeHost host;
+  const std::array tests{make_test("1", leave_nested_run)};
+  sueve::detail::run_tests(tests, {.seed = 7}, host, {});
+  EXPECT_TRUE(left_run.left);
+  EXPECT_EQ(left_run.after, left_run.before);
+  EXPECT_EQ(left_run.seed_after, 7U);
 }
 
 }  // namespace

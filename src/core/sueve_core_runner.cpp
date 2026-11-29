@@ -223,6 +223,7 @@ class Runner {
       : _config(config), _seed(seed), _host(host), _reporters(reporters) {}
 
   int run(const Plan& plan) {
+    set_run_seed(_seed);
     const RunInfo info = run_info(plan);
     notify(_reporters, &Reporter::on_run_start, info);
     report_run_level_failures();
@@ -264,6 +265,7 @@ class Runner {
 
   RunSummary run_iteration(const Plan& plan, int index, const RunInfo& info) {
     const int iteration = index + 1;
+    set_repeat_index(index);
     const std::int64_t start_ns = now_ns();
     _tally = Tally{};
     notify(_reporters, &Reporter::on_iteration_start, iteration, info);
@@ -442,8 +444,8 @@ int run_tests(std::span<const TestCase> tests, const RunConfig& config,
   {
     const RunScope run_scope(config.list_tests ? EarlierFailures::KEEP
                                                : EarlierFailures::TAKE);
-    exit_code =
-        run_in_current_context(tests, RunConfig{config}, host, reporters);
+    const CurrentRun& run = begin_run(config, host);
+    exit_code = run_in_current_context(tests, run.config, host, reporters);
     suppressed_failures = take_suppressed_failures();
   }
   record_failures(suppressed_failures);

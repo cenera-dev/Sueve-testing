@@ -15,6 +15,7 @@ sueve_add_tests(
         test_core_entry.cpp
         test_core_filter.cpp
         test_core_registry.cpp
+        test_core_run_access.cpp
         test_core_runner_failures.cpp
         test_core_runner_order.cpp
         test_core_runner_stops.cpp
