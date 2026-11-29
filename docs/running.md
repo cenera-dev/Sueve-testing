@@ -23,7 +23,7 @@ TEST(Window, Closes) { EXPECT_EQ(3, 4); }
 | `--filter=PATTERN` | Run only the test cases that match the filter |
 | `--repeat=N` | Run the selected test cases `N` times. `N` is 1 or more |
 | `--shuffle` | Run the suites, and the test cases in each suite, in a random order |
-| `--seed=N` | Set the seed of `--shuffle`. 0 selects a random seed |
+| `--seed=N` | Set the seed of the run. 0 selects a random seed with `--shuffle`, or when the run selects a test case of `Kind::PROPERTY` |
 | `--color=MODE` | `auto`, `always` or `never` |
 | `--location-style=STYLE` | `auto`, `msvc` for `file(line)`, or `gcc` for `file:line` |
 | `--fail-fast` | Skip the remaining test cases after the first failed test case |
@@ -97,7 +97,8 @@ A flag has priority over a `SUEVE_*` variable. `SUEVE_COLOR` has priority over `
 
 ## Shuffle and repeat
 
-sueve prints the seed of a shuffled run. Use the same seed to get the same order again:
+sueve prints the seed of a shuffled run, and of a run that selects a test case of `Kind::PROPERTY`.
+For a shuffled run, use `--shuffle` and the same seed to get the same order again:
 
 ```console
 > engine_tests --shuffle --seed=1 --filter=Door.*
