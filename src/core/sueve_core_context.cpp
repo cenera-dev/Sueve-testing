@@ -27,6 +27,7 @@ struct ActiveTest {
   std::span<Reporter* const> reporters;
   TestResult result;
   bool skipped = false;
+  std::vector<Failure>* trial_failures = nullptr;
 };
 
 struct SuiteScope {
@@ -69,6 +70,9 @@ bool in_test_case(const ContextState& state) {
 std::span<const Failure> current_failures(const ContextState& state) {
   if (!in_test_case(state) && state.suite.active) {
     return state.suite.failures;
+  }
+  if (state.active.trial_failures != nullptr) {
+    return *state.active.trial_failures;
   }
   return state.active.result.failures;
 }
@@ -150,6 +154,10 @@ void record_failure(ContextState& state, Failure failure) {
   if (failure.fatal) {
     ++state.recorded_fatal_failures;
   }
+  if (state.active.trial_failures != nullptr) {
+    state.active.trial_failures->push_back(std::move(failure));
+    return;
+  }
   if (in_test_case(state)) {
     record_test_failure(state, std::move(failure));
     return;
@@ -159,6 +167,13 @@ void record_failure(ContextState& state, Failure failure) {
     return;
   }
   state.run_level_failures.push_back(std::move(failure));
+}
+
+template <std::ranges::input_range Failures>
+void record_each(const Failures& failures) {
+  for (const Failure& failure : failures) {
+    record_failure(context_state(), failure);
+  }
 }
 
 std::string skip_outside_test_case_message(const std::string& reason) {
@@ -278,9 +293,30 @@ std::list<Failure> take_suppressed_failures() {
 }
 
 void record_failures(const std::list<Failure>& failures) {
-  for (const Failure& failure : failures) {
-    record_failure(context_state(), failure);
+  record_each(failures);
+}
+
+void record_failures(std::span<const Failure> failures) {
+  record_each(failures);
+}
+
+TrialScope::TrialScope() : _state(context_state()) {
+  if (in_test_case(_state) && _state.active.trial_failures == nullptr) {
+    _state.active.trial_failures = &_failures;
   }
+}
+
+TrialScope::~TrialScope() { end(); }
+
+bool TrialScope::is_active() const {
+  return _state.active.trial_failures == &_failures;
+}
+
+std::vector<Failure> TrialScope::end() {
+  if (is_active()) {
+    _state.active.trial_failures = nullptr;
+  }
+  return std::exchange(_failures, {});
 }
 
 bool is_skipped() { return context_state().active.skipped; }

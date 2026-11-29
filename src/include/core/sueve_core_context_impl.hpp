@@ -59,6 +59,7 @@ void copy_run_level_failures_for_outer_context();
 // handled a failure. A run that is not nested keeps none.
 std::list<Failure> take_suppressed_failures();
 void record_failures(const std::list<Failure>& failures);
+void record_failures(std::span<const Failure> failures);
 
 // The context keeps test_case and reporters until end_test_case(), so both
 // must outlive the test case.
@@ -71,6 +72,31 @@ TestResult end_test_case();
 // keeps nothing and returns false.
 bool attach_bench_result(BenchResult result);
 bool attach_property_result(PropertyResult result);
+
+// While a trial is active, the failures of the test case go to the trial
+// without events, and the trial is the source of has_fatal_failure() and
+// fatal_failure_count(). To report the failures of an ended trial, give them to
+// record_failures(): recorded_fatal_failures() then counts them again.
+//
+// A skip in a trial skips the test case, so stop the trials at is_skipped().
+//
+// A trial outside a test case or in another trial is not active and changes
+// nothing. A trial that is destroyed before its end() drops its failures.
+// end() gives nothing when the trial was not active or has ended.
+class TrialScope {
+ public:
+  TrialScope();
+  ~TrialScope();
+  TrialScope(const TrialScope&) = delete;
+  TrialScope& operator=(const TrialScope&) = delete;
+
+  bool is_active() const;
+  std::vector<Failure> end();
+
+ private:
+  ContextState& _state;
+  std::vector<Failure> _failures;
+};
 
 // Between these calls, a failure outside a test case belongs to the suite
 // scope, not to the run-level list, and goes to on_run_level_failure at once.
