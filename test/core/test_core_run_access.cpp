@@ -1,6 +1,7 @@
 #include <array>
 #include <cstdint>
 #include <source_location>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -251,16 +252,66 @@ void stop_early(const RunConfig& config) {
   run_one([] {}, config, host, seeing);
 }
 
-TEST(RunAccessTest, AnEarlyStopAndAListHaveTheSeedOfTheConfig) {
+// Two stops can send the same event. Only the text tells them apart.
+class StopReporter final : public Reporter {
+ public:
+  void on_run_start(const sueve::RunInfo& /*info*/) override {
+    see("run_start");
+  }
+  void on_warning(std::string_view text) override {
+    see("warning: " + std::string{text});
+  }
+  void on_error(std::string_view text) override {
+    see("error: " + std::string{text});
+  }
+};
+
+std::string seed_line_of(const Seen& seen) {
+  return seen.event +
+         (seen.in_run ? " seed " + std::to_string(seen.seed) : " no run");
+}
+
+Lines seed_lines_of_stop(std::span<const TestCase> tests,
+                         const RunConfig& config) {
   seen_runs.clear();
-  stop_early({.filter = "None.*", .seed = 7});
-  stop_early({.filter = "a-b-c", .seed = 8});
-  stop_early({.seed = 9, .list_tests = true});
-  const std::vector<Seen> seen = take_seen();
-  ASSERT_EQ(seen.size(), 3U);
-  EXPECT_EQ(seen[0].seed, 7U);
-  EXPECT_EQ(seen[1].seed, 8U);
-  EXPECT_EQ(seen[2].seed, 9U);
+  SeeingOutputHost host;
+  StopReporter stop;
+  const std::array<Reporter*, 1> reporters{&stop};
+  sueve::detail::run_tests(tests, config, host, reporters);
+  Lines lines;
+  for (const Seen& seen : take_seen()) {
+    lines.push_back(seed_line_of(seen));
+  }
+  return lines;
+}
+
+constexpr std::array ONE_TEST{
+    TestCase{.suite = "A", .name = "1", .run = see_body}};
+constexpr std::array ONE_TEST_WITHOUT_RUN{TestCase{.suite = "A", .name = "1"}};
+
+TEST(RunAccessTest, AnEarlyStopHasTheSeedOfTheConfig) {
+  EXPECT_EQ(seed_lines_of_stop(ONE_TEST, {.filter = "None.*", .seed = 7}),
+            Lines{"warning: No tests matched the filter 'None.*'. seed 7"});
+  EXPECT_EQ(seed_lines_of_stop(ONE_TEST, {.filter = "a-b-c", .seed = 8}),
+            Lines{"error: invalid value 'a-b-c' for the filter: expected a "
+                  "filter with at most one '-' seed 8"});
+  EXPECT_EQ(seed_lines_of_stop(ONE_TEST_WITHOUT_RUN, {.seed = 9}),
+            Lines{"error: The test 'A.1' has no run function. seed 9"});
+  EXPECT_EQ(seed_lines_of_stop({}, {.seed = 10}),
+            Lines{"warning: No tests registered. Check that the test sources "
+                  "are linked into this executable. seed 10"});
+}
+
+TEST(RunAccessTest, AListHasTheSeedOfTheConfig) {
+  EXPECT_EQ(seed_lines_of_stop(ONE_TEST, {.seed = 7, .list_tests = true}),
+            Lines{"write seed 7"});
+}
+
+TEST(RunAccessTest, AnEarlyStopAndAListHaveNoRandomSeed) {
+  EXPECT_EQ(seed_lines_of_stop(ONE_TEST, {.filter = "None.*", .shuffle = true}),
+            Lines{"warning: No tests matched the filter 'None.*'. seed 0"});
+  EXPECT_EQ(seed_lines_of_stop(ONE_TEST, {.shuffle = true, .list_tests = true}),
+            Lines{"write seed 0"});
 }
 
 TEST(RunAccessTest, ANestedEarlyStopHasItsOwnValues) {
