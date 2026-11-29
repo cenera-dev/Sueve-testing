@@ -1,0 +1,411 @@
+#include <array>
+#include <atomic>
+#include <bit>
+#include <charconv>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <limits>
+#include <list>
+#include <map>
+#include <optional>
+#include <ostream>
+#include <ranges>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+namespace printer_test {
+
+struct WithoutPrintTo {
+  std::uint8_t value = 7;
+};
+
+struct OperatorBeforeHeader {
+  std::uint8_t value = 7;
+};
+
+}  // namespace printer_test
+
+std::ostream& operator<<(std::ostream& os,
+                         const printer_test::OperatorBeforeHeader& /*value*/) {
+  return os << "global operator before the header";
+}
+
+// Ordinary lookup in the header could find it, because it is declared first.
+void print_to(const printer_test::WithoutPrintTo& /*value*/, std::ostream& os) {
+  os << "found without argument-dependent lookup";
+}
+
+#include "sueve/sueve_core_printer.hpp"
+#include "sueve/sueve_unit.hpp"
+
+namespace printer_test {
+
+struct OperatorAfterHeader {
+  std::uint8_t value = 7;
+};
+
+}  // namespace printer_test
+
+std::ostream& operator<<(std::ostream& os,
+                         const printer_test::OperatorAfterHeader& /*value*/) {
+  return os << "global operator after the header";
+}
+
+namespace {
+
+using sueve::detail::printed_value;
+
+struct Custom {};
+void print_to(const Custom& /*value*/, std::ostream& os) { os << "custom"; }
+
+struct CustomStream {};
+void print_to(const CustomStream& /*value*/, std::ostream& os) {
+  os << "custom";
+}
+[[maybe_unused]] std::ostream& operator<<(std::ostream& os,
+                                          const CustomStream& /*value*/) {
+  return os << "stream";
+}
+
+enum class CustomEnum : std::uint8_t { VALUE };
+void print_to(CustomEnum /*value*/, std::ostream& os) { os << "custom"; }
+
+struct CustomRange : std::vector<int> {};
+void print_to(const CustomRange& /*value*/, std::ostream& os) {
+  os << "custom";
+}
+
+struct Pointee {};
+void print_to(const Pointee* /*value*/, std::ostream& os) { os << "custom"; }
+
+struct Key {};
+void print_to(const std::pair<Key, int>& /*value*/, std::ostream& os) {
+  os << "custom";
+}
+void print_to(const std::optional<Key>& /*value*/, std::ostream& os) {
+  os << "custom";
+}
+
+struct Streamed {};
+std::ostream& operator<<(std::ostream& os, const Streamed& /*value*/) {
+  return os << "stream";
+}
+std::ostream& operator<<(std::ostream& os,
+                         const std::optional<Streamed>& /*value*/) {
+  return os << "streamed optional";
+}
+std::ostream& operator<<(std::ostream& os,
+                         const std::pair<Streamed, int>& /*value*/) {
+  return os << "streamed pair";
+}
+
+struct StreamedRange : std::vector<int> {};
+std::ostream& operator<<(std::ostream& os, const StreamedRange& /*value*/) {
+  return os << "streamed range";
+}
+
+enum class StreamedEnum : std::uint8_t { VALUE = 3 };
+[[maybe_unused]] std::ostream& operator<<(std::ostream& os,
+                                          StreamedEnum /*value*/) {
+  return os << "stream";
+}
+
+struct TextWithOperator : std::atomic<const char*> {
+  using std::atomic<const char*>::atomic;
+};
+std::ostream& operator<<(std::ostream& os, const TextWithOperator& /*text*/) {
+  return os << "own operator";
+}
+
+enum class ScopedEnum : std::int16_t { NEGATIVE = -500 };
+enum class ByteEnum : std::uint8_t { A = 97 };
+enum class LargeEnum : std::uint64_t {
+  MAX = std::numeric_limits<std::uint64_t>::max()
+};
+
+struct TriviallyCopyable {
+  std::array<std::uint8_t, 2> bytes;
+};
+
+struct NotTriviallyCopyable {
+  std::string text;
+};
+
+struct WithMember {
+  int member;
+};
+
+class WithFunction {
+ public:
+  void call() {}
+};
+
+template <typename Literal>
+using ArrayOf = std::remove_cvref_t<Literal>;
+
+TEST(PrinterOrderTest, PrintToIsBeforeAllOtherRules) {
+  const Pointee* pointer = nullptr;
+  EXPECT_EQ(printed_value(Custom{}), "custom");
+  EXPECT_EQ(printed_value(CustomStream{}), "custom");
+  EXPECT_EQ(printed_value(CustomEnum::VALUE), "custom");
+  EXPECT_EQ(printed_value(CustomRange{}), "custom");
+  EXPECT_EQ(printed_value(pointer), "custom");
+  EXPECT_EQ(printed_value(std::pair(Key{}, 1)), "custom");
+  EXPECT_EQ(printed_value(std::optional<Key>()), "custom");
+}
+
+TEST(PrinterOrderTest, PrintToNeedsArgumentDependentLookup) {
+  EXPECT_EQ(printed_value(printer_test::WithoutPrintTo{}),
+            "<1-byte object 07>");
+}
+
+TEST(PrinterOrderTest, EnumerationIsBeforeTheStreamOperator) {
+  EXPECT_EQ(printed_value(StreamedEnum::VALUE), "3");
+}
+
+TEST(PrinterOrderTest, StreamOperatorIsBeforeTheContainerRules) {
+  EXPECT_EQ(printed_value(Streamed{}), "stream");
+  EXPECT_EQ(printed_value(std::optional<Streamed>()), "streamed optional");
+  EXPECT_EQ(printed_value(std::pair(Streamed{}, 1)), "streamed pair");
+  EXPECT_EQ(printed_value(StreamedRange{}), "streamed range");
+  EXPECT_EQ(printed_value(std::filesystem::path("a")), "\"a\"");
+}
+
+TEST(PrinterOrderTest, RangeIsBeforeTheBytesOfTheObject) {
+  EXPECT_EQ(printed_value(std::array<int, 2>{1, 2}), "{ 1, 2 }");
+}
+
+TEST(PrinterRuleTest, BoolPrintsAsAWord) {
+  const volatile bool volatile_value = true;
+  EXPECT_EQ(printed_value(true), "true");
+  EXPECT_EQ(printed_value(false), "false");
+  EXPECT_EQ(printed_value(volatile_value), "true");
+}
+
+TEST(PrinterRuleTest, EachCharacterTypePrintsAsACharacter) {
+  EXPECT_EQ(printed_value('a'), "'a' (97)");
+  EXPECT_EQ(printed_value(u8'a'), "'a' (97)");
+  EXPECT_EQ(printed_value(u'a'), "'a' (97)");
+  EXPECT_EQ(printed_value(U'a'), "'a' (97)");
+  EXPECT_EQ(printed_value(L'a'), "'a' (97)");
+}
+
+TEST(PrinterRuleTest, BytesPrintAsNumbers) {
+  EXPECT_EQ(printed_value(static_cast<signed char>(-97)), "-97");
+  EXPECT_EQ(printed_value(static_cast<unsigned char>(200)), "200");
+  EXPECT_EQ(printed_value(std::byte{97}), "97");
+}
+
+TEST(PrinterRuleTest, StringTypesPrintInQuotes) {
+  std::string text = "text";
+  char* const pointer = text.data();
+  EXPECT_EQ(printed_value(text), "\"text\"");
+  EXPECT_EQ(printed_value(std::string_view(text)), "\"text\"");
+  EXPECT_EQ(printed_value(pointer), "\"text\"");
+  EXPECT_EQ(printed_value(text.c_str()), "\"text\"");
+  EXPECT_EQ(printed_value("text"), "\"text\"");
+}
+
+TEST(PrinterRuleTest, NullCStringPrintsNull) {
+  const char* const_text = nullptr;
+  char* text = nullptr;
+  EXPECT_EQ(printed_value(const_text), "NULL");
+  EXPECT_EQ(printed_value(text), "NULL");
+}
+
+TEST(PrinterRuleTest, CharArrayPrintsToTheFirstNull) {
+  EXPECT_EQ(printed_value("ab\0cd"), "\"ab\"");
+  EXPECT_EQ(printed_value(""), "\"\"");
+}
+
+TEST(PrinterRuleTest, UnterminatedCharArrayPrintsToItsEnd) {
+  const ArrayOf<decltype("ab")> text = {'a', 'b', 'c'};
+  EXPECT_EQ(printed_value(text), "\"abc\"");
+}
+
+TEST(PrinterRuleTest, OtherArraysPrintAsRanges) {
+  const volatile ArrayOf<decltype("a")> volatile_text = {'a', '\0'};
+  EXPECT_EQ(printed_value(u8"a"), "{ 'a' (97), '\\x00' (0) }");
+  EXPECT_EQ(printed_value(u"a"), "{ 'a' (97), '\\x00' (0) }");
+  EXPECT_EQ(printed_value(U"a"), "{ 'a' (97), '\\x00' (0) }");
+  EXPECT_EQ(printed_value(L"a"), "{ 'a' (97), '\\x00' (0) }");
+  EXPECT_EQ(printed_value(volatile_text), "{ 'a' (97), '\\x00' (0) }");
+}
+
+TEST(PrinterRuleTest, PointersPrintTheAddress) {
+  const int value = 0;
+  const std::string address = printed_value(&value);
+  std::ostringstream expected;
+  sueve::detail::print_address(expected, std::bit_cast<std::uintptr_t>(&value));
+  EXPECT_EQ(address, expected.str());
+  EXPECT_EQ(printed_value(static_cast<const void*>(&value)), address);
+  EXPECT_EQ(printed_value(static_cast<const volatile int*>(&value)), address);
+}
+
+TEST(PrinterRuleTest, TextOfOtherCharacterTypesPrintsTheAddress) {
+  const volatile char volatile_text = 'a';
+  const wchar_t wide_text = L'a';
+  const unsigned char byte = 97;
+  EXPECT_TRUE(printed_value(&volatile_text).starts_with("0x"));
+  EXPECT_TRUE(printed_value(&wide_text).starts_with("0x"));
+  EXPECT_TRUE(printed_value(&byte).starts_with("0x"));
+}
+
+void empty_function() {}
+
+TEST(PrinterRuleTest, FunctionPointerPrintsTheAddress) {
+  EXPECT_TRUE(printed_value(&empty_function).starts_with("0x"));
+}
+
+TEST(PrinterRuleTest, NullPointersPrintNullptr) {
+  const int* object = nullptr;
+  void (*function)() = nullptr;
+  const unsigned char* byte = nullptr;
+  EXPECT_EQ(printed_value(nullptr), "(nullptr)");
+  EXPECT_EQ(printed_value(object), "(nullptr)");
+  EXPECT_EQ(printed_value(function), "(nullptr)");
+  EXPECT_EQ(printed_value(byte), "(nullptr)");
+}
+
+TEST(PrinterRuleTest, FloatingPointPrintsTheShortestForm) {
+  EXPECT_EQ(printed_value(0.1F), "0.1");
+  EXPECT_EQ(printed_value(0.1), "0.1");
+  EXPECT_EQ(printed_value(0.5L), "0.5");
+  EXPECT_EQ(printed_value(1.0), "1");
+  EXPECT_EQ(printed_value(-0.0), "-0");
+  EXPECT_EQ(printed_value(1e22), "1e+22");
+  EXPECT_EQ(printed_value(0.1 + 0.2), "0.30000000000000004");
+  EXPECT_EQ(printed_value(16777217.0), "16777217");
+  EXPECT_EQ(printed_value(std::numeric_limits<double>::infinity()), "inf");
+  EXPECT_EQ(printed_value(std::numeric_limits<float>::max()), "3.4028235e+38");
+}
+
+template <std::floating_point T>
+bool converts_back(T value) {
+  const std::string text = printed_value(value);
+  T read_value = 0;
+  const char* const end = text.data() + text.size();
+  const std::from_chars_result result =
+      std::from_chars(text.data(), end, read_value);
+  return result.ptr == end && result.ec == std::errc() && read_value == value;
+}
+
+template <std::floating_point T>
+bool limits_convert_back(T /*type*/) {
+  return converts_back(std::numeric_limits<T>::max()) &&
+         converts_back(-std::numeric_limits<T>::min()) &&
+         converts_back(std::numeric_limits<T>::denorm_min());
+}
+
+TEST(PrinterRuleTest, PrintedFloatingPointConvertsBack) {
+  EXPECT_TRUE(converts_back(1.0F / 3));
+  EXPECT_TRUE(converts_back(1.0 / 3));
+  EXPECT_TRUE(converts_back(1.0L / 3));
+  EXPECT_TRUE(limits_convert_back(1.0F));
+  EXPECT_TRUE(limits_convert_back(1.0));
+  EXPECT_TRUE(limits_convert_back(1.0L));
+}
+
+TEST(PrinterRuleTest, EnumerationsPrintTheUnderlyingValue) {
+  EXPECT_EQ(printed_value(ScopedEnum::NEGATIVE), "-500");
+  EXPECT_EQ(printed_value(ByteEnum::A), "97");
+  EXPECT_EQ(printed_value(LargeEnum::MAX), "18446744073709551615");
+  EXPECT_EQ(printed_value(std::round_to_nearest), "1");
+}
+
+TEST(PrinterRuleTest, NullTextOfAnObjectPrintsNull) {
+  EXPECT_EQ(printed_value(std::atomic<const char*>(nullptr)), "NULL");
+  EXPECT_EQ(printed_value(std::atomic<char*>(nullptr)), "NULL");
+  EXPECT_EQ(printed_value(std::atomic<const signed char*>(nullptr)), "NULL");
+  EXPECT_EQ(printed_value(std::atomic<unsigned char*>(nullptr)), "NULL");
+}
+
+TEST(PrinterRuleTest, TextOfAnObjectPrintsAsTheOperatorWritesIt) {
+  const std::array<signed char, 2> signed_text{'s', '\0'};
+  const std::array<unsigned char, 2> unsigned_text{'u', '\0'};
+  const std::atomic<const signed char*> signed_object(signed_text.data());
+  const std::atomic<const unsigned char*> unsigned_object(unsigned_text.data());
+  EXPECT_EQ(printed_value(std::atomic<const char*>("text")), "text");
+  EXPECT_EQ(printed_value(signed_object), "s");
+  EXPECT_EQ(printed_value(unsigned_object), "u");
+}
+
+TEST(PrinterRuleTest, ObjectWithItsOwnOperatorUsesIt) {
+  EXPECT_EQ(printed_value(TextWithOperator(nullptr)), "own operator");
+  EXPECT_EQ(printed_value(TextWithOperator("text")), "own operator");
+}
+
+TEST(PrinterRuleTest, GlobalOperatorMustBeDeclaredBeforeTheHeader) {
+  EXPECT_EQ(printed_value(printer_test::OperatorBeforeHeader{}),
+            "global operator before the header");
+  EXPECT_EQ(printed_value(printer_test::OperatorAfterHeader{}),
+            "<1-byte object 07>");
+}
+
+TEST(PrinterRuleTest, OptionalPrintsItsValue) {
+  const std::optional<std::optional<std::string>> nested("a");
+  EXPECT_EQ(printed_value(std::optional<int>()), "(nullopt)");
+  EXPECT_EQ(printed_value(std::optional<int>(5)), "5");
+  EXPECT_EQ(printed_value(std::optional<std::string>("a")), "\"a\"");
+  EXPECT_EQ(printed_value(std::optional<Custom>(Custom{})), "custom");
+  EXPECT_EQ(printed_value(nested), "\"a\"");
+}
+
+TEST(PrinterRuleTest, PairAndTuplePrintEachElement) {
+  EXPECT_EQ(printed_value(std::pair(1, 'a')), "(1, 'a' (97))");
+  EXPECT_EQ(printed_value(std::tuple<>()), "()");
+  EXPECT_EQ(printed_value(std::tuple(true)), "(true)");
+  EXPECT_EQ(printed_value(std::tuple(1, std::string("a"), Custom{})),
+            "(1, \"a\", custom)");
+}
+
+TEST(PrinterRuleTest, RangePrintsEachElement) {
+  EXPECT_EQ(printed_value(std::vector<int>{1}), "{ 1 }");
+  EXPECT_EQ(printed_value(std::list<int>{1, 2, 3}), "{ 1, 2, 3 }");
+  EXPECT_EQ(printed_value(std::vector<bool>{true, false}), "{ true, false }");
+  EXPECT_EQ(printed_value(std::vector<std::string>{"a"}), "{ \"a\" }");
+  EXPECT_EQ(printed_value(std::vector<Custom>(2)), "{ custom, custom }");
+  EXPECT_EQ(printed_value(std::map<int, char>{{1, 'a'}}), "{ (1, 'a' (97)) }");
+  EXPECT_EQ(printed_value(std::vector<std::vector<int>>{{1}, {}}),
+            "{ { 1 }, {} }");
+  EXPECT_EQ(printed_value(std::wstring(L"a")), "{ 'a' (97) }");
+}
+
+TEST(PrinterRuleTest, EmptyRangePrintsBraces) {
+  EXPECT_EQ(printed_value(std::vector<int>()), "{}");
+}
+
+TEST(PrinterRuleTest, RangePrintsAMaximumOf32Elements) {
+  std::string text = "{ 0";
+  for (int i = 1; i < 32; ++i) {
+    text += ", " + std::to_string(i);
+  }
+  EXPECT_EQ(printed_value(std::views::iota(0, 32)), text + " }");
+  EXPECT_EQ(printed_value(std::views::iota(0, 33)), text + ", ... }");
+  EXPECT_EQ(printed_value(std::views::iota(0)), text + ", ... }");
+}
+
+TEST(PrinterRuleTest, OtherObjectsPrintTheirBytes) {
+  const TriviallyCopyable object{.bytes = {0x0A, 0x1B}};
+  EXPECT_EQ(printed_value(object), "<2-byte object 0A 1B>");
+  EXPECT_EQ(printed_value(NotTriviallyCopyable{}), "<unprintable object>");
+}
+
+TEST(PrinterRuleTest, MemberPointersPrintAsObjects) {
+  const std::string size = std::to_string(sizeof(&WithMember::member));
+  const std::string call_size = std::to_string(sizeof(&WithFunction::call));
+  EXPECT_TRUE(printed_value(&WithMember::member)
+                  .starts_with("<" + size + "-byte object "));
+  EXPECT_TRUE(printed_value(&WithFunction::call)
+                  .starts_with("<" + call_size + "-byte object "));
+}
+
+}  // namespace
