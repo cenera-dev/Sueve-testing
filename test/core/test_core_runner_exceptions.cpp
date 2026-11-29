@@ -239,7 +239,9 @@ void leave_nested_run() {
   left_run.before = sueve::detail::current_run();
   left_run.left = nested_run_was_left();
   left_run.after = sueve::detail::current_run();
-  left_run.seed_after = left_run.after->seed;
+  if (left_run.after != nullptr) {
+    left_run.seed_after = left_run.after->seed;
+  }
 }
 
 TEST(RunnerExceptionsTest, TheOuterRunIsCurrentAfterAnExceptionEndsANestedRun) {

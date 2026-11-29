@@ -346,7 +346,37 @@ TEST(RunAccessTest, AContextWithoutABegunRunIsOutsideARun) {
   EXPECT_EQ(seen[1].seed, 7U);
 }
 
+class KeepingReporter final : public Reporter {
+ public:
+  void on_run_level_failure(const sueve::Failure& failure) override {
+    _failures.push_back(failure);
+  }
+  const std::vector<sueve::Failure>& failures() const { return _failures; }
+
+ private:
+  std::vector<sueve::Failure> _failures;
+};
+
+// Another file can report a failure before main() too. It must fail the run.
+class FailuresOfOtherFiles {
+ public:
+  FailuresOfOtherFiles() {
+    const std::array<Reporter*, 1> reporters{&_keeping};
+    const RunScope run(EarlierFailures::TAKE);
+    sueve::detail::send_run_level_failures(reporters);
+  }
+  ~FailuresOfOtherFiles() {
+    sueve::detail::record_failures(_keeping.failures());
+  }
+  FailuresOfOtherFiles(const FailuresOfOtherFiles&) = delete;
+  FailuresOfOtherFiles& operator=(const FailuresOfOtherFiles&) = delete;
+
+ private:
+  KeepingReporter _keeping;
+};
+
 Lines see_outside_runs() {
+  const FailuresOfOtherFiles failures_of_other_files;
   std::vector<Seen> seen{look("before")};
   set_repeat_index(5);
   set_run_seed(5);
