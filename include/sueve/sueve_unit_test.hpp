@@ -31,7 +31,7 @@ class Test {
   virtual void tear_down() {}
 
  private:
-  virtual void body() = 0;
+  virtual void sueve_detail_body() = 0;
 
   friend void detail::run_test(Test& test);
 };
@@ -138,7 +138,7 @@ const void* fixture_id_of() {
     }                                                                \
                                                                      \
    private:                                                          \
-    void body() override;                                            \
+    void sueve_detail_body() override;                               \
     /* NOLINTNEXTLINE(bugprone-throwing-static-initialization) */    \
     static inline const bool _sueve_detail_registered =              \
         ::sueve::register_test(                                      \
@@ -150,7 +150,7 @@ const void* fixture_id_of() {
              .suite_hooks = ::sueve::detail::suite_hooks_of<base>(), \
              .fixture_id = ::sueve::detail::fixture_id_of<base>()}); \
   };                                                                 \
-  void test_class::body()
+  void test_class::sueve_detail_body()
 
 #ifndef SUEVE_NO_SHORT_MACROS
 // Not aliases on purpose: forwarding would expand a name that is also a macro,
