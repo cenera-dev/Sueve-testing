@@ -95,18 +95,6 @@ CheckResult equality_failure(const Operand& a, const Operand& b) {
   return {.message = std::move(message)};
 }
 
-template <typename T>
-CheckResult comparison_result(Comparison comparison,
-                              std::string_view a_expression,
-                              std::string_view b_expression, T a, T b,
-                              bool passed) {
-  if (passed) {
-    return passed_check();
-  }
-  return comparison_failure(comparison, printed_operand(a_expression, a),
-                            printed_operand(b_expression, b));
-}
-
 bool c_strings_equal(const char* a, const char* b) {
   if (a == nullptr || b == nullptr) {
     return a == b;
@@ -165,27 +153,39 @@ CheckResult fatal_failure_added(std::string_view statement) {
 CheckResult check_streq(std::string_view a_expression,
                         std::string_view b_expression, const char* a,
                         const char* b) {
-  return comparison_result(Comparison::EQ, a_expression, b_expression, a, b,
-                           c_strings_equal(a, b));
+  if (c_strings_equal(a, b)) {
+    return passed_check();
+  }
+  return comparison_failure(Comparison::EQ, printed_operand(a_expression, a),
+                            printed_operand(b_expression, b));
 }
 
 CheckResult check_strne(std::string_view a_expression,
                         std::string_view b_expression, const char* a,
                         const char* b) {
-  return comparison_result(Comparison::NE, a_expression, b_expression, a, b,
-                           !c_strings_equal(a, b));
+  if (!c_strings_equal(a, b)) {
+    return passed_check();
+  }
+  return comparison_failure(Comparison::NE, printed_operand(a_expression, a),
+                            printed_operand(b_expression, b));
 }
 
 CheckResult check_float_eq(std::string_view a_expression,
                            std::string_view b_expression, float a, float b) {
-  return comparison_result(Comparison::EQ, a_expression, b_expression, a, b,
-                           within_max_ulps<std::uint32_t>(a, b));
+  if (within_max_ulps<std::uint32_t>(a, b)) {
+    return passed_check();
+  }
+  return comparison_failure(Comparison::EQ, printed_operand(a_expression, a),
+                            printed_operand(b_expression, b));
 }
 
 CheckResult check_double_eq(std::string_view a_expression,
                             std::string_view b_expression, double a, double b) {
-  return comparison_result(Comparison::EQ, a_expression, b_expression, a, b,
-                           within_max_ulps<std::uint64_t>(a, b));
+  if (within_max_ulps<std::uint64_t>(a, b)) {
+    return passed_check();
+  }
+  return comparison_failure(Comparison::EQ, printed_operand(a_expression, a),
+                            printed_operand(b_expression, b));
 }
 
 CheckResult check_near(std::string_view a_expression,
