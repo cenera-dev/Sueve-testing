@@ -18,8 +18,23 @@
 #include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_unit.hpp"
 
+namespace unit_compare_test {
+
+struct Point {
+  int x;
+};
+
+inline void print_to(const Point* /*points*/, std::ostream& os) {
+  os << "points";
+}
+
+}  // namespace unit_compare_test
+
 // C linkage, because clang-tidy permits arrays only there.
 extern "C" {
+extern const int UNSIZED_NUMBERS[];
+extern const char UNSIZED_TEXT[];
+extern const unit_compare_test::Point UNSIZED_POINTS[];
 extern const int SIZED_NUMBERS[2];
 }
 
@@ -296,6 +311,39 @@ TEST(UnitComparePointers, AnArrayComparesWithAPointer) {
   EXPECT_FALSE(check_eq("a", "b", first + 1, SIZED_NUMBERS).passed);
 }
 
+TEST(UnitComparePointers, AnArrayOfUnknownBoundPrintsItsAddress) {
+  const int* const first = UNSIZED_NUMBERS;
+  const void* const text = UNSIZED_TEXT;
+  const std::string address = sueve::detail::printed_value(first);
+  const std::string text_address = sueve::detail::printed_value(text);
+  EXPECT_TRUE(check_eq("a", "b", UNSIZED_NUMBERS, first).passed);
+  EXPECT_EQ(check_ne("a", "b", UNSIZED_NUMBERS, first).message,
+            "Expected: (a) != (b), actual: " + address + " vs " + address);
+  EXPECT_EQ(
+      check_ne("a", "b", UNSIZED_TEXT, UNSIZED_TEXT).message,
+      "Expected: (a) != (b), actual: " + text_address + " vs " + text_address);
+}
+
+TEST(UnitComparePointers, AnArrayOfUnknownBoundKeepsItsCustomPrint) {
+  EXPECT_EQ(sueve::detail::printed_operand("a", UNSIZED_POINTS).value,
+            "points");
+}
+
+struct IsAddress {
+  const int* address;
+
+  bool matches(const int* value) const { return value == address; }
+  void describe(std::ostream& os) const { sueve::print_value(os, address); }
+};
+
+TEST(UnitComparePointers, AMatcherFailurePrintsAnArrayOfUnknownBound) {
+  const int* const first = UNSIZED_NUMBERS;
+  EXPECT_TRUE(check_that("v", UNSIZED_NUMBERS, IsAddress{first}).passed);
+  EXPECT_EQ(check_that("v", UNSIZED_NUMBERS, IsAddress{nullptr}).message,
+            "Value of: v\nExpected: (nullptr)\n  Actual: " +
+                sueve::detail::printed_value(first));
+}
+
 class CountsPrints {
  public:
   explicit CountsPrints(int* count) : _count(count) {}
@@ -567,5 +615,8 @@ TEST(UnitCompareNoFatalFailure, SeesOnlyNewFatalFailuresOutsideATestCase) {
 }  // namespace
 
 extern "C" {
+const int UNSIZED_NUMBERS[] = {1, 2};
+const char UNSIZED_TEXT[] = {'t', 'e', 'x', 't'};
+const unit_compare_test::Point UNSIZED_POINTS[] = {{.x = 1}};
 const int SIZED_NUMBERS[2] = {1, 2};
 }

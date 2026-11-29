@@ -158,7 +158,13 @@ struct Operand {
 
 template <typename T>
 Operand printed_operand(std::string_view expression, const T& value) {
-  return {.expression = expression, .value = detail::printed_value(value)};
+  if constexpr (std::is_unbounded_array_v<T> && !adl::custom_printable<T>) {
+    // Not as text: the array can have no terminator.
+    const volatile void* const address = value;
+    return {.expression = expression, .value = detail::printed_value(address)};
+  } else {
+    return {.expression = expression, .value = detail::printed_value(value)};
+  }
 }
 
 SUEVE_API CheckResult boolean_failure(std::string_view expression,
