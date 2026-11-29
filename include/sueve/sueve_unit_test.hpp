@@ -150,8 +150,14 @@ const void* fixture_id_of() {
   void test_class::body()
 
 #ifndef SUEVE_NO_SHORT_MACROS
-#define TEST SUEVE_TEST
-#define TEST_F SUEVE_TEST_F
+// Not aliases on purpose: forwarding would expand a name that is also a macro,
+// and an object-like alias would also replace TEST where no ( follows it.
+#define TEST(suite_name, test_name)                                    \
+  SUEVE_DETAIL_TEST(suite_name##_##test_name##_SueveTest, #suite_name, \
+                    #test_name, ::sueve::Test)
+#define TEST_F(fixture, test_name)                                           \
+  SUEVE_DETAIL_TEST(fixture##_##test_name##_SueveTest, #fixture, #test_name, \
+                    fixture)
 #endif
 
 #endif  // SUEVE_UNIT_TEST_HPP
