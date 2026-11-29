@@ -317,6 +317,8 @@ sueve does not catch crashes. After a crash, the last `[ RUN      ]` line shows 
 
 ## Reporters and nested runs
 
+See also [Reporters and hosts](reporters_and_hosts.md).
+
 - A reporter must not throw an exception. The same rule applies to an output sink and a timer.
 - A `TestCase` pointer stays valid until the registry is destroyed at process exit. Do not use it in static destructors.
 - A `TestCase` pointer does not identify a test case across runs.

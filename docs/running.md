@@ -263,3 +263,5 @@ int main() {
 
 Here, sueve does not remove blanks from the filter. A filter with more than one `-` prints an error, and the exit code is 2.
 A `repeat` below 1 runs the test cases one time.
+
+See [Reporters and hosts](reporters_and_hosts.md) for your own reporter and host.

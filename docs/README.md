@@ -70,6 +70,7 @@ The real output shows the file path that the compiler gives. This guide shows on
 | [Checks](checks.md) | Each check macro, messages, matchers and skips |
 | [Value printing](printing.md) | How messages show your types |
 | [Run the test cases](running.md) | Command line, filter, environment variables, output and exit codes |
+| [Reporters and hosts](reporters_and_hosts.md) | Your own reporter, output and clock |
 | [Configuration](configuration.md) | CMake options, macros and supported compilers |
 | [Limits](limits.md) | All known limits. Read this page before you depend on sueve |
 | [Work on sueve](development.md) | Build sueve alone and run its own tests and checks |
