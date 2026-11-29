@@ -245,7 +245,7 @@ Use `constexpr` or `inline` for the member, or write `+Settings::MAX_PLAYERS` in
 
 ### Functions as operands
 
-GCC can give a warning for a function operand of `NE` or `TRUE`. Use a function pointer.
+GCC can give a warning for a function operand of `TRUE`. Use a function pointer.
 
 ### Floating-point numbers
 
