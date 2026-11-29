@@ -21,13 +21,16 @@ constexpr LocationStyle resolve_location_style(LocationStyle requested,
   return requested == LocationStyle::AUTO ? host_default : requested;
 }
 
+enum class SeedNote : std::uint8_t { ONLY_WITH_SHUFFLE, ALWAYS };
+
 enum class ConsoleTag : std::uint8_t;
 enum class ConsoleColor : std::uint8_t;
 
 class ConsoleReporter final : public Reporter {
  public:
   // Pass a style from resolve_location_style(): AUTO prints like GCC.
-  ConsoleReporter(OutputSink& sink, bool color, LocationStyle style);
+  ConsoleReporter(OutputSink& sink, bool color, LocationStyle style,
+                  SeedNote seed_note = SeedNote::ONLY_WITH_SHUFFLE);
 
   void on_run_start(const RunInfo& info) override;
   void on_iteration_start(int iteration, const RunInfo& info) override;
@@ -48,6 +51,7 @@ class ConsoleReporter final : public Reporter {
   void write_colored(ConsoleColor color, std::string_view text);
   void write_colored_line(ConsoleColor color, std::string_view text);
   void write_tagged_line(ConsoleTag tag, std::string_view text);
+  void write_seed_note(const RunInfo& info);
   void write_location(std::string_view file, std::uint_least32_t line);
   void write_failure(const Failure& failure);
   void write_skip(const TestResult& result);
@@ -57,6 +61,7 @@ class ConsoleReporter final : public Reporter {
   OutputSink* _sink;
   bool _color;
   LocationStyle _style;
+  SeedNote _seed_note;
 };
 
 }  // namespace sueve::detail

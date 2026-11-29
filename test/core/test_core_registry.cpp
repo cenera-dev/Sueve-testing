@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <list>
 #include <source_location>
 #include <span>
@@ -13,6 +14,7 @@
 #include "core/test_core_fake_host.hpp"
 #include "sueve/sueve_core_entry.hpp"
 #include "sueve/sueve_core_registry.hpp"
+#include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_unit.hpp"
 
 namespace {
@@ -94,6 +96,15 @@ class FailedTests final : public sueve::Reporter {
 
  private:
   std::vector<const TestCase*> _test_cases;
+};
+
+class SeedOfRun final : public sueve::Reporter {
+ public:
+  void on_run_start(const sueve::RunInfo& info) override { _value = info.seed; }
+  std::uint64_t value() const { return _value; }
+
+ private:
+  std::uint64_t _value = 0;
 };
 
 int run_registry(sueve::Reporter& reporter, int repeat = 1) {
@@ -212,6 +223,75 @@ TEST(RegistryRunTest, TheNextRunHasTheRegistrationsOfTheLastRun) {
   ASSERT_FALSE(second.events().empty());
   EXPECT_EQ(second.events().front(),
             "run_start " + std::to_string(CASE_COUNT + 1));
+}
+
+std::string console_text(const sueve::RunConfig& config) {
+  sueve_test::FakeHost host;
+  sueve::run_all(config, host);
+  return host.text();
+}
+
+void register_property_and_unit_test() {
+  TestCase property = test_case_named("Property", do_nothing);
+  property.kind = sueve::Kind::PROPERTY;
+  sueve::register_test(property);
+  sueve::register_test(test_case_named("Unit", do_nothing));
+}
+
+TEST(RegistryRunTest, RunAllPrintsTheSeedOfASelectedProperty) {
+  const EmptyRegistry registry;
+  register_property_and_unit_test();
+  EXPECT_TRUE(console_text({.seed = 7}).starts_with("Note: seed = 7\n["));
+  EXPECT_TRUE(console_text({.shuffle = true, .seed = 7})
+                  .starts_with("Note: shuffle seed = 7\n["));
+}
+
+TEST(RegistryRunTest, RunAllPrintsTheSeedThatItChose) {
+  const EmptyRegistry registry;
+  register_property_and_unit_test();
+  SeedOfRun seed;
+  sueve_test::FakeHost host;
+  const std::array<sueve::Reporter*, 1> reporters{&seed};
+  sueve::run_all({}, host, reporters);
+  EXPECT_NE(seed.value(), 0U);
+  EXPECT_TRUE(host.text().starts_with(
+      "Note: seed = " + std::to_string(seed.value()) + "\n["));
+}
+
+TEST(RegistryRunTest, RunAllPrintsNoSeedWithoutASelectedProperty) {
+  const EmptyRegistry registry;
+  register_property_and_unit_test();
+  EXPECT_TRUE(console_text({.filter = "*.Unit", .seed = 7})
+                  .starts_with("Note: filter = *.Unit\n["));
+}
+
+class RegisteringHost final : public sueve::Host {
+ public:
+  sueve_test::FakeSink& output() override {
+    if (sueve::registered_tests().empty()) {
+      register_property_and_unit_test();
+    }
+    return _host.output();
+  }
+  sueve_test::FakeTimer& timer() override { return _host.timer(); }
+  const std::string& text() const { return _host.text(); }
+
+ private:
+  sueve_test::FakeHost _host;
+};
+
+TEST(RegistryRunTest, RunAllSeesTheTestsThatTheHostRegisters) {
+  const EmptyRegistry registry;
+  RegisteringHost host;
+  EXPECT_EQ(sueve::run_all({.seed = 7}, host), 0);
+  EXPECT_TRUE(host.text().starts_with("Note: seed = 7\n["));
+}
+
+TEST(RegistryRunTest, AListWithAPropertyPrintsNoSeed) {
+  const EmptyRegistry registry;
+  register_property_and_unit_test();
+  EXPECT_EQ(console_text({.list_tests = true}),
+            "Numbered.Property\nNumbered.Unit\n");
 }
 
 TEST(RegistryRunTest, RunAllReturnsTheExitCodeForNoTests) {

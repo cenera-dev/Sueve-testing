@@ -319,6 +319,52 @@ TEST(RunnerOrderTest, SeedZeroWithoutShuffleStaysZero) {
   EXPECT_EQ(run(three_suites()).data.run_info.seed, 0U);
 }
 
+std::vector<TestCase> unit_test_and_property() {
+  TestCase property = make_test("P", "1");
+  property.kind = sueve::Kind::PROPERTY;
+  return {make_test("A", "1"), property};
+}
+
+TEST(RunnerOrderTest, SeedZeroWithASelectedPropertyChoosesTheSeedInRunInfo) {
+  const RunData first = run(unit_test_and_property()).data;
+  const RunData second = run(unit_test_and_property()).data;
+  EXPECT_NE(first.run_info.seed, 0U);
+  EXPECT_NE(first.run_info.seed, second.run_info.seed);
+  EXPECT_FALSE(first.run_info.shuffle);
+}
+
+TEST(RunnerOrderTest, EachIterationOfAPropertyRunHasTheSeedOfTheRun) {
+  const RunData data = run(unit_test_and_property(), {.repeat = 2}).data;
+  ASSERT_EQ(data.iteration_infos.size(), 2U);
+  EXPECT_EQ(data.iteration_infos[0].seed, data.run_info.seed);
+  EXPECT_EQ(data.iteration_infos[1].seed, data.run_info.seed);
+}
+
+TEST(RunnerOrderTest, AGivenSeedStaysWithASelectedProperty) {
+  EXPECT_EQ(run(unit_test_and_property(), {.seed = 7}).data.run_info.seed, 7U);
+}
+
+TEST(RunnerOrderTest, AChosenSeedOfAPropertyDoesNotChangeTheOrder) {
+  std::vector<TestCase> tests = three_suites();
+  const Lines registration_order = started(tests);
+  tests.front().kind = sueve::Kind::PROPERTY;
+  EXPECT_EQ(started(tests), registration_order);
+}
+
+TEST(RunnerOrderTest, APropertyThatIsNotSelectedLeavesSeedZero) {
+  EXPECT_EQ(run(unit_test_and_property(), {.filter = "A.*"}).data.run_info.seed,
+            0U);
+}
+
+TEST(RunnerOrderTest, OnlyAPropertyChoosesASeedWithoutShuffle) {
+  using enum sueve::Kind;
+  for (const sueve::Kind kind : {UNIT, BENCH, CHAOS, FUZZ, IMAGE}) {
+    TestCase test_case = make_test("A", "1");
+    test_case.kind = kind;
+    EXPECT_EQ(run({test_case}).data.run_info.seed, 0U);
+  }
+}
+
 TEST(RunnerOrderTest, ListWritesTheNamesInRunOrderAndFlushes) {
   const Run result = run(interleaved_tests(),
                          {.filter = "*-B.1", .repeat = 2, .list_tests = true});

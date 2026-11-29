@@ -338,6 +338,31 @@ TEST(ConsoleNoteTest, SeedNoteAppearsOnlyWithShuffle) {
             "Note: shuffle seed = 18446744073709551615\n");
 }
 
+std::string property_run_start_text(const RunInfo& info) {
+  sueve_test::FakeSink sink;
+  ConsoleReporter reporter(sink, false, LocationStyle::GCC,
+                           sueve::detail::SeedNote::ALWAYS);
+  reporter.on_run_start(info);
+  return sink.text();
+}
+
+TEST(ConsoleNoteTest, APropertyRunPrintsItsSeedAfterTheFilter) {
+  EXPECT_EQ(property_run_start_text({.seed = 7, .filter = "*"}),
+            "Note: seed = 7\n");
+  EXPECT_EQ(property_run_start_text({.seed = 7, .filter = "Math.*"}),
+            "Note: filter = Math.*\nNote: seed = 7\n");
+  EXPECT_EQ(
+      property_run_start_text(
+          {.seed = std::numeric_limits<std::uint64_t>::max(), .filter = "*"}),
+      "Note: seed = 18446744073709551615\n");
+}
+
+TEST(ConsoleNoteTest, AShuffledPropertyRunPrintsOnlyTheShuffleSeed) {
+  EXPECT_EQ(
+      property_run_start_text({.shuffle = true, .seed = 7, .filter = "*"}),
+      "Note: shuffle seed = 7\n");
+}
+
 TEST(ConsoleNoteTest, ARepeatedRunKeepsBothNotes) {
   EXPECT_EQ(run_start_text(
                 {.repeat = 2, .shuffle = true, .seed = 7, .filter = "Math.*"}),

@@ -119,7 +119,8 @@ struct Suite {
 
 using Plan = std::vector<Suite>;
 
-Plan plan_suites(std::span<const TestCase> tests, const Filter& filter) {
+Plan plan_suites(std::span<const TestCase> tests, const RunConfig& config) {
+  const Filter filter{config.filter};
   Plan plan;
   std::map<std::string_view, std::size_t> index_of_suite;
   for (const TestCase& test_case : tests) {
@@ -180,11 +181,24 @@ std::uint64_t random_seed() {
   return seed == 0 ? 1 : seed;
 }
 
-std::uint64_t effective_seed(const RunConfig& config) {
-  if (config.shuffle && config.seed == 0) {
+bool has_property(const Plan& plan) {
+  return std::ranges::any_of(plan, [](const Suite& suite) {
+    return std::ranges::any_of(suite.tests, [](const TestCase* test_case) {
+      return test_case->kind == Kind::PROPERTY;
+    });
+  });
+}
+
+std::uint64_t effective_seed(const Plan& plan, const RunConfig& config) {
+  if (config.seed == 0 && (config.shuffle || has_property(plan))) {
     return random_seed();
   }
   return config.seed;
+}
+
+Plan first_plan(const Plan& plan, const RunConfig& config) {
+  return config.shuffle ? shuffled_plan(plan, effective_seed(plan, config))
+                        : plan;
 }
 
 void list_tests(const Plan& plan, OutputSink& output) {
@@ -204,8 +218,9 @@ struct Tally {
 
 class Runner {
  public:
-  Runner(const RunConfig& config, Host& host, Reporters reporters)
-      : _config(config), _host(host), _reporters(reporters) {}
+  Runner(const RunConfig& config, std::uint64_t seed, Host& host,
+         Reporters reporters)
+      : _config(config), _seed(seed), _host(host), _reporters(reporters) {}
 
   int run(const Plan& plan) {
     const RunInfo info = run_info(plan);
@@ -343,9 +358,9 @@ class Runner {
   }
 
   const RunConfig& _config;
+  std::uint64_t _seed;
   Host& _host;
   Reporters _reporters;
-  std::uint64_t _seed = effective_seed(_config);
   Tally _tally;
   bool _failed = false;
   bool _fail_fast_stopped = false;
@@ -399,10 +414,9 @@ int run_in_current_context(std::span<const TestCase> tests,
     notify_early_stop(reporters, &Reporter::on_warning, NO_TESTS_WARNING);
     return EXIT_CODE_NO_TESTS;
   }
-  const Plan plan = plan_suites(tests, Filter{config.filter});
+  const Plan plan = plan_suites(tests, config);
   if (config.list_tests) {
-    list_tests(iteration_plan(plan, config, effective_seed(config), 0),
-               host.output());
+    list_tests(first_plan(plan, config), host.output());
     return EXIT_CODE_PASSED;
   }
   if (plan.empty()) {
@@ -410,10 +424,16 @@ int run_in_current_context(std::span<const TestCase> tests,
                                           no_match_warning(config.filter));
     return failed ? EXIT_CODE_FAILED : EXIT_CODE_PASSED;
   }
-  return Runner{config, host, reporters}.run(plan);
+  return Runner{config, effective_seed(plan, config), host, reporters}.run(
+      plan);
 }
 
 }  // namespace
+
+bool selects_property(std::span<const TestCase> tests,
+                      const RunConfig& config) {
+  return has_property(plan_suites(tests, config));
+}
 
 int run_tests(std::span<const TestCase> tests, const RunConfig& config,
               Host& host, std::span<Reporter* const> reporters) {

@@ -142,18 +142,15 @@ std::string failed_test_count(std::size_t count) {
 }  // namespace
 
 ConsoleReporter::ConsoleReporter(OutputSink& sink, bool color,
-                                 LocationStyle style)
-    : _sink(&sink), _color(color), _style(style) {}
+                                 LocationStyle style, SeedNote seed_note)
+    : _sink(&sink), _color(color), _style(style), _seed_note(seed_note) {}
 
 void ConsoleReporter::on_run_start(const RunInfo& info) {
   if (!info.filter.empty() && info.filter != MATCH_ALL_FILTER) {
     write("Note: filter = ");
     write_line(info.filter);
   }
-  if (info.shuffle) {
-    write("Note: shuffle seed = ");
-    write_line(std::to_string(info.seed));
-  }
+  write_seed_note(info);
 }
 
 void ConsoleReporter::on_iteration_start(int iteration, const RunInfo& info) {
@@ -257,6 +254,14 @@ void ConsoleReporter::write_tagged_line(Tag tag, std::string_view text) {
   write_colored(style.color, style.text);
   write(" ");
   write_line(text);
+}
+
+void ConsoleReporter::write_seed_note(const RunInfo& info) {
+  if (!info.shuffle && _seed_note == SeedNote::ONLY_WITH_SHUFFLE) {
+    return;
+  }
+  write(info.shuffle ? "Note: shuffle seed = " : "Note: seed = ");
+  write_line(std::to_string(info.seed));
 }
 
 void ConsoleReporter::write_location(std::string_view file,

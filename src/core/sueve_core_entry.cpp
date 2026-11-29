@@ -82,12 +82,19 @@ void print_result(const detail::CliResult& result) {
   output.flush();
 }
 
+detail::SeedNote seed_note(const RunConfig& config) {
+  return detail::selects_property(registered_tests(), config)
+             ? detail::SeedNote::ALWAYS
+             : detail::SeedNote::ONLY_WITH_SHUFFLE;
+}
+
 detail::ConsoleReporter make_console_reporter(const RunConfig& config,
                                               Host& host) {
   OutputSink& output = host.output();
   return {output, detail::use_color(config.color, output.supports_color()),
           detail::resolve_location_style(config.location_style,
-                                         host.default_location_style())};
+                                         host.default_location_style()),
+          seed_note(config)};
 }
 
 std::vector<Reporter*> console_first(
