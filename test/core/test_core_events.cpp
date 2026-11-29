@@ -1,0 +1,83 @@
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <vector>
+
+#include "core/test_core_event_recorder.hpp"
+#include "sueve/sueve_core_events.hpp"
+#include "sueve/sueve_core_test_case.hpp"
+#include "sueve/sueve_unit.hpp"
+
+namespace {
+
+using sueve::Reporter;
+using Events = std::vector<std::string>;
+
+static_assert(std::has_virtual_destructor_v<Reporter>);
+
+constexpr sueve::TestCase TEST_CASE{.suite = "Suite", .name = "Name"};
+
+void send_all_events(Reporter& reporter) {
+  reporter.on_run_start({});
+  reporter.on_iteration_start(1, {});
+  reporter.on_suite_start({.name = "Suite"});
+  reporter.on_test_start(TEST_CASE);
+  reporter.on_assertion_failed(TEST_CASE, {.message = "failed"});
+  reporter.on_run_level_failure({.message = "outside"});
+  reporter.on_test_end({.test_case = &TEST_CASE});
+  reporter.on_suite_end({.name = "Suite"});
+  reporter.on_iteration_end(1, {});
+  reporter.on_run_end({});
+  reporter.on_warning("warning text");
+  reporter.on_error("error text");
+}
+
+// Qualified calls: the overrides record any event that a base function sends.
+void call_all_base_functions(sueve_test::EventRecorder& recorder) {
+  recorder.Reporter::on_run_start({});
+  recorder.Reporter::on_iteration_start(1, {});
+  recorder.Reporter::on_suite_start({.name = "Suite"});
+  recorder.Reporter::on_test_start(TEST_CASE);
+  recorder.Reporter::on_assertion_failed(TEST_CASE, {.message = "failed"});
+  recorder.Reporter::on_run_level_failure({.message = "outside"});
+  recorder.Reporter::on_test_end({.test_case = &TEST_CASE});
+  recorder.Reporter::on_suite_end({.name = "Suite"});
+  recorder.Reporter::on_iteration_end(1, {});
+  recorder.Reporter::on_run_end({});
+  recorder.Reporter::on_warning("warning text");
+  recorder.Reporter::on_error("error text");
+}
+
+class WarningReporter final : public Reporter {
+ public:
+  void on_warning(std::string_view text) override { _text += text; }
+  const std::string& text() const { return _text; }
+
+ private:
+  std::string _text;
+};
+
+TEST(ReporterTest, BaseEventFunctionsDoNothing) {
+  sueve_test::EventRecorder recorder;
+  call_all_base_functions(recorder);
+  EXPECT_EQ(recorder.events(), Events{});
+}
+
+TEST(ReporterTest, EachEventFunctionCanBeOverridden) {
+  sueve_test::EventRecorder recorder;
+  send_all_events(recorder);
+  EXPECT_EQ(recorder.events(),
+            (Events{"run_start 0", "iteration_start 1", "suite_start Suite",
+                    "test_start Suite.Name", "failure failed",
+                    "run_level_failure outside", "test_end Suite.Name PASSED",
+                    "suite_end Suite", "iteration_end 1", "run_end 0",
+                    "warning warning text", "error error text"}));
+}
+
+TEST(ReporterTest, OneOverrideLeavesTheOtherEventsEmpty) {
+  WarningReporter reporter;
+  send_all_events(reporter);
+  EXPECT_EQ(reporter.text(), "warning text");
+}
+
+}  // namespace

@@ -1,0 +1,665 @@
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <string>
+#include <vector>
+
+#include "core/sueve_core_console_reporter.hpp"
+#include "core/test_core_fake_host.hpp"
+#include "sueve/sueve_core_events.hpp"
+#include "sueve/sueve_core_run_config.hpp"
+#include "sueve/sueve_core_test_case.hpp"
+#include "sueve/sueve_unit.hpp"
+
+namespace {
+
+using sueve::ColorMode;
+using sueve::Failure;
+using sueve::LocationStyle;
+using sueve::RunInfo;
+using sueve::RunSummary;
+using sueve::TestCase;
+using sueve::TestResult;
+using sueve::TestStatus;
+using sueve::detail::ConsoleReporter;
+using sueve::detail::resolve_location_style;
+using sueve::detail::use_color;
+
+constexpr TestCase ADD{.suite = "Math", .name = "Add"};
+constexpr TestCase NORMALIZE{.suite = "Math", .name = "Normalize"};
+constexpr TestCase PBR{.suite = "Render", .name = "Pbr"};
+
+constexpr std::int64_t MAX_DURATION = std::numeric_limits<std::int64_t>::max();
+constexpr std::uint_least32_t MAX_LINE = 4294967295U;
+
+class Console {
+ public:
+  explicit Console(bool color, LocationStyle style = LocationStyle::GCC)
+      : _reporter(_sink, color, style) {}
+  Console(const Console&) = delete;
+  Console& operator=(const Console&) = delete;
+
+  sueve_test::FakeSink& sink() { return _sink; }
+  ConsoleReporter& reporter() { return _reporter; }
+  const std::string& text() const { return _sink.text(); }
+  bool has_flushed_text() const {
+    return !text().empty() && _sink.flushed_text() == text();
+  }
+
+ private:
+  sueve_test::FakeSink _sink;
+  ConsoleReporter _reporter;
+};
+
+std::string failure_text(LocationStyle style, const Failure& failure) {
+  Console console(false, style);
+  console.reporter().on_assertion_failed(ADD, failure);
+  return console.text();
+}
+
+std::string run_level_failure_text(LocationStyle style,
+                                   const Failure& failure) {
+  Console console(false, style);
+  console.reporter().on_run_level_failure(failure);
+  return console.text();
+}
+
+std::string test_end_text(LocationStyle style, const TestResult& result) {
+  Console console(false, style);
+  console.reporter().on_test_end(result);
+  return console.text();
+}
+
+std::string run_start_text(const RunInfo& info) {
+  Console console(false);
+  console.reporter().on_run_start(info);
+  return console.text();
+}
+
+std::string iteration_start_text(int iteration, const RunInfo& info) {
+  Console console(false);
+  console.reporter().on_iteration_start(iteration, info);
+  return console.text();
+}
+
+std::string suite_start_text(std::size_t test_count) {
+  Console console(false);
+  console.reporter().on_suite_start({.name = "Math", .test_count = test_count});
+  return console.text();
+}
+
+std::string suite_end_text(std::size_t test_count, std::int64_t duration_ms) {
+  Console console(false);
+  console.reporter().on_suite_end(
+      {.name = "Math", .test_count = test_count, .duration_ms = duration_ms});
+  return console.text();
+}
+
+std::string iteration_end_text(const RunSummary& summary) {
+  Console console(false);
+  console.reporter().on_iteration_end(1, summary);
+  return console.text();
+}
+
+RunSummary summary_with_failures(std::size_t count) {
+  return {.test_count = count,
+          .suite_count = 1,
+          .failed = std::vector<const TestCase*>(count, &ADD)};
+}
+
+std::string text_after_last_blank_line(std::size_t failure_count) {
+  const std::string text =
+      iteration_end_text(summary_with_failures(failure_count));
+  const std::size_t blank_line = text.rfind("\n\n");
+  return blank_line == std::string::npos ? text : text.substr(blank_line + 2);
+}
+
+Failure sample_failure() {
+  return {.file = "src/math_test.cpp",
+          .line = 42,
+          .message =
+              "Expected equality of these values:\n"
+              "  length(v)\n"
+              "    Which is: 1.0001\n"
+              "  1.0f\n"
+              "    Which is: 1\n"
+              "after normalize"};
+}
+
+TestResult sample_skip() {
+  return {.test_case = &PBR,
+          .status = TestStatus::SKIPPED,
+          .skip_reason = "no GPU",
+          .skip_file = "src/render_test.cpp",
+          .skip_line = 10,
+          .duration_ms = 5};
+}
+
+RunSummary sample_summary() {
+  return {.test_count = 3,
+          .suite_count = 2,
+          .passed = 1,
+          .failed = {&NORMALIZE},
+          .skipped = {&PBR},
+          .duration_ms = 9,
+          .exit_code = 1};
+}
+
+void send_math_suite(ConsoleReporter& reporter) {
+  reporter.on_suite_start({.name = "Math", .test_count = 2});
+  reporter.on_test_start(ADD);
+  reporter.on_test_end({.test_case = &ADD});
+  reporter.on_test_start(NORMALIZE);
+  reporter.on_assertion_failed(NORMALIZE, sample_failure());
+  reporter.on_test_end({.test_case = &NORMALIZE,
+                        .status = TestStatus::FAILED,
+                        .failures = {sample_failure()},
+                        .duration_ms = 1});
+  reporter.on_suite_end({.name = "Math", .test_count = 2, .duration_ms = 3});
+}
+
+void send_render_suite(ConsoleReporter& reporter) {
+  reporter.on_suite_start({.name = "Render", .test_count = 1});
+  reporter.on_test_start(PBR);
+  reporter.on_test_end(sample_skip());
+  reporter.on_suite_end({.name = "Render", .test_count = 1, .duration_ms = 5});
+}
+
+std::string sample_run_text(bool color, LocationStyle style) {
+  Console console(color, style);
+  ConsoleReporter& reporter = console.reporter();
+  const RunInfo info{.test_count = 3,
+                     .suite_count = 2,
+                     .shuffle = true,
+                     .seed = 12345,
+                     .filter = "Math.*:Render.*"};
+  reporter.on_run_start(info);
+  reporter.on_iteration_start(1, info);
+  send_math_suite(reporter);
+  send_render_suite(reporter);
+  reporter.on_iteration_end(1, sample_summary());
+  reporter.on_run_end(sample_summary());
+  return console.text();
+}
+
+struct SampleLocations {
+  std::string failure;
+  std::string skip;
+};
+
+SampleLocations msvc_locations() {
+  return {.failure = "src/math_test.cpp(42)",
+          .skip = "src/render_test.cpp(10)"};
+}
+
+SampleLocations gcc_locations() {
+  return {.failure = "src/math_test.cpp:42", .skip = "src/render_test.cpp:10"};
+}
+
+std::string plain_sample(const SampleLocations& locations) {
+  return "Note: filter = Math.*:Render.*\n"
+         "Note: shuffle seed = 12345\n"
+         "[==========] Running 3 tests from 2 test suites.\n"
+         "[----------] 2 tests from Math\n"
+         "[ RUN      ] Math.Add\n"
+         "[       OK ] Math.Add (0 ms)\n"
+         "[ RUN      ] Math.Normalize\n" +
+         locations.failure +
+         ": error: Expected equality of these values:\n"
+         "  length(v)\n"
+         "    Which is: 1.0001\n"
+         "  1.0f\n"
+         "    Which is: 1\n"
+         "after normalize\n"
+         "[  FAILED  ] Math.Normalize (1 ms)\n"
+         "[----------] 2 tests from Math (3 ms total)\n"
+         "\n"
+         "[----------] 1 test from Render\n"
+         "[ RUN      ] Render.Pbr\n" +
+         locations.skip +
+         ": Skipped\n"
+         "no GPU\n"
+         "[  SKIPPED ] Render.Pbr (5 ms)\n"
+         "[----------] 1 test from Render (5 ms total)\n"
+         "\n"
+         "[==========] 3 tests from 2 test suites ran. (9 ms total)\n"
+         "[  PASSED  ] 1 test.\n"
+         "[  SKIPPED ] 1 test, listed below:\n"
+         "[  SKIPPED ] Render.Pbr\n"
+         "[  FAILED  ] 1 test, listed below:\n"
+         "[  FAILED  ] Math.Normalize\n"
+         "\n"
+         " 1 FAILED TEST\n";
+}
+
+std::string colored_sample(const SampleLocations& locations) {
+  return "Note: filter = Math.*:Render.*\n"
+         "Note: shuffle seed = 12345\n"
+         "\x1b[32m[==========]\x1b[0m Running 3 tests from 2 test suites.\n"
+         "\x1b[32m[----------]\x1b[0m 2 tests from Math\n"
+         "\x1b[32m[ RUN      ]\x1b[0m Math.Add\n"
+         "\x1b[32m[       OK ]\x1b[0m Math.Add (0 ms)\n"
+         "\x1b[32m[ RUN      ]\x1b[0m Math.Normalize\n" +
+         locations.failure +
+         ": error: Expected equality of these values:\n"
+         "  length(v)\n"
+         "    Which is: 1.0001\n"
+         "  1.0f\n"
+         "    Which is: 1\n"
+         "after normalize\n"
+         "\x1b[31m[  FAILED  ]\x1b[0m Math.Normalize (1 ms)\n"
+         "\x1b[32m[----------]\x1b[0m 2 tests from Math (3 ms total)\n"
+         "\n"
+         "\x1b[32m[----------]\x1b[0m 1 test from Render\n"
+         "\x1b[32m[ RUN      ]\x1b[0m Render.Pbr\n" +
+         locations.skip +
+         ": Skipped\n"
+         "no GPU\n"
+         "\x1b[33m[  SKIPPED ]\x1b[0m Render.Pbr (5 ms)\n"
+         "\x1b[32m[----------]\x1b[0m 1 test from Render (5 ms total)\n"
+         "\n"
+         "\x1b[32m[==========]\x1b[0m 3 tests from 2 test suites ran. "
+         "(9 ms total)\n"
+         "\x1b[32m[  PASSED  ]\x1b[0m 1 test.\n"
+         "\x1b[33m[  SKIPPED ]\x1b[0m 1 test, listed below:\n"
+         "\x1b[33m[  SKIPPED ]\x1b[0m Render.Pbr\n"
+         "\x1b[31m[  FAILED  ]\x1b[0m 1 test, listed below:\n"
+         "\x1b[31m[  FAILED  ]\x1b[0m Math.Normalize\n"
+         "\n"
+         "\x1b[31m 1 FAILED TEST\x1b[0m\n";
+}
+
+TEST(UseColorTest, AlwaysAndNeverIgnoreTheSink) {
+  EXPECT_TRUE(use_color(ColorMode::ALWAYS, false));
+  EXPECT_TRUE(use_color(ColorMode::ALWAYS, true));
+  EXPECT_FALSE(use_color(ColorMode::NEVER, false));
+  EXPECT_FALSE(use_color(ColorMode::NEVER, true));
+}
+
+TEST(UseColorTest, AutoFollowsTheSink) {
+  EXPECT_TRUE(use_color(ColorMode::AUTO, true));
+  EXPECT_FALSE(use_color(ColorMode::AUTO, false));
+}
+
+TEST(ResolveLocationStyleTest, AutoGivesTheHostDefault) {
+  EXPECT_EQ(resolve_location_style(LocationStyle::AUTO, LocationStyle::MSVC),
+            LocationStyle::MSVC);
+  EXPECT_EQ(resolve_location_style(LocationStyle::AUTO, LocationStyle::GCC),
+            LocationStyle::GCC);
+}
+
+TEST(ResolveLocationStyleTest, ARequestedStyleWins) {
+  EXPECT_EQ(resolve_location_style(LocationStyle::GCC, LocationStyle::MSVC),
+            LocationStyle::GCC);
+  EXPECT_EQ(resolve_location_style(LocationStyle::MSVC, LocationStyle::GCC),
+            LocationStyle::MSVC);
+}
+
+TEST(ConsoleLayoutTest, WithoutColor) {
+  EXPECT_EQ(sample_run_text(false, LocationStyle::MSVC),
+            plain_sample(msvc_locations()));
+  EXPECT_EQ(sample_run_text(false, LocationStyle::GCC),
+            plain_sample(gcc_locations()));
+}
+
+TEST(ConsoleLayoutTest, WithColor) {
+  EXPECT_EQ(sample_run_text(true, LocationStyle::MSVC),
+            colored_sample(msvc_locations()));
+  EXPECT_EQ(sample_run_text(true, LocationStyle::GCC),
+            colored_sample(gcc_locations()));
+}
+
+TEST(ConsoleLayoutTest, WritesNothingOnConstruction) {
+  EXPECT_EQ(Console(true).text(), "");
+}
+
+TEST(ConsoleNoteTest, FilterNoteAppearsOnlyForAnotherFilterThanAll) {
+  EXPECT_EQ(run_start_text({.filter = "*"}), "");
+  EXPECT_EQ(run_start_text({.filter = ""}), "");
+  EXPECT_EQ(run_start_text({.filter = "**"}), "Note: filter = **\n");
+  EXPECT_EQ(run_start_text({.filter = "Math.*"}), "Note: filter = Math.*\n");
+}
+
+TEST(ConsoleNoteTest, SeedNoteAppearsOnlyWithShuffle) {
+  EXPECT_EQ(run_start_text({.seed = 7, .filter = "*"}), "");
+  EXPECT_EQ(run_start_text({.shuffle = true, .seed = 0, .filter = "*"}),
+            "Note: shuffle seed = 0\n");
+  EXPECT_EQ(run_start_text({.shuffle = true,
+                            .seed = std::numeric_limits<std::uint64_t>::max(),
+                            .filter = "*"}),
+            "Note: shuffle seed = 18446744073709551615\n");
+}
+
+TEST(ConsoleNoteTest, ARepeatedRunKeepsBothNotes) {
+  EXPECT_EQ(run_start_text(
+                {.repeat = 2, .shuffle = true, .seed = 7, .filter = "Math.*"}),
+            "Note: filter = Math.*\nNote: shuffle seed = 7\n");
+}
+
+TEST(ConsoleRunHeaderTest, CountsAreSingularOnlyForOne) {
+  EXPECT_EQ(iteration_start_text(1, {.test_count = 0, .suite_count = 0}),
+            "[==========] Running 0 tests from 0 test suites.\n");
+  EXPECT_EQ(iteration_start_text(1, {.test_count = 1, .suite_count = 1}),
+            "[==========] Running 1 test from 1 test suite.\n");
+  EXPECT_EQ(iteration_start_text(1, {.test_count = 2, .suite_count = 1}),
+            "[==========] Running 2 tests from 1 test suite.\n");
+  EXPECT_EQ(iteration_start_text(1, {.test_count = 11, .suite_count = 2}),
+            "[==========] Running 11 tests from 2 test suites.\n");
+}
+
+TEST(ConsoleRunHeaderTest, BannerStartsEachIterationFromTheSecond) {
+  const RunInfo info{.test_count = 1,
+                     .suite_count = 1,
+                     .repeat = 2,
+                     .shuffle = true,
+                     .seed = 7,
+                     .filter = "Math.*"};
+  const std::string header = "[==========] Running 1 test from 1 test suite.\n";
+  EXPECT_EQ(iteration_start_text(1, info), header);
+  EXPECT_EQ(iteration_start_text(2, info),
+            "\nRepeating all tests (iteration 2) . . .\n\n" + header);
+  EXPECT_EQ(iteration_start_text(12, info),
+            "\nRepeating all tests (iteration 12) . . .\n\n" + header);
+}
+
+TEST(ConsoleSuiteTest, StartLineCounts) {
+  EXPECT_EQ(suite_start_text(0), "[----------] 0 tests from Math\n");
+  EXPECT_EQ(suite_start_text(1), "[----------] 1 test from Math\n");
+  EXPECT_EQ(suite_start_text(2), "[----------] 2 tests from Math\n");
+}
+
+TEST(ConsoleSuiteTest, EndLineHasCountsDurationAndABlankLine) {
+  EXPECT_EQ(suite_end_text(1, 0),
+            "[----------] 1 test from Math (0 ms total)\n\n");
+  EXPECT_EQ(suite_end_text(2, MAX_DURATION),
+            "[----------] 2 tests from Math (9223372036854775807 ms total)"
+            "\n\n");
+}
+
+TEST(ConsoleFailureTest, LocationStyles) {
+  const Failure failure{.file = "a.cpp", .line = MAX_LINE, .message = "text"};
+  EXPECT_EQ(failure_text(LocationStyle::MSVC, failure),
+            "a.cpp(4294967295): error: text\n");
+  EXPECT_EQ(failure_text(LocationStyle::GCC, failure),
+            "a.cpp:4294967295: error: text\n");
+  EXPECT_EQ(failure_text(LocationStyle::AUTO, failure),
+            "a.cpp:4294967295: error: text\n");
+}
+
+TEST(ConsoleFailureTest, WithoutAFilePrintsUnknownFile) {
+  const Failure failure{.line = 3, .message = "text"};
+  EXPECT_EQ(failure_text(LocationStyle::MSVC, failure),
+            "unknown file: error: text\n");
+  EXPECT_EQ(failure_text(LocationStyle::GCC, failure),
+            "unknown file: error: text\n");
+}
+
+TEST(ConsoleFailureTest, ALineOfZeroKeepsTheFile) {
+  const Failure failure{.file = "a.cpp", .message = "text"};
+  EXPECT_EQ(failure_text(LocationStyle::MSVC, failure),
+            "a.cpp(0): error: text\n");
+  EXPECT_EQ(failure_text(LocationStyle::GCC, failure),
+            "a.cpp:0: error: text\n");
+}
+
+TEST(ConsoleFailureTest, AnEmptyMessageKeepsTheLine) {
+  EXPECT_EQ(failure_text(LocationStyle::GCC, {.file = "a.cpp", .line = 3}),
+            "a.cpp:3: error: \n");
+}
+
+TEST(ConsoleFailureTest, AFatalFailurePrintsTheSameLine) {
+  const Failure failure{
+      .file = "a.cpp", .line = 3, .fatal = true, .message = "text"};
+  EXPECT_EQ(failure_text(LocationStyle::GCC, failure),
+            "a.cpp:3: error: text\n");
+}
+
+TEST(ConsoleFailureTest, MessageIsWrittenAsItIs) {
+  const std::string message = "\xC3\xA9%s\x1b[32m\n\n  last";
+  EXPECT_EQ(failure_text(LocationStyle::GCC,
+                         {.file = "a.cpp", .line = 3, .message = message}),
+            "a.cpp:3: error: " + message + "\n");
+}
+
+TEST(ConsoleFailureTest, ARunLevelFailurePrintsAFailureLine) {
+  const Failure failure{.file = "a.cpp", .line = 3, .message = "text"};
+  EXPECT_EQ(run_level_failure_text(LocationStyle::MSVC, failure),
+            "a.cpp(3): error: text\n");
+  EXPECT_EQ(run_level_failure_text(LocationStyle::GCC, failure),
+            "a.cpp:3: error: text\n");
+  EXPECT_EQ(run_level_failure_text(LocationStyle::GCC, {.message = "text"}),
+            "unknown file: error: text\n");
+  const Failure fatal{
+      .file = "a.cpp", .line = 3, .fatal = true, .message = "text"};
+  EXPECT_EQ(run_level_failure_text(LocationStyle::GCC, fatal),
+            "a.cpp:3: error: text\n");
+}
+
+TEST(ConsoleTestLineTest, StartPrintsTheRunLine) {
+  Console console(false);
+  console.reporter().on_test_start(ADD);
+  EXPECT_EQ(console.text(), "[ RUN      ] Math.Add\n");
+}
+
+TEST(ConsoleTestLineTest, APassedTestPrintsOk) {
+  EXPECT_EQ(test_end_text(LocationStyle::GCC,
+                          {.test_case = &ADD, .duration_ms = MAX_DURATION}),
+            "[       OK ] Math.Add (9223372036854775807 ms)\n");
+}
+
+TEST(ConsoleTestLineTest, AFailedTestDoesNotRepeatTheFailures) {
+  EXPECT_EQ(test_end_text(LocationStyle::GCC, {.test_case = &ADD,
+                                               .status = TestStatus::FAILED,
+                                               .failures = {sample_failure()}}),
+            "[  FAILED  ] Math.Add (0 ms)\n");
+}
+
+TEST(ConsoleTestLineTest, AFailedTestWithASkipReasonPrintsNoSkip) {
+  TestResult result = sample_skip();
+  result.status = TestStatus::FAILED;
+  EXPECT_EQ(test_end_text(LocationStyle::GCC, result),
+            "[  FAILED  ] Render.Pbr (5 ms)\n");
+}
+
+TEST(ConsoleTestLineTest, ASkippedTestPrintsTheSkipFirst) {
+  EXPECT_EQ(test_end_text(LocationStyle::MSVC, sample_skip()),
+            "src/render_test.cpp(10): Skipped\nno GPU\n"
+            "[  SKIPPED ] Render.Pbr (5 ms)\n");
+  EXPECT_EQ(test_end_text(LocationStyle::GCC, sample_skip()),
+            "src/render_test.cpp:10: Skipped\nno GPU\n"
+            "[  SKIPPED ] Render.Pbr (5 ms)\n");
+}
+
+TEST(ConsoleTestLineTest, ASkipWithoutALocationPrintsUnknownFile) {
+  const TestResult result{.test_case = &PBR,
+                          .status = TestStatus::SKIPPED,
+                          .skip_reason = "fail-fast"};
+  EXPECT_EQ(test_end_text(LocationStyle::MSVC, result),
+            "unknown file: Skipped\nfail-fast\n"
+            "[  SKIPPED ] Render.Pbr (0 ms)\n");
+  EXPECT_EQ(test_end_text(LocationStyle::GCC, result),
+            "unknown file: Skipped\nfail-fast\n"
+            "[  SKIPPED ] Render.Pbr (0 ms)\n");
+}
+
+TEST(ConsoleTestLineTest, ASkipLineOfZeroKeepsTheFile) {
+  TestResult result = sample_skip();
+  result.skip_line = 0;
+  EXPECT_TRUE(test_end_text(LocationStyle::GCC, result)
+                  .starts_with("src/render_test.cpp:0: Skipped\n"));
+}
+
+TEST(ConsoleTestLineTest, AnEmptySkipReasonKeepsItsLine) {
+  EXPECT_EQ(test_end_text(LocationStyle::GCC,
+                          {.test_case = &PBR, .status = TestStatus::SKIPPED}),
+            "unknown file: Skipped\n\n[  SKIPPED ] Render.Pbr (0 ms)\n");
+}
+
+TEST(ConsoleSummaryTest, WithOnlyPassedTestsHasNoOtherBlock) {
+  EXPECT_EQ(iteration_end_text({.test_count = 0, .suite_count = 0}),
+            "[==========] 0 tests from 0 test suites ran. (0 ms total)\n"
+            "[  PASSED  ] 0 tests.\n");
+  EXPECT_EQ(
+      iteration_end_text({.test_count = 1, .suite_count = 1, .passed = 1}),
+      "[==========] 1 test from 1 test suite ran. (0 ms total)\n"
+      "[  PASSED  ] 1 test.\n");
+  EXPECT_EQ(iteration_end_text({.test_count = 2,
+                                .suite_count = 2,
+                                .passed = 2,
+                                .duration_ms = MAX_DURATION}),
+            "[==========] 2 tests from 2 test suites ran. "
+            "(9223372036854775807 ms total)\n"
+            "[  PASSED  ] 2 tests.\n");
+}
+
+TEST(ConsoleSummaryTest, AnExitCodeWithoutAFailedTestAddsNoBlock) {
+  EXPECT_EQ(
+      iteration_end_text(
+          {.test_count = 1, .suite_count = 1, .passed = 1, .exit_code = 1}),
+      "[==========] 1 test from 1 test suite ran. (0 ms total)\n"
+      "[  PASSED  ] 1 test.\n");
+}
+
+TEST(ConsoleSummaryTest, ListsSkippedTests) {
+  EXPECT_EQ(iteration_end_text(
+                {.test_count = 2, .suite_count = 2, .skipped = {&PBR, &ADD}}),
+            "[==========] 2 tests from 2 test suites ran. (0 ms total)\n"
+            "[  PASSED  ] 0 tests.\n"
+            "[  SKIPPED ] 2 tests, listed below:\n"
+            "[  SKIPPED ] Render.Pbr\n"
+            "[  SKIPPED ] Math.Add\n");
+}
+
+TEST(ConsoleSummaryTest, ListsFailedTests) {
+  EXPECT_EQ(iteration_end_text(
+                {.test_count = 2, .suite_count = 2, .failed = {&PBR, &ADD}}),
+            "[==========] 2 tests from 2 test suites ran. (0 ms total)\n"
+            "[  PASSED  ] 0 tests.\n"
+            "[  FAILED  ] 2 tests, listed below:\n"
+            "[  FAILED  ] Render.Pbr\n"
+            "[  FAILED  ] Math.Add\n"
+            "\n"
+            " 2 FAILED TESTS\n");
+}
+
+TEST(ConsoleSummaryTest, FailedCountHasAMinimumWidthOfTwo) {
+  EXPECT_EQ(text_after_last_blank_line(1), " 1 FAILED TEST\n");
+  EXPECT_EQ(text_after_last_blank_line(9), " 9 FAILED TESTS\n");
+  EXPECT_EQ(text_after_last_blank_line(10), "10 FAILED TESTS\n");
+  EXPECT_EQ(text_after_last_blank_line(100), "100 FAILED TESTS\n");
+}
+
+TEST(ConsoleSummaryTest, EachIterationPrintsItsOwn) {
+  Console console(false);
+  console.reporter().on_iteration_end(1, summary_with_failures(1));
+  console.reporter().on_iteration_end(
+      2, {.test_count = 1, .suite_count = 1, .passed = 1});
+  EXPECT_EQ(console.text(),
+            "[==========] 1 test from 1 test suite ran. (0 ms total)\n"
+            "[  PASSED  ] 0 tests.\n"
+            "[  FAILED  ] 1 test, listed below:\n"
+            "[  FAILED  ] Math.Add\n"
+            "\n"
+            " 1 FAILED TEST\n"
+            "[==========] 1 test from 1 test suite ran. (0 ms total)\n"
+            "[  PASSED  ] 1 test.\n");
+}
+
+TEST(ConsoleSummaryTest, RunEndPrintsNothing) {
+  Console console(true);
+  console.reporter().on_run_end(sample_summary());
+  EXPECT_EQ(console.text(), "");
+}
+
+TEST(ConsoleColorTest, ColorOffIgnoresTheSupportOfTheSink) {
+  Console console(false);
+  console.sink().set_supports_color(true);
+  console.reporter().on_test_start(ADD);
+  EXPECT_EQ(console.text(), "[ RUN      ] Math.Add\n");
+}
+
+TEST(ConsoleColorTest, WarningAndErrorWithoutColor) {
+  Console console(false);
+  console.reporter().on_warning("warning text");
+  console.reporter().on_error("error text");
+  EXPECT_EQ(console.text(), "warning text\nerror text\n");
+}
+
+TEST(ConsoleColorTest, WarningIsYellowAndErrorIsRed) {
+  Console console(true);
+  console.reporter().on_warning("warning text");
+  console.reporter().on_error("error text");
+  EXPECT_EQ(console.text(),
+            "\x1b[33mwarning text\x1b[0m\n"
+            "\x1b[31merror text\x1b[0m\n");
+}
+
+TEST(ConsoleColorTest, FailedTestsTextIsRed) {
+  Console console(true);
+  console.reporter().on_iteration_end(1, summary_with_failures(10));
+  EXPECT_TRUE(console.text().ends_with("\n\n\x1b[31m10 FAILED TESTS\x1b[0m\n"));
+}
+
+TEST(ConsoleColorTest, RunLevelFailureHasNoColor) {
+  Console console(true);
+  console.reporter().on_run_level_failure(
+      {.file = "a.cpp", .line = 3, .message = "text"});
+  EXPECT_EQ(console.text(), "a.cpp:3: error: text\n");
+}
+
+TEST(ConsoleColorTest, OnlyTheTagHasColorAfterTheBanner) {
+  Console console(true);
+  console.reporter().on_iteration_start(2, {.test_count = 1, .suite_count = 1});
+  EXPECT_EQ(console.text(),
+            "\nRepeating all tests (iteration 2) . . .\n\n"
+            "\x1b[32m[==========]\x1b[0m Running 1 test from 1 test suite.\n");
+}
+
+TEST(ConsoleFlushTest, AfterTheFirstLineOfASuite) {
+  Console console(false);
+  console.reporter().on_suite_start({.name = "Math", .test_count = 1});
+  EXPECT_TRUE(console.has_flushed_text());
+}
+
+TEST(ConsoleFlushTest, AfterTheRunLine) {
+  Console console(false);
+  console.reporter().on_test_start(ADD);
+  EXPECT_TRUE(console.has_flushed_text());
+}
+
+TEST(ConsoleFlushTest, AfterEachFailureLine) {
+  Console console(false);
+  console.reporter().on_assertion_failed(ADD, sample_failure());
+  EXPECT_TRUE(console.has_flushed_text());
+  console.reporter().on_run_level_failure(sample_failure());
+  EXPECT_TRUE(console.has_flushed_text());
+}
+
+TEST(ConsoleFlushTest, AfterEachResultLine) {
+  Console console(false);
+  console.reporter().on_test_end({.test_case = &ADD});
+  EXPECT_TRUE(console.has_flushed_text());
+  console.reporter().on_test_end(
+      {.test_case = &ADD, .status = TestStatus::FAILED});
+  EXPECT_TRUE(console.has_flushed_text());
+  console.reporter().on_test_end(sample_skip());
+  EXPECT_TRUE(console.has_flushed_text());
+}
+
+TEST(ConsoleFlushTest, AtTheEndOfEachIteration) {
+  Console console(false);
+  console.reporter().on_iteration_end(1, sample_summary());
+  EXPECT_TRUE(console.has_flushed_text());
+  console.reporter().on_iteration_end(2, {});
+  EXPECT_TRUE(console.has_flushed_text());
+}
+
+TEST(ConsoleFlushTest, AfterAWarningAndAnError) {
+  Console console(false);
+  console.reporter().on_warning("warning text");
+  EXPECT_TRUE(console.has_flushed_text());
+  console.reporter().on_error("error text");
+  EXPECT_TRUE(console.has_flushed_text());
+}
+
+}  // namespace
