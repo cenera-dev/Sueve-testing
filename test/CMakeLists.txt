@@ -5,6 +5,7 @@ sueve_add_object_test_executable(sueve_tests)
 sueve_add_library_test_executable(sueve_public_tests)
 
 add_subdirectory(bootstrap)
+add_subdirectory(compile)
 add_subdirectory(core)
 add_subdirectory(host)
 add_subdirectory(process)

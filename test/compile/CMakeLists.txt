@@ -1,0 +1,26 @@
+include("${PROJECT_SOURCE_DIR}/cmake/sueve_compile_cases.cmake")
+
+sueve_add_compile_cases(
+    test_compile_suite_hooks.cpp
+)
+
+# No committed file outside src/host/ includes an OS header, so CMake writes
+# the source.
+if(WIN32)
+    set(windows_source "${CMAKE_CURRENT_BINARY_DIR}/test_compile_windows.cpp")
+    set(windows_code
+        "#undef NOGDI"
+        "#include <windows.h>"
+        "#include \"sueve/sueve.hpp\""
+        "#ifndef ERROR"
+        "#error \"this check needs the ERROR macro of windows.h\""
+        "#endif"
+        "TEST(Windows, ERROR) { EXPECT_EQ(1, 1)\; }"
+        "static_assert(sizeof(Windows_ERROR_SueveTest) > 0)\;"
+        "")
+    list(JOIN windows_code "\n" windows_text)
+    file(CONFIGURE OUTPUT "${windows_source}" CONTENT "${windows_text}" @ONLY)
+    sueve_add_normal_compile_target(sueve_test_compile_windows "${windows_source}")
+    sueve_add_normal_compile_target(sueve_test_compile_windows_lean "${windows_source}")
+    target_compile_definitions(sueve_test_compile_windows_lean PRIVATE WIN32_LEAN_AND_MEAN)
+endif()
