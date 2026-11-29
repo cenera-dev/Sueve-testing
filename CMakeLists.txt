@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.24)
 project(sueve VERSION 0.1.0 LANGUAGES CXX)
 
 option(SUEVE_BUILD_SHARED "Build sueve as a shared library" OFF)
-option(SUEVE_BUILD_TESTS  "Build the sueve self-tests"     ON)
+option(SUEVE_BUILD_TESTS  "Build the sueve self-tests"     ${PROJECT_IS_TOP_LEVEL})
 option(SUEVE_EXCEPTIONS   "Build sueve with exceptions and RTTI" ON)
 
 set(CMAKE_CXX_EXTENSIONS OFF)
