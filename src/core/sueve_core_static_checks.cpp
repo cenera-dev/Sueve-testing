@@ -107,6 +107,8 @@ static_assert(PRINT_RULE<const void*> == PrintRule::POINTER);
 static_assert(PRINT_RULE<const unsigned char*> == PrintRule::POINTER);
 static_assert(PRINT_RULE<const wchar_t*> == PrintRule::POINTER);
 static_assert(PRINT_RULE<void (*)()> == PrintRule::POINTER);
+static_assert(PRINT_RULE<void()> == PrintRule::POINTER);
+static_assert(PRINT_RULE<int(int) noexcept> == PrintRule::POINTER);
 static_assert(PRINT_RULE<std::nullptr_t> == PrintRule::POINTER);
 
 static_assert(PRINT_RULE<float> == PrintRule::FLOATING);

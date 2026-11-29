@@ -113,7 +113,8 @@ template <typename T>
 concept string_like = c_string<T> || char_string<T>;
 
 template <typename T>
-concept pointer_like = std::is_pointer_v<T> || std::is_null_pointer_v<T>;
+concept pointer_like =
+    std::is_pointer_v<T> || std::is_null_pointer_v<T> || std::is_function_v<T>;
 
 template <typename T>
 concept streamable =

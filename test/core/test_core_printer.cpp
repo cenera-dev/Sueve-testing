@@ -272,6 +272,20 @@ TEST(PrinterRuleTest, FunctionPointerPrintsTheAddress) {
   EXPECT_EQ(printed_value(&empty_function), expected_address(&empty_function));
 }
 
+int noexcept_function(int value) noexcept { return value; }
+
+void print_to(CustomEnum (* /*function*/)(), std::ostream& os) {
+  os << "custom";
+}
+CustomEnum function_with_print_to() { return CustomEnum::VALUE; }
+
+TEST(PrinterRuleTest, FunctionPrintsAsAPointer) {
+  EXPECT_EQ(printed_value(empty_function), expected_address(&empty_function));
+  EXPECT_EQ(printed_value(noexcept_function),
+            expected_address(&noexcept_function));
+  EXPECT_EQ(printed_value(function_with_print_to), "custom");
+}
+
 TEST(PrinterRuleTest, NullPointersPrintNullptr) {
   const int* object = nullptr;
   void (*function)() = nullptr;
