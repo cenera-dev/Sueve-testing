@@ -339,6 +339,25 @@ TEST(RunnerOrderTest, SeedZeroWithShuffleAndAPropertyChoosesASeed) {
   EXPECT_NE(data.run_info.seed, 0U);
 }
 
+std::vector<TestCase> three_suites_with_a_property() {
+  std::vector<TestCase> tests = three_suites();
+  tests[4].kind = sueve::Kind::PROPERTY;
+  return tests;
+}
+
+// The expected order comes from tests without a property: a rule that a
+// property changes would change both orders.
+TEST(RunnerOrderTest, ShuffleWithAPropertyUsesTheChosenSeedInRunInfo) {
+  const RunConfig config{.repeat = 2, .shuffle = true};
+  const Run first = run(three_suites_with_a_property(), config);
+  const Run second = run(three_suites_with_a_property(), config);
+  const std::uint64_t seed = first.data.run_info.seed;
+  EXPECT_NE(seed, second.data.run_info.seed);
+  EXPECT_EQ(
+      started_names(first),
+      started(three_suites(), {.repeat = 2, .shuffle = true, .seed = seed}));
+}
+
 TEST(RunnerOrderTest, APropertyThatIsNotTheFirstTestOfItsSuiteChoosesASeed) {
   TestCase property = make_test("A", "2");
   property.kind = sueve::Kind::PROPERTY;
