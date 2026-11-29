@@ -113,8 +113,9 @@ static_assert(PRINT_RULE<int> == PrintRule::STREAM);
 static_assert(PRINT_RULE<std::int64_t> == PrintRule::STREAM);
 static_assert(PRINT_RULE<StreamOnly> == PrintRule::STREAM);
 
-static_assert(PRINT_RULE<std::optional<int>> == PrintRule::OPTIONAL);
-static_assert(PRINT_RULE<std::optional<std::string>> == PrintRule::OPTIONAL);
+static_assert(PRINT_RULE<std::optional<int>> == PrintRule::OPTIONAL_VALUE);
+static_assert(PRINT_RULE<std::optional<std::string>> ==
+              PrintRule::OPTIONAL_VALUE);
 
 static_assert(PRINT_RULE<std::pair<int, char>> == PrintRule::TUPLE);
 static_assert(PRINT_RULE<std::tuple<>> == PrintRule::TUPLE);

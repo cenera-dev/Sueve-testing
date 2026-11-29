@@ -36,7 +36,7 @@ enum class PrintRule : std::uint8_t {
   FLOATING,
   ENUMERATION,
   STREAM,
-  OPTIONAL,
+  OPTIONAL_VALUE,
   TUPLE,
   RANGE,
   FALLBACK,
@@ -133,7 +133,7 @@ constexpr PrintRule print_rule() {
   } else if constexpr (streamable<T>) {
     return PrintRule::STREAM;
   } else if constexpr (specialization_of<T, std::optional>) {
-    return PrintRule::OPTIONAL;
+    return PrintRule::OPTIONAL_VALUE;
   } else if constexpr (tuple_like<T>) {
     return PrintRule::TUPLE;
   } else if constexpr (std::ranges::range<const T>) {
@@ -272,7 +272,7 @@ void print_value(std::ostream& os, const T& value) {
     detail::print_enumeration(os, value);
   } else if constexpr (rule == PrintRule::STREAM) {
     os << value;
-  } else if constexpr (rule == PrintRule::OPTIONAL) {
+  } else if constexpr (rule == PrintRule::OPTIONAL_VALUE) {
     detail::print_optional(os, value);
   } else if constexpr (rule == PrintRule::TUPLE) {
     detail::print_tuple(os, value);
