@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <clocale>
 #include <locale>
 #include <ostream>
 #include <source_location>
@@ -185,14 +184,11 @@ class UserLetters final : public std::ctype<char> {
   char do_toupper(char /*letter*/) const override { return '$'; }
 };
 
-std::locale user_locale_facets() {
-  return {std::locale(std::locale(), new UserNumbers), new UserLetters};
-}
-
 class UserLocale {
  public:
-  explicit UserLocale(const std::locale& locale = user_locale_facets())
-      : _previous(std::locale::global(locale)) {}
+  UserLocale()
+      : _previous(std::locale::global(std::locale(
+            std::locale(std::locale(), new UserNumbers), new UserLetters))) {}
   UserLocale(const UserLocale&) = delete;
   UserLocale& operator=(const UserLocale&) = delete;
   ~UserLocale() { std::locale::global(_previous); }
@@ -246,27 +242,6 @@ TEST(UnitCompareLocale, KeepsTheOtherFacetsOfTheLocale) {
   const UserLocale user_locale;
   EXPECT_EQ(sueve::detail::printed_value(Price{12345}), "$12345");
   EXPECT_EQ(text_of(Message() << Price{12345}), "$12345");
-}
-
-bool has_locale(const char* name) {
-  const std::string previous = std::setlocale(LC_ALL, nullptr);
-  const bool found = std::setlocale(LC_ALL, name) != nullptr;
-  std::setlocale(LC_ALL, previous.c_str());
-  return found;
-}
-
-// Not all machines have a locale with a name, and a skipped test would stop the
-// count script.
-TEST(UnitCompareLocale, ALocaleWithSomeClassicFacetsHasClassicNumbers) {
-  const char* const german = "de-DE";
-  if (has_locale(german)) {
-    const UserLocale user_locale(std::locale(
-        std::locale(german), std::locale::classic(), std::locale::time));
-    std::ostringstream os;
-    os << 12345;
-    EXPECT_EQ(os.str(), "12.345");
-    EXPECT_EQ(sueve::detail::printed_value(12345), "12345");
-  }
 }
 
 TEST(UnitCompareLocale, KeepsTheClassicLocale) {

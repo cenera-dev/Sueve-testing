@@ -17,3 +17,16 @@ if(SUEVE_EXCEPTIONS)
 else()
     sueve_add_tests(NOT_BUILT test_unit_lifecycle_exceptions.cpp)
 endif()
+
+# MinGW refuses the name of the locale.
+if(MSVC)
+    sueve_add_tests(
+        PUBLIC
+            test_unit_compare_named_locale.cpp
+    )
+else()
+    sueve_add_tests(
+        NOT_BUILT
+            test_unit_compare_named_locale.cpp
+    )
+endif()
