@@ -186,10 +186,8 @@ constexpr PrintRule print_rule_by_interface() {
 }
 
 template <typename T>
-constexpr PrintRule print_rule() {
-  if constexpr (adl::custom_printable<T>) {
-    return PrintRule::CUSTOM;
-  } else if constexpr (std::same_as<T, bool>) {
+constexpr PrintRule print_rule_by_type() {
+  if constexpr (std::same_as<T, bool>) {
     return PrintRule::BOOL;
   } else if constexpr (character<T>) {
     return PrintRule::CHARACTER;
@@ -209,8 +207,24 @@ constexpr PrintRule print_rule() {
 }
 
 template <typename T>
-inline constexpr PrintRule PRINT_RULE = print_rule<
-    std::conditional_t<std::is_array_v<T>, T, std::remove_cv_t<T>>>();
+concept volatile_class_or_union = std::is_volatile_v<T> && class_or_union<T>;
+
+template <typename T>
+using PrintRuleType =
+    std::conditional_t<std::is_array_v<T> || volatile_class_or_union<T>, T,
+                       std::remove_cv_t<T>>;
+
+template <typename T>
+constexpr PrintRule print_rule() {
+  if constexpr (adl::custom_printable<T>) {
+    return PrintRule::CUSTOM;
+  } else {
+    return detail::print_rule_by_type<PrintRuleType<T>>();
+  }
+}
+
+template <typename T>
+inline constexpr PrintRule PRINT_RULE = print_rule<T>();
 
 inline void print_bool(std::ostream& os, bool value) {
   os << (value ? "true" : "false");
@@ -336,7 +350,7 @@ void print_range(std::ostream& os, const T& range) {
 
 template <typename T>
 void print_fallback(std::ostream& os, const T& value) {
-  if constexpr (std::is_trivially_copyable_v<T>) {
+  if constexpr (std::is_trivially_copyable_v<T> && !std::is_volatile_v<T>) {
     print_object_bytes(os, std::as_bytes(std::span(std::addressof(value), 1)));
   } else {
     os << "<unprintable object>";

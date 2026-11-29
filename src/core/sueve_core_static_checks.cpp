@@ -147,6 +147,13 @@ static_assert(PRINT_RULE<std::vector<bool>> == PrintRule::RANGE);
 static_assert(PRINT_RULE<std::array<int, 3>> == PrintRule::RANGE);
 static_assert(PRINT_RULE<std::map<int, int>> == PrintRule::RANGE);
 
+static_assert(PRINT_RULE<volatile TriviallyCopyable> == PrintRule::FALLBACK);
+static_assert(PRINT_RULE<int TriviallyCopyable::* volatile> ==
+              PrintRule::FALLBACK);
+static_assert(PRINT_RULE<volatile std::string> == PrintRule::FALLBACK);
+static_assert(PRINT_RULE<volatile std::nullopt_t> == PrintRule::FALLBACK);
+static_assert(PRINT_RULE<volatile std::atomic<int>> == PrintRule::STREAM);
+static_assert(PRINT_RULE<volatile int> == PrintRule::STREAM);
 static_assert(PRINT_RULE<TriviallyCopyable> == PrintRule::FALLBACK);
 static_assert(PRINT_RULE<int TriviallyCopyable::*> == PrintRule::FALLBACK);
 static_assert(PRINT_RULE<NotTriviallyCopyable> == PrintRule::FALLBACK);

@@ -78,6 +78,11 @@ void print_to(const CustomStream& /*value*/, std::ostream& os) {
 enum class CustomEnum : std::uint8_t { VALUE };
 void print_to(CustomEnum /*value*/, std::ostream& os) { os << "custom"; }
 
+enum class ReferenceEnum : std::uint8_t { VALUE };
+void print_to(const ReferenceEnum& /*value*/, std::ostream& os) {
+  os << "custom";
+}
+
 struct CustomRange : std::vector<int> {};
 void print_to(const CustomRange& /*value*/, std::ostream& os) {
   os << "custom";
@@ -150,6 +155,23 @@ class WithFunction {
 
 template <typename Literal>
 using ArrayOf = std::remove_cvref_t<Literal>;
+
+struct VolatileCustom {};
+void print_to(const volatile VolatileCustom& /*value*/, std::ostream& os) {
+  os << "custom";
+}
+
+struct VolatileStreamed {};
+std::ostream& operator<<(std::ostream& os,
+                         const volatile VolatileStreamed& /*value*/) {
+  return os << "stream";
+}
+
+template <typename T>
+std::string printed_volatile() {
+  static volatile T value{};
+  return printed_value(value);
+}
 
 TEST(PrinterOrderTest, PrintToIsBeforeAllOtherRules) {
   const Pointee* pointer = nullptr;
@@ -423,6 +445,37 @@ TEST(PrinterRuleTest, OtherObjectsPrintTheirBytes) {
   const TriviallyCopyable object{.bytes = {0x0A, 0x1B}};
   EXPECT_EQ(printed_value(object), "<2-byte object 0A 1B>");
   EXPECT_EQ(printed_value(NotTriviallyCopyable{}), "<unprintable object>");
+}
+
+TEST(PrinterRuleTest, VolatileObjectPrintsAsUnprintable) {
+  const std::string text = "<unprintable object>";
+  EXPECT_EQ(printed_volatile<TriviallyCopyable>(), text);
+  EXPECT_EQ(printed_volatile<NotTriviallyCopyable>(), text);
+  EXPECT_EQ(printed_volatile<Custom>(), text);
+  EXPECT_EQ(printed_volatile<Streamed>(), text);
+  EXPECT_EQ(printed_volatile<std::string>(), text);
+  EXPECT_EQ(printed_volatile<std::optional<int>>(), text);
+  EXPECT_EQ((printed_volatile<std::pair<int, int>>()), text);
+  EXPECT_EQ(printed_volatile<std::vector<int>>(), text);
+  EXPECT_EQ(printed_volatile<int WithMember::*>(), text);
+}
+
+TEST(PrinterRuleTest, VolatileObjectUsesItsOwnRule) {
+  EXPECT_EQ(printed_volatile<VolatileCustom>(), "custom");
+  EXPECT_EQ(printed_volatile<VolatileStreamed>(), "stream");
+  EXPECT_EQ(printed_volatile<std::atomic<int>>(), "0");
+  EXPECT_EQ(printed_volatile<std::atomic<const char*>>(), "NULL");
+}
+
+TEST(PrinterRuleTest, VolatileScalarPrintsAsItsType) {
+  EXPECT_EQ(printed_volatile<int>(), "0");
+  EXPECT_EQ(printed_volatile<char>(), "'\\x00' (0)");
+  EXPECT_EQ(printed_volatile<double>(), "0");
+  EXPECT_EQ(printed_volatile<CustomEnum>(), "custom");
+  EXPECT_EQ(printed_value(ReferenceEnum::VALUE), "custom");
+  EXPECT_EQ(printed_volatile<ReferenceEnum>(), "0");
+  EXPECT_EQ(printed_volatile<int*>(), "(nullptr)");
+  EXPECT_EQ(printed_volatile<const char*>(), "NULL");
 }
 
 TEST(PrinterRuleTest, MemberPointersPrintAsObjects) {
