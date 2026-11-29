@@ -1,4 +1,7 @@
 #include <array>
+#include <iostream>
+#include <sstream>
+#include <streambuf>
 #include <string>
 #include <vector>
 
@@ -20,6 +23,9 @@ TEST(EntryPublicTarget, FailsInANestedRun) {
 
 int run_target(sueve_test::FakeHost& host,
                sueve_test::EventRecorder& recorder) {
+  if (in_nested_run) {
+    return -1;
+  }
   const std::array<sueve::Reporter*, 1> reporters{&recorder};
   in_nested_run = true;
   const int exit_code = sueve::run_all(
@@ -42,6 +48,45 @@ TEST(EntryPublicTest, NestedRunReportsToTheGivenHostAndReporter) {
           "failure Failed\nplanted",
           "test_end EntryPublicTarget.FailsInANestedRun FAILED",
           "suite_end EntryPublicTarget", "iteration_end 1", "run_end 1"}));
+}
+
+struct CommandLineRun {
+  sueve::InitStatus status = sueve::InitStatus::USAGE_ERROR;
+  int argc = 0;
+  int exit_code = 0;
+};
+
+bool ran_another_test = false;
+
+// The text goes to std::cout. A run without the filter would reach this
+// function again without end.
+CommandLineRun run_target_from_command_line() {
+  if (in_nested_run) {
+    ran_another_test = true;
+    return {};
+  }
+  std::string exe = "exe";
+  std::string filter = "--filter=EntryPublicTarget.*";
+  std::string extra = "extra";
+  std::array<char*, 4> argv{exe.data(), filter.data(), extra.data(), nullptr};
+  CommandLineRun run{.argc = 3};
+  const std::ostringstream text;
+  std::streambuf* const previous = std::cout.rdbuf(text.rdbuf());
+  run.status = sueve::init(run.argc, argv.data());
+  ran_another_test = false;
+  in_nested_run = true;
+  run.exit_code = sueve::run_all();
+  in_nested_run = false;
+  std::cout.rdbuf(previous);
+  return run;
+}
+
+TEST(EntryPublicTest, InitSelectsTheTestsOfRunAll) {
+  const CommandLineRun run = run_target_from_command_line();
+  EXPECT_EQ(run.status, sueve::InitStatus::READY);
+  EXPECT_EQ(run.argc, 2);
+  EXPECT_EQ(run.exit_code, 1);
+  EXPECT_FALSE(ran_another_test);
 }
 
 }  // namespace

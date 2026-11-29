@@ -7,7 +7,9 @@ sueve_add_tests(
     PRIVATE
         test_core_cli.cpp
         test_core_config.cpp
+        test_core_entry.cpp
         test_core_filter.cpp
+        test_core_registry.cpp
     HEADERS
         test_core_event_recorder.hpp
         test_core_fake_host.hpp

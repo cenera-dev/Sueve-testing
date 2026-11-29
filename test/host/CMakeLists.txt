@@ -2,6 +2,8 @@ if(WIN32)
     sueve_add_tests(
         PUBLIC
             test_host_windows.cpp
+        PRIVATE
+            test_host_environment.cpp
         NOT_BUILT
             test_host_std_platform.cpp
     )
@@ -10,6 +12,7 @@ else()
         PRIVATE
             test_host_std_platform.cpp
         NOT_BUILT
+            test_host_environment.cpp
             test_host_windows.cpp
     )
 endif()
