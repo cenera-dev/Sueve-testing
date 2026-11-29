@@ -1,7 +1,9 @@
 #include <array>
 #include <atomic>
 #include <bit>
+#include <cfenv>
 #include <cmath>
+#include <concepts>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -264,6 +266,37 @@ TEST(UnitCompareNan, TheBitTestFindsEachPattern) {
   EXPECT_FALSE(sueve::detail::is_nan(FLOAT_INFINITY));
   EXPECT_FALSE(sueve::detail::is_nan(-DOUBLE_INFINITY));
   EXPECT_FALSE(sueve::detail::is_nan(0.0L));
+}
+
+template <typename Comparison>
+bool raises_invalid(const Comparison& comparison) {
+  std::feclearexcept(FE_INVALID);
+  [[maybe_unused]] const volatile bool result = comparison();
+  return std::fetestexcept(FE_INVALID) != 0;
+}
+
+template <std::floating_point Float>
+bool check_compares(Float a, Float b) {
+  const volatile Float runtime_a = a;
+  const volatile Float runtime_b = b;
+  return raises_invalid([&] {
+    return sueve::detail::values_compare<sueve::detail::Comparison::LT, Float,
+                                         Float>(static_cast<Float>(runtime_a),
+                                                static_cast<Float>(runtime_b));
+  });
+}
+
+// An ordered comparison with NaN raises FE_INVALID, also without fast math, so
+// the flag shows a lost NaN test. Clang can use a comparison that raises
+// nothing.
+TEST(UnitCompareNan, TheBitTestComesBeforeTheOperator) {
+  const volatile float nan = FLOAT_NAN;
+  if (raises_invalid([&] { return nan < 1.0F; })) {
+    EXPECT_FALSE(check_compares(FLOAT_NAN, 1.0F));
+    EXPECT_FALSE(check_compares(1.0F, FLOAT_NAN));
+    EXPECT_FALSE(check_compares(DOUBLE_NAN, 1.0));
+    EXPECT_FALSE(check_compares(1.0, DOUBLE_NAN));
+  }
 }
 
 struct AlwaysEqual {
