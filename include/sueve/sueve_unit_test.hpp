@@ -66,8 +66,10 @@ constexpr bool names_tear_down_hook() {
 }
 
 // Derives from the fixture, so protected suite hooks are found too.
-template <std::derived_from<Test> Fixture>
-class SuiteHookFinder : public Fixture {
+// MSVC with /permissive finds a name in the fixture first, so the parameter has
+// a reserved name and each name of a namespace is qualified.
+template <std::derived_from<Test> SueveDetailFixture>
+class SuiteHookFinder : public SueveDetailFixture {
  public:
   static constexpr ::sueve::SuiteHooks sueve_detail_hooks() {
     return {.set_up = sueve_detail_set_up_hook(),
@@ -76,7 +78,7 @@ class SuiteHookFinder : public Fixture {
 
  private:
   static constexpr ::sueve::HookFn sueve_detail_set_up_hook() {
-    if constexpr (names_set_up_hook<Fixture>()) {
+    if constexpr (::sueve::detail::names_set_up_hook<SueveDetailFixture>()) {
       static_assert(
           requires {
             &SuiteHookFinder::set_up_test_suite;
@@ -91,7 +93,7 @@ class SuiteHookFinder : public Fixture {
   }
 
   static constexpr ::sueve::HookFn sueve_detail_tear_down_hook() {
-    if constexpr (names_tear_down_hook<Fixture>()) {
+    if constexpr (::sueve::detail::names_tear_down_hook<SueveDetailFixture>()) {
       static_assert(
           requires {
             &SuiteHookFinder::tear_down_test_suite;
