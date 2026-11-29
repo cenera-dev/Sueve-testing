@@ -577,6 +577,25 @@ TEST(UnitCompareNear, IntegersAboveTheDoublePrecisionLoseDigits) {
                           static_cast<double>(limit + 1), 0.0));
 }
 
+TEST(UnitCompareFloatOperands, MayBeVolatile) {
+  const volatile float float_one = 1.0F;
+  const volatile double double_one = 1.0;
+  EXPECT_FLOAT_EQ(float_one, float_one);
+  EXPECT_DOUBLE_EQ(double_one, float_one);
+  EXPECT_NEAR(double_one, float_one, double_one);
+}
+
+TEST(UnitCompareFloatOperands, MayBeAConstantOutsideALambda) {
+  constexpr float float_one = 1.0F;
+  constexpr double double_one = 1.0;
+  const auto check = [] {
+    EXPECT_FLOAT_EQ(float_one, float_one);
+    EXPECT_DOUBLE_EQ(double_one, double_one);
+    EXPECT_NEAR(double_one, double_one, double_one);
+  };
+  check();
+}
+
 void fail_fatally() {
   sueve::report_failure(std::source_location::current(), true, "planted");
 }
