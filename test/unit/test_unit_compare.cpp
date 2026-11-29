@@ -139,6 +139,35 @@ TEST(UnitCompareOperators, EachCheckUsesItsOperator) {
   EXPECT_EQ(checks_that_use(">="), "GE ");
 }
 
+struct ExplicitResult {
+  int value;
+
+  ExplicitBool operator==(const ExplicitResult& other) const {
+    return ExplicitBool(value == other.value);
+  }
+  ExplicitBool operator!=(const ExplicitResult& other) const {
+    return ExplicitBool(value != other.value);
+  }
+  ExplicitBool operator<(const ExplicitResult& other) const {
+    return ExplicitBool(value < other.value);
+  }
+  ExplicitBool operator<=(const ExplicitResult& other) const {
+    return ExplicitBool(value <= other.value);
+  }
+  ExplicitBool operator>(const ExplicitResult& other) const {
+    return ExplicitBool(value > other.value);
+  }
+  ExplicitBool operator>=(const ExplicitResult& other) const {
+    return ExplicitBool(value >= other.value);
+  }
+};
+
+TEST(UnitCompareOperators, AcceptsAResultThatConvertsOnlyExplicitly) {
+  EXPECT_EQ(passing_checks(ExplicitResult{1}, ExplicitResult{1}), EQUAL);
+  EXPECT_EQ(passing_checks(ExplicitResult{1}, ExplicitResult{2}), LESS);
+  EXPECT_EQ(passing_checks(ExplicitResult{2}, ExplicitResult{1}), GREATER);
+}
+
 constexpr int ZERO = 0;
 constexpr int ONE = 1;
 

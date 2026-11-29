@@ -96,21 +96,33 @@ bool is_nan(const T& value) {
   }
 }
 
+// A result that converts to bool without a cast keeps that conversion: a cast
+// can select a different one.
+template <typename Result>
+bool comparison_passed(Result&& result) {
+  if constexpr (std::is_convertible_v<Result, bool>) {
+    return std::forward<Result>(result);
+  } else {
+    const bool passed(std::forward<Result>(result));
+    return passed;
+  }
+}
+
 template <Comparison C, typename A, typename B>
 bool operators_compare(const A& a, const B& b) {
   if constexpr (C == Comparison::EQ) {
-    return a == b;
+    return detail::comparison_passed(a == b);
   } else if constexpr (C == Comparison::NE) {
-    return a != b;
+    return detail::comparison_passed(a != b);
   } else if constexpr (C == Comparison::LT) {
-    return a < b;
+    return detail::comparison_passed(a < b);
   } else if constexpr (C == Comparison::LE) {
-    return a <= b;
+    return detail::comparison_passed(a <= b);
   } else if constexpr (C == Comparison::GT) {
-    return a > b;
+    return detail::comparison_passed(a > b);
   } else {
     static_assert(C == Comparison::GE);
-    return a >= b;
+    return detail::comparison_passed(a >= b);
   }
 }
 
