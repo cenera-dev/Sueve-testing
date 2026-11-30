@@ -2,6 +2,7 @@ sueve_add_module(sueve_report
     SOURCES
         sueve_report_environment.cpp
         sueve_report_json_text.cpp
+        sueve_report_results.cpp
         sueve_report_results_text.cpp
         sueve_report_utf8.cpp
     HEADERS

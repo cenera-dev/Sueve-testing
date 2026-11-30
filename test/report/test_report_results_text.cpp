@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <source_location>
 #include <string>
@@ -29,6 +30,11 @@ using sueve::detail::JsonText;
 using sueve::detail::MessageLevel;
 using sueve::detail::results_text;
 using sueve::detail::RunResults;
+using sueve::detail::stored_failure;
+using sueve::detail::stored_result;
+using sueve::detail::StoredFailure;
+using sueve::detail::StoredResult;
+using sueve::detail::StoredSkip;
 
 constexpr std::int64_t LARGEST_INTEGER =
     std::numeric_limits<std::int64_t>::max();
@@ -83,9 +89,15 @@ std::string text_of(const Expected& expected) {
                  expected.iterations});
 }
 
-std::string text_of_results(std::vector<TestResult> results) {
+std::string text_of_results(std::vector<StoredResult> results) {
   return results_text(
       RunResults{.iterations = {{.number = 1, .results = std::move(results)}}});
+}
+
+std::string text_of_results(const std::vector<TestResult>& results) {
+  std::vector<StoredResult> stored;
+  std::ranges::transform(results, std::back_inserter(stored), stored_result);
+  return text_of_results(std::move(stored));
 }
 
 std::string expected_results(std::string_view results) {
@@ -95,7 +107,7 @@ std::string expected_results(std::string_view results) {
 }
 
 void expect_result(const TestResult& result, std::string_view expected) {
-  EXPECT_EQ(text_of_results({result}), expected_results(expected));
+  EXPECT_EQ(text_of_results(std::vector{result}), expected_results(expected));
 }
 
 TestCase case_of(Kind kind) {
@@ -243,7 +255,7 @@ TEST(ResultsTextTest, ResultHasTheLocationOfItsTestCase) {
       joined({SCHEMA_AND_STATE, NO_EXIT_CODE, NO_ENVIRONMENT, NO_RUN,
               NO_MESSAGES, NO_RUN_LEVEL_FAILURES,
               "'iterations':[{'number':1,'duration_ns':0,'results':["});
-  EXPECT_EQ(text_of_results({{.test_case = &test_case}}),
+  EXPECT_EQ(text_of_results(std::vector{TestResult{.test_case = &test_case}}),
             before_results +
                 joined({"{'kind':'unit','suite':'Suite','name':'Name',", PASSED,
                         "'file':"}) +
@@ -295,6 +307,36 @@ TEST(ResultsTextTest, SkipOfAFailedResultIsNull) {
   expect_unit_result({.status = TestStatus::FAILED, .skip_reason = "why"},
                      {"'status':'failed',", NO_LOCATION_AND_DURATION,
                       NO_FAILURES, NO_SKIP, NO_ARTIFACTS, NO_PAYLOAD});
+}
+
+TEST(ResultsTextTest, StoredResultsOwnTheirTexts) {
+  std::string suite = "S";
+  std::string name = "N";
+  std::string file = "f.cpp";
+  std::string skip_file = "s.cpp";
+  const TestCase test_case{.suite = suite, .name = name};
+  const StoredResult result = stored_result({.test_case = &test_case,
+                                             .status = TestStatus::SKIPPED,
+                                             .failures = {{.file = file}},
+                                             .skip_file = skip_file});
+  const StoredFailure failure = stored_failure({.file = file});
+  for (std::string* text : {&suite, &name, &file, &skip_file}) {
+    std::ranges::fill(*text, 'x');
+  }
+  EXPECT_EQ(result.suite, "S");
+  EXPECT_EQ(result.name, "N");
+  EXPECT_EQ(result.failures.at(0).file, "f.cpp");
+  EXPECT_EQ(result.skip.value_or(StoredSkip{}).file, "s.cpp");
+  EXPECT_EQ(failure.file, "f.cpp");
+}
+
+TEST(ResultsTextTest, StoredFailureHasEachValue) {
+  const StoredFailure failure = stored_failure(
+      {.file = "f.cpp", .line = 4, .fatal = true, .message = "m"});
+  EXPECT_EQ(failure.file, "f.cpp");
+  EXPECT_EQ(failure.line, 4U);
+  EXPECT_TRUE(failure.fatal);
+  EXPECT_EQ(failure.message, "m");
 }
 
 TEST(ResultsTextTest, ArtifactsHavePathAndLabelInOrder) {
@@ -375,7 +417,8 @@ TEST(ResultsTextTest, ResultsOfAnIterationKeepTheirOrder) {
   const std::string after_name =
       joined({PASSED, NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
               NO_ARTIFACTS, NO_PAYLOAD});
-  EXPECT_EQ(text_of_results({{.test_case = &first}, {.test_case = &second}}),
+  EXPECT_EQ(text_of_results(std::vector{TestResult{.test_case = &first},
+                                        TestResult{.test_case = &second}}),
             expected_results(joined(
                 {"{'kind':'unit','suite':'S','name':'A',", after_name,
                  ",{'kind':'unit','suite':'S','name':'B',", after_name})));

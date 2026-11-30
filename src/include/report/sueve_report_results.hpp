@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "sueve/sueve_core_events.hpp"
+#include "sueve/sueve_core_test_case.hpp"
 
 namespace sueve::detail {
 
@@ -33,20 +34,53 @@ struct RunMessage {
   std::string text;
 };
 
+// A test can unload the module that has the texts of a TestResult or a
+// Failure, so the results own a copy of each text.
+struct StoredFailure {
+  std::string file;
+  std::uint_least32_t line = 0;
+  bool fatal = false;
+  std::string message;
+};
+
+struct StoredSkip {
+  std::string reason;
+  std::string file;
+  std::uint_least32_t line = 0;
+};
+
+struct StoredResult {
+  Kind kind = Kind::UNIT;
+  std::string suite;
+  std::string name;
+  TestStatus status = TestStatus::PASSED;
+  std::string file;
+  std::uint_least32_t line = 0;
+  std::int64_t duration_ns = 0;
+  std::vector<StoredFailure> failures;
+  std::optional<StoredSkip> skip;
+  std::vector<Artifact> artifacts;
+  std::optional<BenchResult> bench;
+  std::optional<PropertyResult> property;
+};
+
+[[nodiscard]] StoredFailure stored_failure(const Failure& failure);
+
+// The result must have a test case.
+[[nodiscard]] StoredResult stored_result(const TestResult& result);
+
 struct IterationResults {
   int number = 1;
   std::int64_t duration_ns = 0;
-  std::vector<TestResult> results;
+  std::vector<StoredResult> results;
 };
 
-// Each result needs a test case. The test cases and the file names of the
-// failures and skips are not copies, so they must live longer.
 struct RunResults {
   int exit_code = 0;
   BuildEnvironment environment;
   RunSettings run;
   std::vector<RunMessage> messages;
-  std::vector<Failure> run_level_failures;
+  std::vector<StoredFailure> run_level_failures;
   std::vector<IterationResults> iterations;
 };
 

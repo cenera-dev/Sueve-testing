@@ -66,7 +66,7 @@ void write_optional(JsonText& json, std::optional<bool> value) {
   }
 }
 
-void write_failure(JsonText& json, const Failure& failure) {
+void write_failure(JsonText& json, const StoredFailure& failure) {
   json.begin_object();
   json.key("file").string(failure.file);
   json.key("line").integer(failure.line);
@@ -75,15 +75,15 @@ void write_failure(JsonText& json, const Failure& failure) {
   json.end_object();
 }
 
-void write_skip(JsonText& json, const TestResult& result) {
-  if (result.status != TestStatus::SKIPPED) {
+void write_skip(JsonText& json, const std::optional<StoredSkip>& skip) {
+  if (!skip.has_value()) {
     json.null();
     return;
   }
   json.begin_object();
-  json.key("reason").string(result.skip_reason);
-  json.key("file").string(result.skip_file);
-  json.key("line").integer(result.skip_line);
+  json.key("reason").string(skip->reason);
+  json.key("file").string(skip->file);
+  json.key("line").integer(skip->line);
   json.end_object();
 }
 
@@ -138,7 +138,7 @@ void write_property(JsonText& json, const PropertyResult& property) {
   json.end_object();
 }
 
-void write_payload(JsonText& json, const TestResult& result) {
+void write_payload(JsonText& json, const StoredResult& result) {
   if (result.bench.has_value()) {
     write_bench(json, *result.bench);
   } else if (result.property.has_value()) {
@@ -148,18 +148,17 @@ void write_payload(JsonText& json, const TestResult& result) {
   }
 }
 
-void write_result(JsonText& json, const TestResult& result) {
-  const TestCase& test_case = *result.test_case;
+void write_result(JsonText& json, const StoredResult& result) {
   json.begin_object();
-  json.key("kind").string(name_in(KIND_NAMES, test_case.kind));
-  json.key("suite").string(test_case.suite);
-  json.key("name").string(test_case.name);
+  json.key("kind").string(name_in(KIND_NAMES, result.kind));
+  json.key("suite").string(result.suite);
+  json.key("name").string(result.name);
   json.key("status").string(name_in(STATUS_NAMES, result.status));
-  json.key("file").string(test_case.location.file_name());
-  json.key("line").integer(test_case.location.line());
+  json.key("file").string(result.file);
+  json.key("line").integer(result.line);
   json.key("duration_ns").integer(result.duration_ns);
   write_list(json.key("failures"), result.failures, write_failure);
-  write_skip(json.key("skip"), result);
+  write_skip(json.key("skip"), result.skip);
   write_list(json.key("artifacts"), result.artifacts, write_artifact);
   write_payload(json.key("payload"), result);
   json.end_object();
