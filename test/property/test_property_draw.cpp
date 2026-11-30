@@ -1,0 +1,294 @@
+#include <algorithm>
+#include <cfenv>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <random>
+#include <vector>
+
+#include "property/sueve_property_choices.hpp"
+#include "property/sueve_property_draw.hpp"
+#include "property/test_property_engine.hpp"
+#include "sueve/sueve_unit.hpp"
+
+namespace {
+
+using sueve::detail::Choices;
+using sueve::detail::ChoiceStream;
+using sueve::detail::draw_boolean;
+using sueve::detail::draw_real;
+using sueve::detail::draw_signed;
+using sueve::detail::draw_size;
+using sueve::detail::draw_unsigned;
+using sueve_test::engine_with;
+
+constexpr std::int64_t LOWEST = std::numeric_limits<std::int64_t>::min();
+constexpr std::int64_t HIGHEST = std::numeric_limits<std::int64_t>::max();
+constexpr std::uint64_t LARGEST = std::numeric_limits<std::uint64_t>::max();
+constexpr double MAX_REAL = std::numeric_limits<double>::max();
+constexpr double TINY = std::numeric_limits<double>::denorm_min();
+constexpr std::uint64_t REAL_STEPS = std::uint64_t{1} << 53U;
+
+std::int64_t signed_of(std::uint64_t choice, std::int64_t low,
+                       std::int64_t high) {
+  ChoiceStream choices(Choices{choice});
+  return draw_signed(choices, low, high);
+}
+
+std::uint64_t largest_choice_of_signed(std::int64_t low, std::int64_t high) {
+  ChoiceStream choices(Choices{LARGEST});
+  draw_signed(choices, low, high);
+  return choices.recorded().at(0);
+}
+
+// A draw that permits too many choices must fail the test, not fill the memory.
+std::vector<std::int64_t> each_signed(std::int64_t low, std::int64_t high) {
+  const std::uint64_t largest =
+      std::min(largest_choice_of_signed(low, high), std::uint64_t{20});
+  std::vector<std::int64_t> values;
+  for (std::uint64_t choice = 0; choice <= largest; ++choice) {
+    values.push_back(signed_of(choice, low, high));
+  }
+  return values;
+}
+
+std::uint64_t unsigned_of(std::uint64_t choice, std::uint64_t low,
+                          std::uint64_t high) {
+  ChoiceStream choices(Choices{choice});
+  return draw_unsigned(choices, low, high);
+}
+
+double real_of(std::uint64_t choice, double low, double high) {
+  ChoiceStream choices(Choices{choice});
+  return draw_real(choices, low, high);
+}
+
+std::uint64_t largest_choice_of_real(double low, double high) {
+  ChoiceStream choices(Choices{LARGEST});
+  draw_real(choices, low, high);
+  return choices.recorded().at(0);
+}
+
+void expect_positive_zero(double value) {
+  EXPECT_EQ(value, 0.0);
+  EXPECT_FALSE(std::signbit(value));
+}
+
+using Values = std::vector<std::int64_t>;
+
+TEST(PropertyDrawTest, BooleanUsesAllChoices) {
+  ChoiceStream choices(Choices{0, 1, LARGEST});
+  EXPECT_FALSE(draw_boolean(choices));
+  EXPECT_TRUE(draw_boolean(choices));
+  EXPECT_TRUE(draw_boolean(choices));
+  EXPECT_EQ(choices.recorded(), (Choices{0, 1, 1}));
+}
+
+TEST(PropertyDrawTest, SizeIsTheChoice) {
+  constexpr std::size_t max_size = std::numeric_limits<std::size_t>::max();
+  ChoiceStream choices(Choices{0, 32, 33, LARGEST, 7});
+  EXPECT_EQ(draw_size(choices, 32), 0U);
+  EXPECT_EQ(draw_size(choices, 32), 32U);
+  EXPECT_EQ(draw_size(choices, 32), 32U);
+  EXPECT_EQ(draw_size(choices, max_size), max_size);
+  EXPECT_EQ(draw_size(choices, 0), 0U);
+  EXPECT_EQ(choices.recorded(), (Choices{0, 32, 32, max_size, 0}));
+}
+
+TEST(PropertyDrawTest, SignedStartsAtZero) {
+  EXPECT_EQ(each_signed(-2, 2), (Values{0, 1, -1, 2, -2}));
+}
+
+TEST(PropertyDrawTest, SignedContinuesOnTheLongerSide) {
+  EXPECT_EQ(each_signed(-2, 5), (Values{0, 1, -1, 2, -2, 3, 4, 5}));
+  EXPECT_EQ(each_signed(-5, 2), (Values{0, 1, -1, 2, -2, -3, -4, -5}));
+}
+
+TEST(PropertyDrawTest, SignedWithoutZeroStartsAtTheBoundNearestToZero) {
+  EXPECT_EQ(each_signed(5, 8), (Values{5, 6, 7, 8}));
+  EXPECT_EQ(each_signed(-8, -5), (Values{-5, -6, -7, -8}));
+}
+
+TEST(PropertyDrawTest, SignedWithZeroAsABound) {
+  EXPECT_EQ(each_signed(0, 2), (Values{0, 1, 2}));
+  EXPECT_EQ(each_signed(-2, 0), (Values{0, -1, -2}));
+}
+
+TEST(PropertyDrawTest, SignedWithOneValue) {
+  EXPECT_EQ(each_signed(0, 0), Values{0});
+  EXPECT_EQ(each_signed(LOWEST, LOWEST), Values{LOWEST});
+  EXPECT_EQ(each_signed(HIGHEST, HIGHEST), Values{HIGHEST});
+}
+
+TEST(PropertyDrawTest, SignedWithTheFullRange) {
+  EXPECT_EQ(largest_choice_of_signed(LOWEST, HIGHEST), LARGEST);
+  EXPECT_EQ(signed_of(0, LOWEST, HIGHEST), 0);
+  EXPECT_EQ(signed_of(1, LOWEST, HIGHEST), 1);
+  EXPECT_EQ(signed_of(LARGEST - 2, LOWEST, HIGHEST), HIGHEST);
+  EXPECT_EQ(signed_of(LARGEST - 1, LOWEST, HIGHEST), -HIGHEST);
+  EXPECT_EQ(signed_of(LARGEST, LOWEST, HIGHEST), LOWEST);
+}
+
+TEST(PropertyDrawTest, SignedAtTheEndsOfTheType) {
+  EXPECT_EQ(signed_of(LARGEST, LOWEST, 0), LOWEST);
+  EXPECT_EQ(signed_of(LARGEST, 0, HIGHEST), HIGHEST);
+  EXPECT_EQ(signed_of(LARGEST, LOWEST, 1), LOWEST);
+  EXPECT_EQ(signed_of(LARGEST, -1, HIGHEST), HIGHEST);
+  EXPECT_EQ(each_signed(LOWEST, LOWEST + 2),
+            (Values{LOWEST + 2, LOWEST + 1, LOWEST}));
+  EXPECT_EQ(each_signed(HIGHEST - 2, HIGHEST),
+            (Values{HIGHEST - 2, HIGHEST - 1, HIGHEST}));
+}
+
+TEST(PropertyDrawTest, UnsignedStartsAtTheLowBound) {
+  EXPECT_EQ(unsigned_of(0, 5, 8), 5U);
+  EXPECT_EQ(unsigned_of(1, 5, 8), 6U);
+  EXPECT_EQ(unsigned_of(LARGEST, 5, 8), 8U);
+}
+
+TEST(PropertyDrawTest, UnsignedAtTheEndsOfTheType) {
+  EXPECT_EQ(unsigned_of(0, 0, LARGEST), 0U);
+  EXPECT_EQ(unsigned_of(LARGEST, 0, LARGEST), LARGEST);
+  EXPECT_EQ(unsigned_of(LARGEST, LARGEST, LARGEST), LARGEST);
+  EXPECT_EQ(unsigned_of(0, LARGEST - 1, LARGEST), LARGEST - 1);
+}
+
+TEST(PropertyDrawTest, EachDrawMakesOneChoice) {
+  std::mt19937_64 engine = engine_with(7);
+  ChoiceStream choices(engine);
+  draw_boolean(choices);
+  draw_size(choices, 0);
+  draw_signed(choices, 3, 3);
+  draw_unsigned(choices, 3, 3);
+  draw_real(choices, 3.0, 3.0);
+  draw_real(choices, -1.0, 1.0);
+  EXPECT_EQ(choices.recorded().size(), 6U);
+}
+
+TEST(PropertyDrawTest, RealStartsAtTheValueNearestToZero) {
+  EXPECT_EQ(real_of(0, 1.5, 2.5), 1.5);
+  EXPECT_EQ(real_of(0, -2.5, -1.5), -1.5);
+  expect_positive_zero(real_of(0, -2.5, 1.5));
+  expect_positive_zero(real_of(0, 0.0, 1.5));
+  expect_positive_zero(real_of(0, -2.5, 0.0));
+}
+
+TEST(PropertyDrawTest, RealZeroHasNoSign) {
+  expect_positive_zero(real_of(0, -0.0, 1.5));
+  expect_positive_zero(real_of(0, -2.5, -0.0));
+  expect_positive_zero(real_of(0, -0.0, -0.0));
+  expect_positive_zero(real_of(0, -0.0, 0.0));
+}
+
+TEST(PropertyDrawTest, RealReachesBothBounds) {
+  ASSERT_NE(0.8 + (2.9 - 0.8), 2.9);
+  EXPECT_EQ(real_of(REAL_STEPS, 0.8, 2.9), 2.9);
+  EXPECT_EQ(real_of(REAL_STEPS, 0.1, 0.7), 0.7);
+  EXPECT_EQ(real_of(REAL_STEPS, -0.7, -0.1), -0.7);
+  EXPECT_EQ(real_of(REAL_STEPS, 0.0, 0.1), 0.1);
+  EXPECT_EQ(real_of(REAL_STEPS - 1, -0.1, 0.1), 0.1);
+  EXPECT_EQ(real_of(REAL_STEPS, -0.1, 0.1), -0.1);
+  EXPECT_EQ(real_of(REAL_STEPS, -0.1, 0.7), 0.7);
+  EXPECT_EQ(real_of(REAL_STEPS, -0.7, 0.1), -0.7);
+}
+
+TEST(PropertyDrawTest, RealHasEqualSteps) {
+  EXPECT_EQ(real_of(REAL_STEPS / 4, 8.0, 12.0), 9.0);
+  EXPECT_EQ(real_of(REAL_STEPS / 4, -12.0, -8.0), -9.0);
+  EXPECT_EQ(real_of(1, 0.0, 1.0), 1.0 / static_cast<double>(REAL_STEPS));
+  EXPECT_EQ(real_of(1, -1.0, 0.0), -1.0 / static_cast<double>(REAL_STEPS));
+}
+
+TEST(PropertyDrawTest, RealDividesTheStepsByTheLengthOfEachSide) {
+  EXPECT_EQ(real_of(1, -3.0, 1.0), 4.0 / static_cast<double>(REAL_STEPS));
+  EXPECT_EQ(real_of(2, -3.0, 1.0), -4.0 / static_cast<double>(REAL_STEPS));
+  EXPECT_EQ(real_of(REAL_STEPS / 2, -3.0, 1.0), -1.0);
+  EXPECT_EQ(real_of((REAL_STEPS / 2) - 1, -1.0, 3.0), 1.0);
+}
+
+TEST(PropertyDrawTest, RealReachesAShortSide) {
+  EXPECT_EQ(real_of(1, -1.0, TINY), TINY);
+  EXPECT_EQ(real_of(2, -TINY, 1.0), -TINY);
+  EXPECT_EQ(real_of(2, -TINY, MAX_REAL), -TINY);
+}
+
+TEST(PropertyDrawTest, RealWithTheFullRange) {
+  expect_positive_zero(real_of(0, -MAX_REAL, MAX_REAL));
+  EXPECT_EQ(real_of(REAL_STEPS - 1, -MAX_REAL, MAX_REAL), MAX_REAL);
+  EXPECT_EQ(real_of(REAL_STEPS, -MAX_REAL, MAX_REAL), -MAX_REAL);
+}
+
+TEST(PropertyDrawTest, RealWithOneValueHasOneChoice) {
+  EXPECT_EQ(largest_choice_of_real(1.5, 1.5), 0U);
+  EXPECT_EQ(largest_choice_of_real(-0.0, 0.0), 0U);
+  EXPECT_EQ(real_of(LARGEST, 1.5, 1.5), 1.5);
+  EXPECT_EQ(real_of(LARGEST, -MAX_REAL, -MAX_REAL), -MAX_REAL);
+}
+
+TEST(PropertyDrawTest, RealHasTheSameNumberOfChoicesForEachOtherRange) {
+  EXPECT_EQ(largest_choice_of_real(0.0, 1.0), REAL_STEPS);
+  EXPECT_EQ(largest_choice_of_real(-1.0, 0.0), REAL_STEPS);
+  EXPECT_EQ(largest_choice_of_real(-0.3, 0.7), REAL_STEPS);
+}
+
+void expect_in_range(double low, double high) {
+  std::mt19937_64 engine = engine_with(7);
+  ChoiceStream choices(engine);
+  for (int draw = 0; draw < 1000; ++draw) {
+    const double value = draw_real(choices, low, high);
+    ASSERT_GE(value, low);
+    ASSERT_LE(value, high);
+  }
+}
+
+TEST(PropertyDrawTest, RealIsFiniteAndInTheRange) {
+  expect_in_range(-MAX_REAL, MAX_REAL);
+  expect_in_range(MAX_REAL / 2, MAX_REAL);
+  expect_in_range(-MAX_REAL, 1.0);
+  expect_in_range(-TINY, TINY);
+  expect_in_range(1.0, std::nextafter(1.0, 2.0));
+}
+
+class RoundingUp {
+ public:
+  RoundingUp() { std::fesetround(FE_UPWARD); }
+  ~RoundingUp() { std::fesetround(_previous); }
+  RoundingUp(const RoundingUp&) = delete;
+  RoundingUp& operator=(const RoundingUp&) = delete;
+
+ private:
+  int _previous = std::fegetround();
+};
+
+TEST(PropertyDrawTest, RealStaysInTheRangeWithAnotherRoundingMode) {
+  double value = 0;
+  {
+    const RoundingUp rounding_up;
+    value = real_of(REAL_STEPS - 1, 0.1, 0.7);
+  }
+  EXPECT_LE(value, 0.7);
+}
+
+// Calculated with another implementation of the engine and of the mapping.
+TEST(PropertyDrawTest, EngineGivesFixedIntegers) {
+  std::mt19937_64 engine = engine_with(7);
+  ChoiceStream choices(engine);
+  EXPECT_EQ(draw_signed(choices, -10, 10), 4);
+  EXPECT_EQ(draw_signed(choices, 5, 9), 7);
+  EXPECT_EQ(draw_signed(choices, -9, -5), -9);
+  EXPECT_EQ(draw_signed(choices, -3, 1000), 382);
+  EXPECT_EQ(draw_signed(choices, LOWEST, HIGHEST), -8307587821880615459);
+}
+
+TEST(PropertyDrawTest, EngineGivesFixedReals) {
+  std::mt19937_64 engine = engine_with(7);
+  ChoiceStream choices(engine);
+  EXPECT_EQ(draw_real(choices, 0.0, 1.0), 0x1.f6531eb66d9a7p-1);
+  EXPECT_EQ(draw_real(choices, -1.0, 1.0), -0x1.59d51e8d30588p-3);
+  EXPECT_EQ(draw_real(choices, 1.5, 2.5), 0x1.f6e609034b3e7p+0);
+  EXPECT_EQ(draw_real(choices, -3.0, 0.1), -0x1.e0dd451e59b4ap+0);
+  EXPECT_EQ(draw_real(choices, -MAX_REAL, MAX_REAL), -0x1.a95d201fdd96bp+1023);
+}
+
+}  // namespace
