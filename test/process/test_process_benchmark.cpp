@@ -3,6 +3,8 @@
 
 TEST(ProcessTest, Passes) { SUCCEED(); }
 
+#undef NDEBUG
+
 BENCHMARK(ProcessTest, Measures) {
   int value = 0;
   while (bench.keep_running()) {

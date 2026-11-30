@@ -17,6 +17,7 @@
 #include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_exceptions.hpp"
 #include "core/sueve_core_filter.hpp"
+#include "core/sueve_core_ndebug.hpp"
 #include "sueve/sueve_core_context.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_run_config.hpp"
@@ -39,6 +40,9 @@ constexpr std::string_view NO_TESTS_WARNING =
     "No tests registered. Check that the test sources are linked into this "
     "executable.";
 constexpr std::string_view NO_BENCHMARKS_WARNING = "No benchmarks registered.";
+constexpr std::string_view WITHOUT_NDEBUG_WARNING =
+    "A benchmark is built without NDEBUG: its times can be longer than in a "
+    "release build.";
 constexpr std::string_view FAIL_FAST_REASON = "fail-fast";
 constexpr std::string_view SUITE_SET_UP_FAILED_MESSAGE =
     "Not run: set_up_test_suite() has a fatal failure.";
@@ -187,11 +191,22 @@ std::uint64_t random_seed() {
   return seed == 0 ? 1 : seed;
 }
 
+template <typename Predicate>
+bool any_test(const Plan& plan, Predicate predicate) {
+  return std::ranges::any_of(plan, [&predicate](const Suite& suite) {
+    return std::ranges::any_of(suite.tests, predicate);
+  });
+}
+
 bool has_property(const Plan& plan) {
-  return std::ranges::any_of(plan, [](const Suite& suite) {
-    return std::ranges::any_of(suite.tests, [](const TestCase* test_case) {
-      return test_case->kind == Kind::PROPERTY;
-    });
+  return any_test(plan, [](const TestCase* test_case) {
+    return test_case->kind == Kind::PROPERTY;
+  });
+}
+
+bool has_benchmark_without_ndebug(const Plan& plan) {
+  return any_test(plan, [](const TestCase* test_case) {
+    return recorded_ndebug(*test_case) == false;
   });
 }
 
@@ -232,6 +247,9 @@ class Runner {
     set_run_seed(_seed);
     const RunInfo info = run_info(plan);
     notify(_reporters, &Reporter::on_run_start, info);
+    if (_config.bench && has_benchmark_without_ndebug(plan)) {
+      notify(_reporters, &Reporter::on_warning, WITHOUT_NDEBUG_WARNING);
+    }
     report_run_level_failures();
     RunSummary summary;
     for (int index = 0; index < info.repeat && !_fail_fast_stopped; ++index) {

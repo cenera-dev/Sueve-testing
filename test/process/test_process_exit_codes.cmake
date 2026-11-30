@@ -51,6 +51,9 @@ check_process(bench_line PROBE sueve_process_benchmark EXIT 0
   ARGUMENTS --bench)
 check_process(bench_samples PROBE sueve_process_benchmark EXIT 0
   CONTAINS ", 7 x " ARGUMENTS --bench --bench-samples=7 --bench-time=1)
+check_process(bench_without_ndebug PROBE sueve_process_benchmark EXIT 0
+  CONTAINS "in a release build.\n[==========] Running 1 test"
+  ARGUMENTS --bench --bench-samples=5 --bench-time=1)
 check_process(bench_list PROBE sueve_process_benchmark EXIT 0
   CONTAINS "ProcessTest.Measures\n" LACKS "ProcessTest.Passes"
   ARGUMENTS --bench --list-tests)

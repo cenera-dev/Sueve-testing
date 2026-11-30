@@ -1,11 +1,13 @@
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <source_location>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "core/sueve_core_context_impl.hpp"
+#include "core/sueve_core_ndebug.hpp"
 #include "core/sueve_core_runner.hpp"
 #include "core/test_core_event_recorder.hpp"
 #include "core/test_core_fake_host.hpp"
@@ -128,6 +130,53 @@ TEST(RunnerBenchTest, WithoutBenchThereIsNoResultEvent) {
 TEST(RunnerBenchTest, ABenchmarkWithoutAResultSendsNoResultEvent) {
   EXPECT_EQ(run(one_benchmark(fail), {.bench = true}).events,
             events_of_one({"fatal_failure planted"}, "FAILED", "1"));
+}
+
+constexpr const char* NDEBUG_EVENT =
+    "warning A benchmark is built without NDEBUG: its times can be longer than "
+    "in a release build.";
+
+std::vector<TestCase> benchmarks_with_records() {
+  const std::vector<TestCase> tests{
+      make_test(Kind::BENCH, "RunnerBenchRecord", "Yes", pass),
+      make_test(Kind::BENCH, "RunnerBenchRecord", "No", pass),
+      make_test(Kind::BENCH, "RunnerBenchRecord", "NoToo", pass)};
+  sueve::detail::record_ndebug(tests[0], true);
+  sueve::detail::record_ndebug(tests[1], false);
+  sueve::detail::record_ndebug(tests[2], false);
+  return tests;
+}
+
+std::ptrdiff_t ndebug_warnings(const RunConfig& config) {
+  return std::ranges::count(run(benchmarks_with_records(), config).events,
+                            NDEBUG_EVENT);
+}
+
+TEST(RunnerBenchTest, ARunWithABenchmarkWithoutNdebugHasOneWarning) {
+  const Run result =
+      run(benchmarks_with_records(), {.repeat = 2, .bench = true});
+  EXPECT_EQ(std::ranges::count(result.events, NDEBUG_EVENT), 1);
+  ASSERT_GE(result.events.size(), 2U);
+  EXPECT_EQ(result.events[1], NDEBUG_EVENT);
+  EXPECT_EQ(result.exit_code, 0);
+}
+
+TEST(RunnerBenchTest, TheWarningNeedsBenchAndASelectedBenchmark) {
+  EXPECT_EQ(ndebug_warnings({.filter = "*.No", .bench = true}), 1);
+  EXPECT_EQ(ndebug_warnings({.filter = "*.Yes", .bench = true}), 0);
+  EXPECT_EQ(ndebug_warnings({}), 0);
+  EXPECT_EQ(ndebug_warnings({.list_tests = true, .bench = true}), 0);
+}
+
+class WarningReporter final : public sueve::Reporter {
+ public:
+  void on_warning(std::string_view /*text*/) override { fail(); }
+};
+
+TEST(RunnerBenchTest, AReporterFailureInTheWarningFailsTheRun) {
+  WarningReporter failing;
+  EXPECT_EQ(run(benchmarks_with_records(), {.bench = true}, &failing).exit_code,
+            1);
 }
 
 class ResultReporter final : public sueve::Reporter {

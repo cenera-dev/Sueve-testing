@@ -6,6 +6,7 @@ sueve_add_module(sueve_core
         sueve_core_entry.cpp
         sueve_core_exceptions.cpp
         sueve_core_filter.cpp
+        sueve_core_ndebug.cpp
         sueve_core_printer.cpp
         sueve_core_registry.cpp
         sueve_core_runner.cpp
@@ -27,6 +28,7 @@ sueve_add_module(sueve_core
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_entry_impl.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_exceptions.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_filter.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_ndebug.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_registry_impl.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_run_minimums.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_runner.hpp)

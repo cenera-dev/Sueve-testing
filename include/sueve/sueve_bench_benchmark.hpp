@@ -5,9 +5,9 @@
 #include <cstdint>
 #include <memory>
 #include <source_location>
+#include <string_view>
 
 #include "sueve/sueve_core_export.hpp"
-#include "sueve/sueve_core_registry.hpp"
 #include "sueve/sueve_core_test_case.hpp"
 #include "sueve/sueve_unit_test.hpp"
 
@@ -68,10 +68,19 @@ void do_not_optimize(const T& value) {
 namespace detail {
 
 SUEVE_API void run_benchmark(void (*body)(BenchState&));
+SUEVE_API bool register_benchmark(const TestCase& benchmark, bool has_ndebug);
+
+// The text of a name that is no macro is the name.
+constexpr bool is_ndebug_defined(std::string_view expanded_text) {
+  return expanded_text != "NDEBUG";
+}
 
 }  // namespace detail
 
 }  // namespace sueve
+
+#define SUEVE_DETAIL_TEXT(...) #__VA_ARGS__
+#define SUEVE_DETAIL_EXPANDED_TEXT(...) SUEVE_DETAIL_TEXT(__VA_ARGS__)
 
 #define SUEVE_BENCHMARK(suite_name, benchmark_name)                 \
   SUEVE_DETAIL_BENCHMARK(suite_name##_##benchmark_name##_SueveTest, \
@@ -79,31 +88,33 @@ SUEVE_API void run_benchmark(void (*body)(BenchState&));
 
 // The members have other names than those of TEST. With equal ones, a test and
 // a benchmark with one name in two sources would share their registration.
-#define SUEVE_DETAIL_BENCHMARK(test_class, suite_text, benchmark_text)      \
-  class test_class final {                                                  \
-   public:                                                                  \
-    static void sueve_detail_run_benchmark() {                              \
-      ::sueve::detail::run_benchmark(&sueve_detail_benchmark_body);         \
-    }                                                                       \
-                                                                            \
-   private:                                                                 \
-    static_assert(sizeof(suite_text) > 1, "empty suite name");              \
-    static_assert(sizeof(benchmark_text) > 1, "empty benchmark name");      \
-    static void sueve_detail_benchmark_body(::sueve::BenchState& bench);    \
-    static bool sueve_detail_register_benchmark() noexcept {                \
-      return ::sueve::register_test(                                        \
-          {.kind = ::sueve::Kind::BENCH,                                    \
-           .suite = (suite_text),                                           \
-           .name = (benchmark_text),                                        \
-           .location = ::std::source_location::current(),                   \
-           .run = &sueve_detail_run_benchmark,                              \
-           .suite_hooks = {},                                               \
-           .fixture_id = ::sueve::detail::fixture_id_of<::sueve::Test>()}); \
-    }                                                                       \
-    static inline const bool _sueve_detail_benchmark_registered =           \
-        sueve_detail_register_benchmark();                                  \
-  };                                                                        \
-  void test_class::sueve_detail_benchmark_body(                             \
+#define SUEVE_DETAIL_BENCHMARK(test_class, suite_text, benchmark_text)     \
+  class test_class final {                                                 \
+   public:                                                                 \
+    static void sueve_detail_run_benchmark() {                             \
+      ::sueve::detail::run_benchmark(&sueve_detail_benchmark_body);        \
+    }                                                                      \
+                                                                           \
+   private:                                                                \
+    static_assert(sizeof(suite_text) > 1, "empty suite name");             \
+    static_assert(sizeof(benchmark_text) > 1, "empty benchmark name");     \
+    static void sueve_detail_benchmark_body(::sueve::BenchState& bench);   \
+    static bool sueve_detail_register_benchmark() noexcept {               \
+      return ::sueve::detail::register_benchmark(                          \
+          {.kind = ::sueve::Kind::BENCH,                                   \
+           .suite = (suite_text),                                          \
+           .name = (benchmark_text),                                       \
+           .location = ::std::source_location::current(),                  \
+           .run = &sueve_detail_run_benchmark,                             \
+           .suite_hooks = {},                                              \
+           .fixture_id = ::sueve::detail::fixture_id_of<::sueve::Test>()}, \
+          ::sueve::detail::is_ndebug_defined(                              \
+              SUEVE_DETAIL_EXPANDED_TEXT(NDEBUG)));                        \
+    }                                                                      \
+    static inline const bool _sueve_detail_benchmark_registered =          \
+        sueve_detail_register_benchmark();                                 \
+  };                                                                       \
+  void test_class::sueve_detail_benchmark_body(                            \
       [[maybe_unused]] ::sueve::BenchState& bench)
 
 #ifndef SUEVE_NO_SHORT_MACROS
