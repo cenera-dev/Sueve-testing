@@ -34,9 +34,10 @@ struct RunMessage {
   std::string text;
 };
 
-// The module that has the texts of a TestCase can be unloaded after the event,
-// so the results own a copy of each text. The texts must still exist when the
-// copy is made.
+// The module that has the texts of a TestCase can be unloaded after the event.
+// The file of a Failure that the caller made, not the context, can also become
+// invalid. So the results own a copy of each text. The texts must still exist
+// when the copy is made.
 struct StoredFailure {
   std::string file;
   std::uint_least32_t line = 0;
