@@ -1,0 +1,384 @@
+#include <algorithm>
+#include <cstdint>
+#include <limits>
+#include <source_location>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "report/sueve_report_json_text.hpp"
+#include "report/sueve_report_results.hpp"
+#include "report/sueve_report_results_text.hpp"
+#include "sueve/sueve_core_events.hpp"
+#include "sueve/sueve_core_test_case.hpp"
+#include "sueve/sueve_unit.hpp"
+
+namespace {
+
+using sueve::BenchResult;
+using sueve::BenchVerdict;
+using sueve::Kind;
+using sueve::PropertyResult;
+using sueve::TestCase;
+using sueve::TestResult;
+using sueve::TestStatus;
+using sueve::detail::BuildEnvironment;
+using sueve::detail::incomplete_results_text;
+using sueve::detail::JsonText;
+using sueve::detail::MessageLevel;
+using sueve::detail::results_text;
+using sueve::detail::RunResults;
+
+constexpr std::int64_t LARGEST_INTEGER =
+    std::numeric_limits<std::int64_t>::max();
+constexpr std::uint64_t LARGEST_UNSIGNED =
+    std::numeric_limits<std::uint64_t>::max();
+
+constexpr std::string_view SCHEMA_AND_STATE =
+    "{'schema':'sueve-results/1','state':'complete',";
+constexpr std::string_view NO_EXIT_CODE = "'exit_code':0,";
+constexpr std::string_view NO_ENVIRONMENT =
+    "'environment':{'compiler':'','pointer_bits':0,'ndebug':null,"
+    "'exceptions':false},";
+constexpr std::string_view NO_RUN =
+    "'run':{'filter':'','repeat':1,'shuffle':false,'seed':'0',"
+    "'bench':false},";
+constexpr std::string_view NO_MESSAGES = "'messages':[],";
+constexpr std::string_view NO_RUN_LEVEL_FAILURES = "'run_level_failures':[],";
+constexpr std::string_view NO_ITERATIONS = "'iterations':[]}";
+
+constexpr std::string_view UNIT_BEFORE_STATUS =
+    "{'kind':'unit','suite':'S','name':'N',";
+constexpr std::string_view PASSED = "'status':'passed',";
+constexpr std::string_view NO_LOCATION_AND_DURATION =
+    "'file':'','line':0,'duration_ns':0,";
+constexpr std::string_view NO_FAILURES = "'failures':[],";
+constexpr std::string_view NO_SKIP = "'skip':null,";
+constexpr std::string_view NO_ARTIFACTS = "'artifacts':[],";
+constexpr std::string_view NO_PAYLOAD = "'payload':null}";
+
+// The expected texts are written with single quotes.
+std::string joined(const std::vector<std::string_view>& parts) {
+  std::string text;
+  for (const std::string_view part : parts) {
+    text += part;
+  }
+  std::ranges::replace(text, '\'', '"');
+  return text;
+}
+
+struct Expected {
+  std::string_view exit_code = NO_EXIT_CODE;
+  std::string_view environment = NO_ENVIRONMENT;
+  std::string_view run = NO_RUN;
+  std::string_view messages = NO_MESSAGES;
+  std::string_view run_level_failures = NO_RUN_LEVEL_FAILURES;
+  std::string_view iterations = NO_ITERATIONS;
+};
+
+std::string text_of(const Expected& expected) {
+  return joined({SCHEMA_AND_STATE, expected.exit_code, expected.environment,
+                 expected.run, expected.messages, expected.run_level_failures,
+                 expected.iterations});
+}
+
+std::string text_of_results(std::vector<TestResult> results) {
+  return results_text(
+      RunResults{.iterations = {{.number = 1, .results = std::move(results)}}});
+}
+
+std::string expected_results(std::string_view results) {
+  return text_of({.iterations = joined(
+                      {"'iterations':[{'number':1,'duration_ns':0,'results':[",
+                       results, "]}]}"})});
+}
+
+void expect_result(const TestResult& result, std::string_view expected) {
+  EXPECT_EQ(text_of_results({result}), expected_results(expected));
+}
+
+TestCase case_of(Kind kind) {
+  return {.kind = kind, .suite = "S", .name = "N"};
+}
+
+void expect_unit_result(TestResult result,
+                        const std::vector<std::string_view>& after_name) {
+  const TestCase test_case = case_of(Kind::UNIT);
+  result.test_case = &test_case;
+  expect_result(result, joined({UNIT_BEFORE_STATUS, joined(after_name)}));
+}
+
+void expect_payload(TestResult result, std::string_view payload) {
+  expect_unit_result(std::move(result),
+                     {PASSED, NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
+                      NO_ARTIFACTS, "'payload':", payload, "}"});
+}
+
+void expect_kind(Kind kind, std::string_view name) {
+  const TestCase test_case = case_of(kind);
+  expect_result({.test_case = &test_case},
+                joined({"{'kind':'", name, "','suite':'S','name':'N',", PASSED,
+                        NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
+                        NO_ARTIFACTS, NO_PAYLOAD}));
+}
+
+void expect_baseline(BenchVerdict verdict, std::string_view baseline) {
+  expect_payload(
+      {.bench =
+           BenchResult{
+               .baseline_median_ns = 11, .change = 0.125, .verdict = verdict}},
+      joined({"{'iterations':0,'median_ns':0,'low_ns':0,'high_ns':0,",
+              "'min_ns':0,'max_ns':0,'samples_ns':[],'baseline':", baseline,
+              "}"}));
+}
+
+void expect_environment(const BuildEnvironment& environment,
+                        std::string_view expected) {
+  EXPECT_EQ(results_text(RunResults{.environment = environment}),
+            text_of({.environment = expected}));
+}
+
+std::string json_string(std::string_view text) {
+  JsonText json;
+  json.string(text);
+  return std::move(json).take();
+}
+
+TEST(ResultsTextTest, IncompleteTextHasOnlySchemaAndState) {
+  EXPECT_EQ(incomplete_results_text(),
+            joined({"{'schema':'sueve-results/1','state':'incomplete'}"}));
+}
+
+TEST(ResultsTextTest, EmptyRunHasEachFieldInOrder) {
+  EXPECT_EQ(results_text({}), text_of({}));
+}
+
+TEST(ResultsTextTest, RunHasItsExitCode) {
+  EXPECT_EQ(results_text(RunResults{.exit_code = 3}),
+            text_of({.exit_code = "'exit_code':3,"}));
+}
+
+TEST(ResultsTextTest, EnvironmentHasItsValues) {
+  expect_environment(
+      {.compiler = "X 1.2", .pointer_bits = 64, .ndebug = true},
+      "'environment':{'compiler':'X 1.2','pointer_bits':64,'ndebug':true,"
+      "'exceptions':false},");
+  expect_environment(
+      {.compiler = "Y",
+       .pointer_bits = 32,
+       .ndebug = false,
+       .exceptions = true},
+      "'environment':{'compiler':'Y','pointer_bits':32,'ndebug':false,"
+      "'exceptions':true},");
+}
+
+TEST(ResultsTextTest, RunHasItsSettings) {
+  const RunResults results{.run = {.filter = "A.*-\"B\"",
+                                   .repeat = 7,
+                                   .shuffle = true,
+                                   .seed = LARGEST_UNSIGNED}};
+  EXPECT_EQ(
+      results_text(results),
+      text_of({.run = "'run':{'filter':'A.*-\\'B\\'','repeat':7,'shuffle':true,"
+                      "'seed':'18446744073709551615','bench':false},"}));
+}
+
+TEST(ResultsTextTest, RunHasItsBenchSetting) {
+  EXPECT_EQ(results_text(RunResults{.run = {.bench = true}}),
+            text_of({.run = "'run':{'filter':'','repeat':1,'shuffle':false,"
+                            "'seed':'0','bench':true},"}));
+}
+
+TEST(ResultsTextTest, MessagesHaveTheirLevelInOrder) {
+  const RunResults results{
+      .messages = {{.level = MessageLevel::WARNING, .text = "w\n"},
+                   {.level = MessageLevel::ERROR, .text = "e"}}};
+  EXPECT_EQ(
+      results_text(results),
+      text_of({.messages = "'messages':[{'level':'warning','text':'w\\u000a'},"
+                           "{'level':'error','text':'e'}],"}));
+}
+
+TEST(ResultsTextTest, RunLevelFailuresHaveTheFormOfFailures) {
+  const RunResults results{
+      .run_level_failures = {
+          {.file = "a.cpp", .line = 4, .fatal = true, .message = "m"},
+          {.message = "n"}}};
+  EXPECT_EQ(
+      results_text(results),
+      text_of(
+          {.run_level_failures =
+               "'run_level_failures':[{'file':'a.cpp','line':4,'fatal':true,"
+               "'message':'m'},{'file':'','line':0,'fatal':false,"
+               "'message':'n'}],"}));
+}
+
+TEST(ResultsTextTest, IterationsHaveTheirNumberAndDuration) {
+  const RunResults results{
+      .iterations = {{.number = 1, .duration_ns = 5},
+                     {.number = 2, .duration_ns = LARGEST_INTEGER}}};
+  EXPECT_EQ(results_text(results),
+            text_of({.iterations =
+                         "'iterations':[{'number':1,'duration_ns':5,"
+                         "'results':[]},{'number':2,"
+                         "'duration_ns':9223372036854775807,'results':[]}]}"}));
+}
+
+TEST(ResultsTextTest, EachKindHasItsName) {
+  expect_kind(Kind::UNIT, "unit");
+  expect_kind(Kind::PROPERTY, "property");
+  expect_kind(Kind::BENCH, "bench");
+  expect_kind(Kind::CHAOS, "chaos");
+  expect_kind(Kind::FUZZ, "fuzz");
+  expect_kind(Kind::IMAGE, "image");
+}
+
+// The file name can have an apostrophe, so joined() does not see it.
+TEST(ResultsTextTest, ResultHasTheLocationOfItsTestCase) {
+  const std::source_location location = std::source_location::current();
+  const TestCase test_case{
+      .suite = "Suite", .name = "Name", .location = location};
+  const std::string before_results =
+      joined({SCHEMA_AND_STATE, NO_EXIT_CODE, NO_ENVIRONMENT, NO_RUN,
+              NO_MESSAGES, NO_RUN_LEVEL_FAILURES,
+              "'iterations':[{'number':1,'duration_ns':0,'results':["});
+  EXPECT_EQ(text_of_results({{.test_case = &test_case}}),
+            before_results +
+                joined({"{'kind':'unit','suite':'Suite','name':'Name',", PASSED,
+                        "'file':"}) +
+                json_string(location.file_name()) +
+                joined({",'line':", std::to_string(location.line()),
+                        ",'duration_ns':0,", NO_FAILURES, NO_SKIP, NO_ARTIFACTS,
+                        NO_PAYLOAD, "]}]}"}));
+}
+
+TEST(ResultsTextTest, ResultHasItsDurationInNanoseconds) {
+  expect_unit_result({.duration_ms = 9, .duration_ns = 1234567890123},
+                     {PASSED, "'file':'','line':0,'duration_ns':1234567890123,",
+                      NO_FAILURES, NO_SKIP, NO_ARTIFACTS, NO_PAYLOAD});
+}
+
+TEST(ResultsTextTest, FailedResultHasItsFailuresInOrder) {
+  expect_unit_result(
+      {.status = TestStatus::FAILED,
+       .failures = {{.file = "C:\\a.cpp", .line = 12, .message = "one"},
+                    {.file = "b.cpp",
+                     .line = 4294967295,
+                     .fatal = true,
+                     .message = "two"}}},
+      {"'status':'failed',", NO_LOCATION_AND_DURATION,
+       "'failures':[{'file':'C:\\\\a.cpp','line':12,'fatal':false,",
+       "'message':'one'},{'file':'b.cpp','line':4294967295,'fatal':true,",
+       "'message':'two'}],", NO_SKIP, NO_ARTIFACTS, NO_PAYLOAD});
+}
+
+TEST(ResultsTextTest, SkippedResultHasItsReasonAndLocation) {
+  expect_unit_result(
+      {.status = TestStatus::SKIPPED,
+       .skip_reason = "why",
+       .skip_file = "s.cpp",
+       .skip_line = 8},
+      {"'status':'skipped',", NO_LOCATION_AND_DURATION, NO_FAILURES,
+       "'skip':{'reason':'why','file':'s.cpp','line':8},", NO_ARTIFACTS,
+       NO_PAYLOAD});
+}
+
+TEST(ResultsTextTest, SkipWithoutAReasonIsNotNull) {
+  expect_unit_result(
+      {.status = TestStatus::SKIPPED},
+      {"'status':'skipped',", NO_LOCATION_AND_DURATION, NO_FAILURES,
+       "'skip':{'reason':'','file':'','line':0},", NO_ARTIFACTS, NO_PAYLOAD});
+}
+
+TEST(ResultsTextTest, SkipOfAFailedResultIsNull) {
+  expect_unit_result({.status = TestStatus::FAILED, .skip_reason = "why"},
+                     {"'status':'failed',", NO_LOCATION_AND_DURATION,
+                      NO_FAILURES, NO_SKIP, NO_ARTIFACTS, NO_PAYLOAD});
+}
+
+TEST(ResultsTextTest, ArtifactsHavePathAndLabelInOrder) {
+  expect_unit_result(
+      {.artifacts = {{.path = "p1", .label = "l1"},
+                     {.path = "p2", .label = "l2"}}},
+      {PASSED, NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
+       "'artifacts':[{'path':'p1','label':'l1'},{'path':'p2','label':'l2'}],",
+       NO_PAYLOAD});
+}
+
+TEST(ResultsTextTest, BenchPayloadHasEachFieldInOrder) {
+  expect_payload({.bench = BenchResult{.iterations = LARGEST_UNSIGNED,
+                                       .samples_ns = {3.5, 1, 2.25},
+                                       .median_ns = 2.25,
+                                       .low_ns = 1.5,
+                                       .high_ns = 3.25,
+                                       .min_ns = 1,
+                                       .max_ns = 3.5}},
+                 "{'iterations':18446744073709551615,'median_ns':2.25,"
+                 "'low_ns':1.5,'high_ns':3.25,'min_ns':1,'max_ns':3.5,"
+                 "'samples_ns':[3.5,1,2.25],'baseline':null}");
+}
+
+TEST(ResultsTextTest, BenchNumbersThatAreNotFiniteAreNull) {
+  constexpr double infinity = std::numeric_limits<double>::infinity();
+  constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+  expect_payload({.bench = BenchResult{.samples_ns = {nan, 1, -infinity},
+                                       .median_ns = nan,
+                                       .low_ns = infinity,
+                                       .high_ns = nan,
+                                       .min_ns = infinity,
+                                       .max_ns = nan,
+                                       .baseline_median_ns = infinity,
+                                       .change = nan,
+                                       .verdict = BenchVerdict::SAME}},
+                 "{'iterations':0,'median_ns':null,'low_ns':null,"
+                 "'high_ns':null,'min_ns':null,'max_ns':null,"
+                 "'samples_ns':[null,1,null],'baseline':{'median_ns':null,"
+                 "'change':null,'verdict':'same'}}");
+}
+
+TEST(ResultsTextTest, EachVerdictHasItsBaseline) {
+  expect_baseline(BenchVerdict::NONE, "null");
+  expect_baseline(BenchVerdict::NEW,
+                  "{'median_ns':11,'change':0.125,'verdict':'new'}");
+  expect_baseline(BenchVerdict::SAME,
+                  "{'median_ns':11,'change':0.125,'verdict':'same'}");
+  expect_baseline(BenchVerdict::FASTER,
+                  "{'median_ns':11,'change':0.125,'verdict':'faster'}");
+  expect_baseline(BenchVerdict::REGRESSION,
+                  "{'median_ns':11,'change':0.125,'verdict':'regression'}");
+}
+
+TEST(ResultsTextTest, PropertyPayloadHasEachFieldInOrder) {
+  expect_payload(
+      {.property =
+           PropertyResult{.cases = 100,
+                          .discarded = 20,
+                          .shrinks = 3,
+                          .seed = LARGEST_UNSIGNED,
+                          .counterexample = {{.name = "a", .text = "1"},
+                                             {.name = "b", .text = "\"x\""}}}},
+      "{'cases':100,'discarded':20,'shrinks':3,"
+      "'seed':'18446744073709551615','counterexample':["
+      "{'name':'a','text':'1'},{'name':'b','text':'\\'x\\''}]}");
+}
+
+TEST(ResultsTextTest, PropertyWithoutACounterexampleHasAnEmptyList) {
+  expect_payload({.property = PropertyResult{}},
+                 "{'cases':0,'discarded':0,'shrinks':0,'seed':'0',"
+                 "'counterexample':[]}");
+}
+
+TEST(ResultsTextTest, ResultsOfAnIterationKeepTheirOrder) {
+  const TestCase first{.suite = "S", .name = "A"};
+  const TestCase second{.suite = "S", .name = "B"};
+  const std::string after_name =
+      joined({PASSED, NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
+              NO_ARTIFACTS, NO_PAYLOAD});
+  EXPECT_EQ(text_of_results({{.test_case = &first}, {.test_case = &second}}),
+            expected_results(joined(
+                {"{'kind':'unit','suite':'S','name':'A',", after_name,
+                 ",{'kind':'unit','suite':'S','name':'B',", after_name})));
+}
+
+}  // namespace

@@ -1,1 +1,16 @@
-sueve_add_module(sueve_report)
+sueve_add_module(sueve_report
+    SOURCES
+        sueve_report_environment.cpp
+        sueve_report_json_text.cpp
+        sueve_report_results_text.cpp
+        sueve_report_utf8.cpp
+    HEADERS
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/report/sueve_report_environment.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/report/sueve_report_json_text.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/report/sueve_report_results.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/report/sueve_report_results_text.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/report/sueve_report_utf8.hpp)
+
+set_source_files_properties(sueve_report_environment.cpp PROPERTIES
+    COMPILE_DEFINITIONS
+        "SUEVE_COMPILER_TEXT=\"${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}\"")
