@@ -14,7 +14,7 @@ sueve is a C++20 testing library for a game engine. It has a GTest-like API, ben
 ## 2. Hard rules
 
 - Use C++20, CMake and the C++ standard library only. Add no third-party dependency.
-- Keep the library host-agnostic. Put OS headers only in `src/host/<platform>/`. The host module holds the host interfaces and one implementation per platform; CMake selects the platform sources. Do not add a platform `#if` in other code.
+- Keep the library host-agnostic. Put OS headers only in `src/host/<platform>/` and in the test files that the spec permits. The host module holds the host interfaces and one implementation per platform; CMake selects the platform sources. Do not add a platform `#if` in other code.
 - Use header guards. Do not use `#pragma once`.
 - Keep macros thin. Put the logic in ordinary functions.
 - Make the library work with exceptions and RTTI turned off. `ASSERT_*` stops a test with `return`. Do not use `throw`, `dynamic_cast` or `typeid` in the library.
@@ -28,7 +28,7 @@ sueve is a C++20 testing library for a game engine. It has a GTest-like API, ben
 include/sueve/          public API headers (flat)
 src/include/<module>/   private headers
 src/<module>/           sources (.cpp)
-src/host/<platform>/    host implementations (only place for OS headers)
+src/host/<platform>/    host implementations (OS headers; see section 2)
 test/<module>/          self-tests (also test/compile/, test/process/ and test/bootstrap/)
 docs/                   public documentation (STE)
 tools/                  helper tools and scripts
