@@ -10,6 +10,7 @@ add_subdirectory(compile)
 add_subdirectory(core)
 add_subdirectory(host)
 add_subdirectory(process)
+add_subdirectory(property)
 add_subdirectory(unit)
 
 sueve_call_at_end(sueve_write_test_manifest "${PROJECT_SOURCE_DIR}" "${PROJECT_BINARY_DIR}")
