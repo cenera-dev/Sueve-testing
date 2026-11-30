@@ -334,7 +334,15 @@ class Runner {
     result.duration_ns = now_ns() - start_ns;
     result.duration_ms = result.duration_ns / NS_PER_MS;
     record(result);
+    notify_bench_result(result);
     notify(_reporters, &Reporter::on_test_end, result);
+  }
+
+  void notify_bench_result(const TestResult& result) const {
+    if (_config.bench && result.bench.has_value()) {
+      notify(_reporters, &Reporter::on_bench_result, *result.test_case,
+             *result.bench);
+    }
   }
 
   void record(const TestResult& result) {

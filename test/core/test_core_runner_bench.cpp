@@ -1,11 +1,15 @@
+#include <algorithm>
 #include <array>
+#include <source_location>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_runner.hpp"
 #include "core/test_core_event_recorder.hpp"
 #include "core/test_core_fake_host.hpp"
+#include "sueve/sueve_core_context.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_core_test_case.hpp"
@@ -24,10 +28,13 @@ struct Run {
   std::string output;
 };
 
-Run run(const std::vector<TestCase>& tests, const RunConfig& config) {
+Run run(const std::vector<TestCase>& tests, const RunConfig& config,
+        sueve::Reporter* extra = nullptr) {
   sueve_test::FakeHost host;
   sueve_test::EventRecorder recorder;
-  const std::array<sueve::Reporter*, 1> reporters{&recorder};
+  sueve::Reporter no_action;
+  const std::array<sueve::Reporter*, 2> reporters{
+      &recorder, extra == nullptr ? &no_action : extra};
   const int exit_code =
       sueve::detail::run_tests(tests, config, host, reporters);
   return {.exit_code = exit_code,
@@ -77,6 +84,77 @@ TEST(RunnerBenchTest, AListHasTheTestsThatTheSameFlagsRun) {
   EXPECT_EQ(run(one_test_of_each_kind(), {.list_tests = true}).output,
             "Unit.1\nMixed.1\nMixed.2\nOther.1\nOther.2\nOther.3\nOther.4\n"
             "Bench.1\n");
+}
+
+void attach_result() {
+  sueve::detail::attach_bench_result({.iterations = 4, .samples_ns = {1.5}});
+}
+
+void fail() {
+  sueve::report_failure(std::source_location::current(), true, "planted");
+}
+
+std::vector<TestCase> one_benchmark(sueve::RunFn body) {
+  return {make_test(Kind::BENCH, "Bench", "1", body)};
+}
+
+Lines events_of_one(const Lines& events_of_body, const std::string& status,
+                    const std::string& exit_code) {
+  Lines events{"run_start 1", "iteration_start 1", "suite_start Bench",
+               "test_start Bench.1"};
+  events.insert(events.end(), events_of_body.begin(), events_of_body.end());
+  const Lines end{"test_end Bench.1 " + status, "suite_end Bench",
+                  "iteration_end 1", "run_end " + exit_code};
+  events.insert(events.end(), end.begin(), end.end());
+  return events;
+}
+
+TEST(RunnerBenchTest, TheResultComesBeforeTheEndOfTheTest) {
+  EXPECT_EQ(run(one_benchmark(attach_result), {.bench = true}).events,
+            events_of_one({"bench_result Bench.1 4"}, "PASSED", "0"));
+}
+
+TEST(RunnerBenchTest, EachRepeatSendsItsResult) {
+  const Run result =
+      run(one_benchmark(attach_result), {.repeat = 2, .bench = true});
+  EXPECT_EQ(std::ranges::count(result.events, "bench_result Bench.1 4"), 2);
+}
+
+TEST(RunnerBenchTest, WithoutBenchThereIsNoResultEvent) {
+  EXPECT_EQ(run(one_benchmark(attach_result), {}).events,
+            events_of_one({}, "PASSED", "0"));
+}
+
+TEST(RunnerBenchTest, ABenchmarkWithoutAResultSendsNoResultEvent) {
+  EXPECT_EQ(run(one_benchmark(fail), {.bench = true}).events,
+            events_of_one({"fatal_failure planted"}, "FAILED", "1"));
+}
+
+class ResultReporter final : public sueve::Reporter {
+ public:
+  void on_bench_result(const TestCase& test_case,
+                       const sueve::BenchResult& result) override {
+    _name = test_case.name;
+    _samples_ns = result.samples_ns;
+    fail();
+  }
+  std::string_view name() const { return _name; }
+  const std::vector<double>& samples_ns() const { return _samples_ns; }
+
+ private:
+  std::string_view _name;
+  std::vector<double> _samples_ns;
+};
+
+TEST(RunnerBenchTest, AReporterGetsTheResultAndItsFailureIsARunLevelFailure) {
+  ResultReporter results;
+  const Run run_result =
+      run(one_benchmark(attach_result), {.bench = true}, &results);
+  EXPECT_EQ(results.name(), "1");
+  EXPECT_EQ(results.samples_ns(), std::vector{1.5});
+  EXPECT_EQ(run_result.exit_code, 1);
+  EXPECT_EQ(std::ranges::count(run_result.events, "test_end Bench.1 PASSED"),
+            1);
 }
 
 }  // namespace
