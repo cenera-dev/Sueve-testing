@@ -399,26 +399,35 @@ TEST(RunAccessTest, AContextWithoutABegunRunIsOutsideARun) {
 }
 
 TEST(RunAccessTest, EachScopeHasItsOwnRunInItsOwnContext) {
-  sueve_test::FakeHost host;
-  std::vector<const CurrentRun*> runs;
-  Lines filters;
+  seen_runs.clear();
+  sueve_test::FakeHost outer_host;
+  sueve_test::FakeHost inner_host;
+  std::vector<bool> is_current;
   {
-    const CurrentRunScope outer(EarlierFailures::KEEP, {.filter = "outer"},
-                                host);
-    runs = {&outer.run(), current_run()};
+    const CurrentRunScope outer(EarlierFailures::KEEP,
+                                {.filter = "outer", .seed = 7}, outer_host);
+    see("before");
+    is_current.push_back(&outer.run() == current_run());
     {
-      const CurrentRunScope inner(EarlierFailures::KEEP, {.filter = "inner"},
-                                  host);
-      runs.insert(runs.end(), {&inner.run(), current_run()});
-      filters = {outer.run().config.filter, inner.run().config.filter};
+      const CurrentRunScope inner(EarlierFailures::KEEP,
+                                  {.filter = "inner", .seed = 9}, inner_host);
+      see("inside");
+      is_current.push_back(&inner.run() == current_run());
     }
-    runs.push_back(current_run());
+    see("after");
+    is_current.push_back(&outer.run() == current_run());
   }
-  ASSERT_EQ(runs.size(), 5U);
-  EXPECT_EQ(runs[1], runs[0]);
-  EXPECT_EQ(runs[3], runs[2]);
-  EXPECT_EQ(runs[4], runs[0]);
-  EXPECT_EQ(filters, (Lines{"outer", "inner"}));
+  const std::vector<Seen> seen = take_seen();
+  EXPECT_EQ(is_current, (std::vector<bool>{true, true, true}));
+  EXPECT_EQ(lines_of(seen),
+            (Lines{"before outer 0", "inside inner 0", "after outer 0"}));
+  ASSERT_EQ(seen.size(), 3U);
+  EXPECT_EQ(seen[0].host, &outer_host);
+  EXPECT_EQ(seen[1].host, &inner_host);
+  EXPECT_EQ(seen[2].host, &outer_host);
+  EXPECT_EQ(seen[0].seed, 7U);
+  EXPECT_EQ(seen[1].seed, 9U);
+  EXPECT_EQ(seen[2].seed, 7U);
 }
 
 class KeepingReporter final : public Reporter {
