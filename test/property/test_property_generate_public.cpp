@@ -1,0 +1,61 @@
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <type_traits>
+
+#include "sueve/sueve_property_generate.hpp"
+#include "sueve/sueve_unit.hpp"
+
+namespace {
+
+using sueve::Source;
+
+template <typename T>
+concept integer_type = requires(Source& source, T bound) {
+  { source.integer(bound, bound) } -> std::same_as<T>;
+};
+
+template <typename T>
+concept real_type = requires(Source& source, T bound) {
+  { source.real(bound, bound) } -> std::same_as<T>;
+};
+
+static_assert(integer_type<std::int8_t> && integer_type<std::uint8_t>);
+static_assert(integer_type<std::int16_t> && integer_type<std::uint16_t>);
+static_assert(integer_type<std::int32_t> && integer_type<std::uint32_t>);
+static_assert(integer_type<std::int64_t> && integer_type<std::uint64_t>);
+static_assert(integer_type<long> && integer_type<unsigned long>);
+static_assert(integer_type<long long> && integer_type<unsigned long long>);
+static_assert(!integer_type<bool> && !integer_type<double>);
+static_assert(!integer_type<char> && !integer_type<char8_t>);
+static_assert(!integer_type<char16_t> && !integer_type<char32_t>);
+static_assert(!integer_type<wchar_t>);
+
+static_assert(real_type<float> && real_type<double>);
+static_assert(!real_type<long double> && !real_type<int>);
+
+static_assert(!std::is_copy_constructible_v<Source>);
+static_assert(!std::is_copy_assignable_v<Source>);
+
+struct Numbers {
+  bool flag;
+  std::int8_t small;
+  std::uint64_t large;
+  float real;
+  std::size_t size;
+};
+
+// The braces refuse a narrowing conversion.
+Numbers numbers_of(Source& source) {
+  return Numbers{source.boolean(), source.integer<std::int8_t>(-5, 5),
+                 source.integer<std::uint64_t>(0, 5), source.real(0.0F, 1.0F),
+                 source.size(3)};
+}
+
+// A shared build links it only when sueve exports each function.
+TEST(PropertyGeneratePublicTest, FunctionsLinkWithTheLibrary) {
+  Numbers (*volatile generator)(Source&) = numbers_of;
+  EXPECT_TRUE(generator != nullptr);
+}
+
+}  // namespace

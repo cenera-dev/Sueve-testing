@@ -1,0 +1,138 @@
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <source_location>
+#include <type_traits>
+#include <vector>
+
+#include "core/sueve_core_context_impl.hpp"
+#include "property/sueve_property_choices.hpp"
+#include "sueve/sueve_core_events.hpp"
+#include "sueve/sueve_property_generate.hpp"
+#include "sueve/sueve_unit.hpp"
+
+namespace {
+
+using sueve::Failure;
+using sueve::Source;
+using sueve::detail::Choices;
+using sueve::detail::ChoiceStream;
+using sueve::detail::TrialScope;
+
+constexpr std::uint64_t LARGEST = std::numeric_limits<std::uint64_t>::max();
+
+template <typename T>
+void expect_complete_range() {
+  constexpr T low = std::numeric_limits<T>::min();
+  constexpr T high = std::numeric_limits<T>::max();
+  ChoiceStream choices(Choices{0, 1, LARGEST, LARGEST - 1});
+  Source source(choices);
+  EXPECT_TRUE(source.integer(low, high) == T{0});
+  EXPECT_TRUE(source.integer(low, high) == T{1});
+  const T last = low < T{0} ? low : high;
+  EXPECT_TRUE(source.integer(low, high) == last);
+  EXPECT_TRUE(source.integer(high, high) == high);
+}
+
+TEST(PropertyGenerateTest, BooleanAndSizeUseTheChoices) {
+  ChoiceStream choices(Choices{1, 0, 5, 9});
+  Source source(choices);
+  EXPECT_TRUE(source.boolean());
+  EXPECT_FALSE(source.boolean());
+  EXPECT_EQ(source.size(7), 5U);
+  EXPECT_EQ(source.size(7), 7U);
+}
+
+TEST(PropertyGenerateTest, IntegerHasTheCompleteRangeOfEachType) {
+  expect_complete_range<std::int8_t>();
+  expect_complete_range<std::uint8_t>();
+  expect_complete_range<std::int16_t>();
+  expect_complete_range<std::uint16_t>();
+  expect_complete_range<std::int32_t>();
+  expect_complete_range<std::uint32_t>();
+  expect_complete_range<std::int64_t>();
+  expect_complete_range<std::uint64_t>();
+}
+
+TEST(PropertyGenerateTest, RealUsesTheRangeOfEachType) {
+  constexpr float max_float = std::numeric_limits<float>::max();
+  ChoiceStream choices(Choices{LARGEST, LARGEST, 0, LARGEST});
+  Source source(choices);
+  EXPECT_EQ(source.real(-max_float, max_float), -max_float);
+  EXPECT_EQ(source.real(0.0F, 0.1F), 0.1F);
+  EXPECT_EQ(source.real(1.5, 2.5), 1.5);
+  EXPECT_EQ(source.real(1.5, 2.5), 2.5);
+}
+
+template <typename T>
+struct Refused {
+  T value = T{};
+  std::vector<Failure> failures;
+  std::size_t choices = 99;
+};
+
+template <typename T>
+Refused<T> refused(T low, T high) {
+  ChoiceStream choices(Choices{LARGEST});
+  Source source(choices);
+  TrialScope trial;
+  Refused<T> result;
+  if constexpr (std::is_integral_v<T>) {
+    result.value = source.integer(low, high);
+  } else {
+    result.value = source.real(low, high);
+  }
+  result.failures = trial.end();
+  result.choices = choices.recorded().size();
+  return result;
+}
+
+template <typename T>
+void expect_refused(const Refused<T>& result, T value, const char* message) {
+  EXPECT_EQ(result.value, value);
+  EXPECT_EQ(result.choices, 0U);
+  ASSERT_EQ(result.failures.size(), 1U);
+  EXPECT_TRUE(result.failures[0].fatal);
+  EXPECT_EQ(result.failures[0].message, message);
+}
+
+constexpr const char* NOT_ORDERED =
+    "Source: the low bound is above the high bound.";
+constexpr const char* NOT_FINITE = "Source: a bound is not finite.";
+
+TEST(PropertyGenerateTest, LowAboveHighIsAFatalFailureAndGivesLow) {
+  expect_refused(refused(5, -5), 5, NOT_ORDERED);
+  expect_refused(refused(LARGEST, LARGEST - 1), LARGEST, NOT_ORDERED);
+  expect_refused(refused(1.5, 1.0), 1.5, NOT_ORDERED);
+  expect_refused(refused(1.5F, 1.0F), 1.5F, NOT_ORDERED);
+}
+
+TEST(PropertyGenerateTest, BoundThatIsNotFiniteIsAFatalFailureAndGivesZero) {
+  constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+  constexpr double infinity = std::numeric_limits<double>::infinity();
+  for (const double bound : {nan, infinity, -infinity}) {
+    expect_refused(refused(bound, 2.0), 0.0, NOT_FINITE);
+    expect_refused(refused(1.0, bound), 0.0, NOT_FINITE);
+  }
+  expect_refused(refused(1.0F, static_cast<float>(infinity)), 0.0F, NOT_FINITE);
+}
+
+TEST(PropertyGenerateTest, FailureHasTheLocationOfTheCall) {
+  ChoiceStream choices(Choices{});
+  Source source(choices);
+  TrialScope trial;
+  const std::source_location before = std::source_location::current();
+  source.integer(5, -5);
+  source.integer(5U, 4U);
+  source.real(1.5, 1.0);
+  source.real(1.5F, std::numeric_limits<float>::infinity());
+  const std::vector<Failure> failures = trial.end();
+  ASSERT_EQ(failures.size(), 4U);
+  std::uint_least32_t line = before.line();
+  for (const Failure& failure : failures) {
+    EXPECT_EQ(failure.file, before.file_name());
+    EXPECT_EQ(failure.line, ++line);
+  }
+}
+
+}  // namespace
