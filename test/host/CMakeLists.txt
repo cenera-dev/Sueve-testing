@@ -35,7 +35,7 @@ sueve_add_tests(
         test_host_temporary_file.hpp
 )
 
-# Test executables that run at the same time must not share a file.
+# The two test executables can run at the same time, so they share no file.
 foreach(target IN ITEMS sueve_tests sueve_public_tests)
     target_compile_definitions(${target} PRIVATE
         "SUEVE_TEST_FILE_PREFIX=\"${CMAKE_CURRENT_BINARY_DIR}/${target}_$<CONFIG>_\"")

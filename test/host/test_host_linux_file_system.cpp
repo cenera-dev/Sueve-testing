@@ -1,3 +1,4 @@
+#include <fstream>
 #include <string>
 
 #include "host/test_host_temporary_file.hpp"
@@ -7,18 +8,21 @@
 namespace {
 
 TEST(LinuxFileSystemTest, AWriteThatFailsInTheCloseIsAnError) {
+  ASSERT_EQ(std::ifstream("/dev/full").get(), 0);
   sueve::StdFileSystem file_system;
   EXPECT_TRUE(file_system.write("/dev/full", ""));
   EXPECT_FALSE(file_system.write("/dev/full", "text"));
 }
 
 TEST(LinuxFileSystemTest, AReadErrorIsAnErrorAlsoWithoutAnEndPosition) {
+  ASSERT_TRUE(std::ifstream("/proc/self/mem").is_open());
   sueve::StdFileSystem file_system;
   EXPECT_FALSE(file_system.read("/proc/self/mem").has_value());
 }
 
 // The end position of this file is one page, but it has only a few bytes.
 TEST(LinuxFileSystemTest, AFileShorterThanItsEndPositionIsAnError) {
+  ASSERT_GT(std::ifstream("/sys/class/net/lo/mtu").get(), 0);
   sueve::StdFileSystem file_system;
   EXPECT_FALSE(file_system.read("/sys/class/net/lo/mtu").has_value());
 }

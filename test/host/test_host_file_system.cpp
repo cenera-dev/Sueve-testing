@@ -1,4 +1,7 @@
 #include <cstddef>
+#include <cwchar>
+#include <locale>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -8,7 +11,6 @@
 
 namespace {
 
-using sueve_test::file_path;
 using sueve_test::folder_path;
 using sueve_test::TemporaryFile;
 using std::string_view_literals::operator""sv;
@@ -24,6 +26,48 @@ std::string pattern(std::size_t size) {
   }
   return bytes;
 }
+
+class ReplacingCodecvt final : public std::codecvt<char, char, std::mbstate_t> {
+ protected:
+  result do_out(state_type& /*state*/, const char* from, const char* from_end,
+                const char*& from_next, char* to, char* to_end,
+                char*& to_next) const override {
+    return replace(from, from_end, from_next, to, to_end, to_next);
+  }
+  result do_in(state_type& /*state*/, const char* from, const char* from_end,
+               const char*& from_next, char* to, char* to_end,
+               char*& to_next) const override {
+    return replace(from, from_end, from_next, to, to_end, to_next);
+  }
+  int do_encoding() const noexcept override { return 1; }
+  bool do_always_noconv() const noexcept override { return false; }
+
+ private:
+  static result replace(const char* from, const char* from_end,
+                        const char*& from_next, char* to, const char* to_end,
+                        char*& to_next) {
+    while (from != from_end && to != to_end) {
+      *to++ = 'x';
+      ++from;
+    }
+    from_next = from;
+    to_next = to;
+    return from == from_end ? ok : partial;
+  }
+};
+
+class ReplacingGlobalLocale final {
+ public:
+  ReplacingGlobalLocale()
+      : _previous(std::locale::global(
+            std::locale(std::locale::classic(), new ReplacingCodecvt))) {}
+  ~ReplacingGlobalLocale() { std::locale::global(_previous); }
+  ReplacingGlobalLocale(const ReplacingGlobalLocale&) = delete;
+  ReplacingGlobalLocale& operator=(const ReplacingGlobalLocale&) = delete;
+
+ private:
+  std::locale _previous;
+};
 
 TEST(StdFileSystemTest, WritesTheBytesWithoutChanges) {
   const TemporaryFile file("write.bin");
@@ -101,14 +145,28 @@ TEST(StdFileSystemTest, AFolderIsAnError) {
 }
 
 TEST(StdFileSystemTest, AMissingParentFolderIsAnErrorAndIsNotMade) {
-  const std::string folder = file_path("missing_folder");
+  const TemporaryFile in_place_of_folder("missing_folder");
   const TemporaryFile file("missing_folder/file.txt");
   sueve::StdFileSystem file_system;
   EXPECT_FALSE(file_system.read(file.path()).has_value());
   EXPECT_FALSE(file_system.write(file.path(), "text"));
   EXPECT_FALSE(file_system.write(file.path(), ""));
-  const TemporaryFile in_place_of_folder("missing_folder");
-  EXPECT_TRUE(file_system.write(folder, "no folder has this name"));
+  EXPECT_TRUE(file_system.write(in_place_of_folder.path(), "not a folder"));
+}
+
+TEST(StdFileSystemTest, TheGlobalLocaleDoesNotConvertTheBytes) {
+  const TemporaryFile file("locale.txt");
+  sueve::StdFileSystem file_system;
+  bool is_written = false;
+  std::optional<std::string> bytes;
+  {
+    const ReplacingGlobalLocale locale;
+    is_written = file_system.write(file.path(), "text");
+    bytes = file_system.read(file.path());
+  }
+  EXPECT_TRUE(is_written);
+  EXPECT_EQ(file.bytes(), "text");
+  EXPECT_EQ(bytes, "text");
 }
 
 TEST(StdFileSystemTest, AnEmptyPathIsAnError) {

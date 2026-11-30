@@ -325,7 +325,7 @@ sueve does not catch crashes. After a crash, the last `[ RUN      ]` line shows 
 
 See also [Reporters and hosts](reporters_and_hosts.md).
 
-- A reporter must not throw an exception. The same rule applies to an output sink and a timer.
+- A reporter must not throw an exception. The same rule applies to an output sink, a timer and a file system.
 - A `TestCase` pointer stays valid until the registry is destroyed at process exit. Do not use it in static destructors.
 - A `TestCase` pointer does not identify a test case across runs.
 - Registration during a run has no effect on that run. `init()` and changes of the `RunConfig` have no effect on it.
@@ -340,12 +340,14 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 These limits apply to `StdFileSystem`.
 
 - `write()` first removes the old bytes. After an error, the file can be empty or incomplete.
-- `read()` gives an error for a file that has fewer bytes than its end position, for example in `/sys`. A file that grows during the read gives the same error.
-- `read()` keeps all bytes in memory. It has no maximum size.
+- `read()` gives an error for a file that has fewer bytes than its end position, for example in `/sys`.
+- `read()` keeps all bytes in memory. It has no maximum size. When the memory is full, it throws `std::bad_alloc`, or the process ends.
 - On Windows, `read()` can find an error in the middle of a pipe only as the end of the pipe. It then returns the first part.
 - On Windows, `setlocale()` with a UTF-8 locale changes the encoding of the paths. The encoding of `argv` stays the same.
-- On Windows, the tests of `StdFileSystem` need a build folder with only ASCII characters in its path.
+- On Windows, a path that is longer than the system permits is an error. The usual maximum is 259 characters.
+- On Windows, the tests of `StdFileSystem` need a build folder with a short path and only ASCII characters.
 - On Windows, the errors of a partial read and of a write that fails in the close have no automatic test.
+- Do not run one test executable of sueve two times at the same time. Both runs use the same files.
 
 ## Windows
 
