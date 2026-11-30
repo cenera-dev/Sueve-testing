@@ -2,6 +2,7 @@
 #include <array>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <span>
 #include <sstream>
 #include <streambuf>
@@ -11,6 +12,7 @@
 #include <vector>
 
 #include "core/sueve_core_cli.hpp"
+#include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_entry_impl.hpp"
 #include "core/test_core_event_recorder.hpp"
 #include "core/test_core_fake_host.hpp"
@@ -361,6 +363,48 @@ TEST(EntryRunWithHostTest, DoesNotCallInit) {
   EXPECT_EQ(result.target_runs, 1);
   EXPECT_EQ(stored_init_status(), InitStatus::USAGE_ERROR);
   EXPECT_EQ(stored_run_config().filter, "None.*");
+}
+
+struct BenchNumbers {
+  int bench_samples = 0;
+  int bench_time_ms = 0;
+};
+
+BenchNumbers seen_numbers;
+
+void see_numbers() {
+  if (const sueve::detail::CurrentRun* run = sueve::detail::current_run()) {
+    seen_numbers = {.bench_samples = run->config.bench_samples,
+                    .bench_time_ms = run->config.bench_time_ms};
+  }
+}
+
+BenchNumbers numbers_seen_with(int bench_samples, int bench_time_ms) {
+  sueve_test::FakeHost host;
+  seen_numbers = {};
+  captured_run(see_numbers, [&] {
+    return sueve::run_all({.filter = TARGET_FILTER,
+                           .bench_samples = bench_samples,
+                           .bench_time_ms = bench_time_ms},
+                          host);
+  });
+  return seen_numbers;
+}
+
+TEST(EntryRunWithHostTest, RaisesTheBenchNumbersToTheirMinimum) {
+  for (const int number : {std::numeric_limits<int>::min(), -1, 0}) {
+    const BenchNumbers seen = numbers_seen_with(number, number);
+    EXPECT_EQ(seen.bench_samples, 5);
+    EXPECT_EQ(seen.bench_time_ms, 1);
+  }
+  EXPECT_EQ(numbers_seen_with(4, 2).bench_samples, 5);
+}
+
+TEST(EntryRunWithHostTest, KeepsTheBenchNumbersFromTheirMinimumUp) {
+  EXPECT_EQ(numbers_seen_with(5, 1).bench_samples, 5);
+  EXPECT_EQ(numbers_seen_with(5, 1).bench_time_ms, 1);
+  EXPECT_EQ(numbers_seen_with(6, 2).bench_samples, 6);
+  EXPECT_EQ(numbers_seen_with(6, 2).bench_time_ms, 2);
 }
 
 class OrderReporter final : public sueve::Reporter {

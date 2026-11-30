@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "core/sueve_core_filter.hpp"
+#include "core/sueve_core_run_minimums.hpp"
 #include "sueve/sueve_core_entry.hpp"
 #include "sueve/sueve_core_run_config.hpp"
 
@@ -38,6 +39,9 @@ constexpr std::string_view USAGE =
     "  --list-tests             Print the test case names and run nothing.\n"
     "  --bench                  Measure the benchmarks and run no other test "
     "cases.\n"
+    "  --bench-samples=N        Take N samples of each benchmark (N >= 5).\n"
+    "  --bench-time=MS          Measure each sample for about MS milliseconds "
+    "(MS >= 1).\n"
     "  --help                   Print this usage.\n"
     "\n"
     "Environment variables:\n"
@@ -100,12 +104,13 @@ bool parse_filter(std::string_view value, RunConfig& config) {
   return true;
 }
 
-bool parse_repeat(std::string_view value, RunConfig& config) {
-  int repeat = 0;
-  if (!parse_number(value, repeat) || repeat < 1) {
+template <int RunConfig::* Member, int Minimum>
+bool parse_integer(std::string_view value, RunConfig& config) {
+  int number = 0;
+  if (!parse_number(value, number) || number < Minimum) {
     return false;
   }
-  config.repeat = repeat;
+  config.*Member = number;
   return true;
 }
 
@@ -158,7 +163,7 @@ constexpr std::array VALUE_FLAGS{
     ValueFlag{.name = "--repeat",
               .placeholder = "N",
               .expected = "an integer of 1 or more",
-              .parse = parse_repeat},
+              .parse = parse_integer<&RunConfig::repeat, MIN_REPEAT>},
     ValueFlag{.name = "--seed",
               .placeholder = "N",
               .expected = "an unsigned 64-bit integer",
@@ -171,6 +176,16 @@ constexpr std::array VALUE_FLAGS{
               .placeholder = "STYLE",
               .expected = "auto, msvc or gcc",
               .parse = parse_location_style},
+    ValueFlag{
+        .name = "--bench-samples",
+        .placeholder = "N",
+        .expected = "an integer of 5 or more",
+        .parse = parse_integer<&RunConfig::bench_samples, MIN_BENCH_SAMPLES>},
+    ValueFlag{
+        .name = "--bench-time",
+        .placeholder = "MS",
+        .expected = "an integer of 1 or more",
+        .parse = parse_integer<&RunConfig::bench_time_ms, MIN_BENCH_TIME_MS>},
 };
 
 constexpr std::array SWITCH_FLAGS{

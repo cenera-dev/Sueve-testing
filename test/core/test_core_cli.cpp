@@ -371,6 +371,49 @@ TEST(CliTest, RepeatRefusesOtherValues) {
   EXPECT_TRUE(is_refused("--repeat=many"));
 }
 
+TEST(CliTest, BenchSamplesSetsOnlyBenchSamples) {
+  expect_config(accepted_config({"--bench-samples=7"}), {.bench_samples = 7});
+}
+
+TEST(CliTest, BenchTimeSetsOnlyBenchTime) {
+  expect_config(accepted_config({"--bench-time=7"}), {.bench_time_ms = 7});
+}
+
+TEST(CliTest, BenchSamplesAcceptsIntegersOfFiveOrMore) {
+  EXPECT_EQ(accepted_config({"--bench-samples=5"}).bench_samples, 5);
+  EXPECT_EQ(accepted_config({"--bench-samples=2147483647"}).bench_samples,
+            INT32_MAX);
+  EXPECT_TRUE(is_refused("--bench-samples=4"));
+  EXPECT_TRUE(is_refused("--bench-samples=-5"));
+  EXPECT_TRUE(is_refused("--bench-samples="));
+  EXPECT_TRUE(is_refused("--bench-samples=5x"));
+  EXPECT_TRUE(is_refused("--bench-samples=2147483648"));
+}
+
+TEST(CliTest, BenchTimeAcceptsIntegersOfOneOrMore) {
+  EXPECT_EQ(accepted_config({"--bench-time=1"}).bench_time_ms, 1);
+  EXPECT_EQ(accepted_config({"--bench-time=2147483647"}).bench_time_ms,
+            INT32_MAX);
+  EXPECT_TRUE(is_refused("--bench-time=0"));
+  EXPECT_TRUE(is_refused("--bench-time=-1"));
+  EXPECT_TRUE(is_refused("--bench-time="));
+  EXPECT_TRUE(is_refused("--bench-time=1.5"));
+  EXPECT_TRUE(is_refused("--bench-time=2147483648"));
+}
+
+TEST(CliTest, AnErrorOfABenchFlagTellsTheExpectedValue) {
+  EXPECT_EQ(usage_error({"--bench-samples"}),
+            "--bench-samples needs a value: --bench-samples=N");
+  EXPECT_EQ(usage_error({"--bench-time"}),
+            "--bench-time needs a value: --bench-time=MS");
+  EXPECT_EQ(usage_error({"--bench-samples=4"}),
+            "invalid value '4' for --bench-samples: "
+            "expected an integer of 5 or more");
+  EXPECT_EQ(usage_error({"--bench-time=0"}),
+            "invalid value '0' for --bench-time: "
+            "expected an integer of 1 or more");
+}
+
 TEST(CliTest, SeedAcceptsUnsigned64BitIntegers) {
   EXPECT_EQ(accepted_config({"--seed=0"}).seed, 0U);
   EXPECT_EQ(accepted_config({"--seed=1"}).seed, 1U);
@@ -576,6 +619,8 @@ TEST(CliTest, UsageListsAllFlags) {
   EXPECT_TRUE(usage_lists("--fail-fast"));
   EXPECT_TRUE(usage_lists("--list-tests"));
   EXPECT_TRUE(usage_lists("--bench"));
+  EXPECT_TRUE(usage_lists("--bench-samples=N"));
+  EXPECT_TRUE(usage_lists("--bench-time=MS"));
   EXPECT_TRUE(usage_lists("--help"));
 }
 

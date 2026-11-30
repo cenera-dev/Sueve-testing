@@ -11,6 +11,7 @@
 #include "core/sueve_core_cli.hpp"
 #include "core/sueve_core_console_reporter.hpp"
 #include "core/sueve_core_entry_impl.hpp"
+#include "core/sueve_core_run_minimums.hpp"
 #include "core/sueve_core_runner.hpp"
 #include "host/sueve_host_environment.hpp"
 #include "sueve/sueve_core_events.hpp"
@@ -97,6 +98,14 @@ detail::ConsoleReporter make_console_reporter(const RunConfig& config,
           seed_note(config)};
 }
 
+RunConfig raised_to_minimums(RunConfig config) {
+  config.bench_samples =
+      std::max(config.bench_samples, detail::MIN_BENCH_SAMPLES);
+  config.bench_time_ms =
+      std::max(config.bench_time_ms, detail::MIN_BENCH_TIME_MS);
+  return config;
+}
+
 std::vector<Reporter*> console_first(
     Reporter& console, std::span<Reporter* const> extra_reporters) {
   std::vector<Reporter*> reporters;
@@ -136,7 +145,8 @@ int run_all(const RunConfig& config, Host& host,
   detail::ConsoleReporter console = make_console_reporter(config, host);
   const std::vector<Reporter*> reporters =
       console_first(console, extra_reporters);
-  return detail::run_tests(registered_tests(), config, host, reporters);
+  return detail::run_tests(registered_tests(), raised_to_minimums(config), host,
+                           reporters);
 }
 
 namespace detail {
