@@ -18,6 +18,7 @@
 #include "core/sueve_core_exceptions.hpp"
 #include "core/sueve_core_filter.hpp"
 #include "core/sueve_core_ndebug.hpp"
+#include "core/sueve_core_run_minimums.hpp"
 #include "sueve/sueve_core_context.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_run_config.hpp"
@@ -266,7 +267,7 @@ class Runner {
   RunInfo run_info(const Plan& plan) const {
     return RunInfo{.test_count = test_count(plan),
                    .suite_count = plan.size(),
-                   .repeat = std::max(_config.repeat, 1),
+                   .repeat = std::max(_config.repeat, MIN_REPEAT),
                    .shuffle = _config.shuffle,
                    .seed = _seed,
                    .filter = _config.filter};

@@ -12,6 +12,7 @@
 #include "bench/sueve_bench_sample.hpp"
 #include "bench/sueve_bench_statistics.hpp"
 #include "core/sueve_core_context_impl.hpp"
+#include "core/sueve_core_run_minimums.hpp"
 #include "sueve/sueve_core_context.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_run_config.hpp"
@@ -66,7 +67,8 @@ std::uint64_t duration_ns(std::int64_t start_ns, std::int64_t end_ns) {
 }
 
 std::uint64_t sample_target_ns(const RunConfig& config) {
-  return static_cast<std::uint64_t>(std::max(config.bench_time_ms, 1)) *
+  return static_cast<std::uint64_t>(
+             std::max(config.bench_time_ms, MIN_BENCH_TIME_MS)) *
          NS_PER_MS;
 }
 
