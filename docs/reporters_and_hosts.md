@@ -12,9 +12,10 @@ flowchart LR
   subgraph host ["Host"]
     sink["OutputSink"]
     timer["Timer"]
-    files["FileSystem (optional, not used yet)"]
+    files["FileSystem (optional)"]
   end
   timer -- time --> run
+  run -- results file --> files
 ```
 
 ## Your own reporter
@@ -113,10 +114,10 @@ sequenceDiagram
 ```
 
 When sueve cannot write the results file after the run, it sends `on_error` after `on_run_end`.
-It can then also send `on_run_level_failure`. `run_all()` returns 1 when the exit code of `on_run_end` was 0.
+A failure that the file system reports in that write becomes `on_run_level_failure`. Both change the exit code 0 of `run_all()` to 1.
 
 A run that stops early sends no `on_run_start` and no `on_run_end`.
-It sends `on_warning` or `on_error`. It can also send `on_run_level_failure`.
+It sends `on_warning`, `on_error` or both. It can also send `on_run_level_failure`.
 A list of the test cases sends no events when it succeeds. An error, or a program without test cases, still sends its event.
 
 ### Rules for reporters
@@ -203,7 +204,7 @@ engine log:
 | `Timer::now_ns()` | None: you write it | Give a time in nanoseconds that never goes down |
 | `Host::output()`, `Host::timer()` | None: you write them | Return the same object each time |
 | `Host::default_location_style()` | `LocationStyle::GCC` | Select the style for `LocationStyle::AUTO` |
-| `Host::file_system()` | `nullptr` | Return the same object each time, or `nullptr`. `run_all()` uses it to write the results file. With `results_path` and `nullptr`, the exit code is 2 |
+| `Host::file_system()` | `nullptr` | Return the same object each time, or `nullptr`. `run_all()` uses it to write the results file. With `results_path` and `nullptr`, the exit code is 2, but not for a list or a nested run |
 | `FileSystem::read()` | None: you write it | Return all bytes of a file. Return `std::nullopt` for an error |
 | `FileSystem::write()` | None: you write it | Replace a file. Return `false` for an error |
 

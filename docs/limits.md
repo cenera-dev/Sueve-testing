@@ -391,7 +391,10 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 - The duration of a repeat does not include the time that the console uses for its header, but includes the time for its summary.
 - sueve uses a relative path two times. A test that changes the current folder moves the second file, and the first stays `incomplete`.
   There is no error. Use an absolute path.
-- A file system can report a failure in a second write that succeeds. The failure is lost, or goes to the next run.
+- When the first write cannot open the file, and for an empty path or a null file system, an old file stays.
+  When only a part of the first write succeeds, the file can be empty or damaged.
+- A file system can report a failure in the second write. The exit code 0 then becomes 1, but the file has the code 0.
+- A file system must not call `run_all()`.
 
 ## Files
 
