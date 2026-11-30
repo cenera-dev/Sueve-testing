@@ -71,8 +71,8 @@ void expect_no_payload(const BenchOutcome& outcome, TestStatus status) {
 // A failure of the body has its own location, so only the others are checked.
 void expect_location_of_benchmark(const sueve::Failure& failure) {
   if (failure.message.starts_with("The ")) {
-    EXPECT_EQ(failure.file, BenchRun::LOCATION.file_name());
-    EXPECT_EQ(failure.line, BenchRun::LOCATION.line());
+    EXPECT_EQ(failure.file, BenchRun::location().file_name());
+    EXPECT_EQ(failure.line, BenchRun::location().line());
   }
 }
 

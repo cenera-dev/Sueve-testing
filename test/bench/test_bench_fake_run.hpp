@@ -68,8 +68,7 @@ struct BenchOutcome {
 // this class. Only one run at a time.
 class BenchRun {
  public:
-  static constexpr std::source_location LOCATION =
-      std::source_location::current();
+  static constexpr std::source_location location() { return LOCATION; }
 
   static BenchOutcome run(sueve::detail::BenchBody body,
                           const BenchSetup& setup = {}) {
@@ -107,6 +106,9 @@ class BenchRun {
  private:
   // A fault that measures without an end must fail a test and not hang it.
   static constexpr int MAX_CALLS = 10'000;
+
+  static constexpr std::source_location LOCATION =
+      std::source_location::current();
 
   static void call_body(sueve::BenchState& bench) {
     ++_outcome.calls;
