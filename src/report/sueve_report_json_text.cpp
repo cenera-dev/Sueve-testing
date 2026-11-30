@@ -18,8 +18,7 @@ bool is_control(char character) {
   return static_cast<unsigned char>(character) < FIRST_PRINTABLE;
 }
 
-// Only the texts of infinity and NaN do not end with a digit. Fast math lets
-// the compiler remove std::isfinite().
+// Only the texts of infinity and NaN do not end with a digit.
 bool is_json_number(std::string_view text) {
   return '0' <= text.back() && text.back() <= '9';
 }

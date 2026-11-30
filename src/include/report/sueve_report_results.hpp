@@ -26,7 +26,7 @@ struct RunSettings {
   bool bench = false;
 };
 
-enum class MessageLevel : std::uint8_t { WARNING, ERROR };
+enum class MessageLevel : std::uint8_t { WARNING, FAILURE };
 
 struct RunMessage {
   MessageLevel level = MessageLevel::WARNING;

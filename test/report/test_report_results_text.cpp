@@ -193,7 +193,7 @@ TEST(ResultsTextTest, RunHasItsBenchSetting) {
 TEST(ResultsTextTest, MessagesHaveTheirLevelInOrder) {
   const RunResults results{
       .messages = {{.level = MessageLevel::WARNING, .text = "w\n"},
-                   {.level = MessageLevel::ERROR, .text = "e"}}};
+                   {.level = MessageLevel::FAILURE, .text = "e"}}};
   EXPECT_EQ(
       results_text(results),
       text_of({.messages = "'messages':[{'level':'warning','text':'w\\u000a'},"

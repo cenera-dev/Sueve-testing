@@ -37,7 +37,7 @@ static_assert(VERDICT_NAMES.size() ==
 constexpr auto LEVEL_NAMES =
     std::to_array<std::string_view>({"warning", "error"});
 static_assert(LEVEL_NAMES.size() ==
-              static_cast<std::size_t>(MessageLevel::ERROR) + 1);
+              static_cast<std::size_t>(MessageLevel::FAILURE) + 1);
 
 template <typename Names, typename Enum>
 std::string_view name_in(const Names& names, Enum value) {

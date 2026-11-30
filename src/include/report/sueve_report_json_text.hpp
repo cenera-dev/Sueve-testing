@@ -12,6 +12,7 @@
 namespace sueve::detail {
 
 template <typename T>
+  requires(sizeof(T) <= sizeof(double))
 [[nodiscard]] std::string number_text(T value) {
   constexpr std::size_t buffer_size = 32;
   std::array<char, buffer_size> buffer{};
