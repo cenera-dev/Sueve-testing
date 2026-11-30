@@ -179,6 +179,7 @@ TEST(StdFileSystemTest, AnEmptyPathIsAnError) {
 TEST(StdFileSystemTest, AReadWithANullCharacterInThePathIsAnError) {
   const TemporaryFile file("null_read.txt");
   file.set_bytes("text");
+  ASSERT_EQ(file.bytes(), "text");
   sueve::StdFileSystem file_system;
   EXPECT_FALSE(file_system.read(file.path() + '\0').has_value());
   EXPECT_FALSE(file_system.read(file.path() + "\0.txt"s).has_value());
