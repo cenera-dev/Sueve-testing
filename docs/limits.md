@@ -377,6 +377,8 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 ## Results file
 
 - sueve makes no folders. The folder of the results file must exist.
+- After an error in a flag or a variable, and for `--help`, sueve writes no file. An old file stays.
+- No environment variable sets the path.
 - sueve writes the file two times: an `incomplete` file before the run and the results after it. The old bytes are lost.
 - A crash during the second write leaves a damaged file. A crash before it leaves the `incomplete` file.
 - After an error in the second write, the file can be empty, `incomplete` or damaged. The exit code in the file can be incorrect.

@@ -1,5 +1,7 @@
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -414,6 +416,31 @@ TEST(CliTest, AnErrorOfABenchFlagTellsTheExpectedValue) {
             "expected an integer of 1 or more");
 }
 
+TEST(CliTest, ResultsSetsOnlyTheResultsPath) {
+  expect_config(accepted_config({"--results=out.json"}),
+                {.results_path = "out.json"});
+}
+
+TEST(CliTest, ResultsKeepsEachCharacterOfThePath) {
+  EXPECT_EQ(accepted_config({"--results= a=b c "}).results_path,
+            std::optional<std::string>(" a=b c "));
+}
+
+TEST(CliTest, TheLastResultsPathWins) {
+  EXPECT_EQ(accepted_config({"--results=a", "--results=b"}).results_path,
+            std::optional<std::string>("b"));
+}
+
+TEST(CliTest, ResultsRefusesAnEmptyPath) {
+  const CliResult result = parse({"--results="});
+  EXPECT_EQ(result.status, InitStatus::USAGE_ERROR);
+  EXPECT_EQ(result.error,
+            "invalid value '' for --results: expected a file path");
+  EXPECT_FALSE(result.config.results_path.has_value());
+  EXPECT_EQ(usage_error({"--results"}),
+            "--results needs a value: --results=FILE");
+}
+
 TEST(CliTest, SeedAcceptsUnsigned64BitIntegers) {
   EXPECT_EQ(accepted_config({"--seed=0"}).seed, 0U);
   EXPECT_EQ(accepted_config({"--seed=1"}).seed, 1U);
@@ -622,6 +649,24 @@ TEST(CliTest, UsageListsAllFlags) {
   EXPECT_TRUE(usage_lists("--bench-samples=N"));
   EXPECT_TRUE(usage_lists("--bench-time=MS"));
   EXPECT_TRUE(usage_lists("--help"));
+}
+
+TEST(CliTest, UsageListsTheFlagOfTheResults) {
+  EXPECT_TRUE(usage_lists("--results=FILE"));
+}
+
+TEST(CliTest, TheDescriptionsOfTheUsageStartInOneColumn) {
+  constexpr std::size_t column = 27;
+  std::size_t count = 0;
+  std::size_t start = usage_text().find("\n  ");
+  while (start != std::string_view::npos) {
+    const std::string_view line = usage_text().substr(start + 1);
+    EXPECT_EQ(line.substr(column - 1, 1), " ") << line;
+    EXPECT_NE(line.substr(column, 1), " ") << line;
+    ++count;
+    start = usage_text().find("\n  ", start + 1);
+  }
+  EXPECT_GT(count, 0U);
 }
 
 TEST(CliTest, UsageListsAllEnvironmentVariables) {

@@ -5,6 +5,7 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -42,6 +43,7 @@ constexpr std::string_view USAGE =
     "  --bench-samples=N        Take N samples of each benchmark (N >= 5).\n"
     "  --bench-time=MS          Measure each sample for about MS ms (MS >= "
     "1).\n"
+    "  --results=FILE           Write the results to FILE in the JSON format.\n"
     "  --help                   Print this usage.\n"
     "\n"
     "Environment variables:\n"
@@ -111,6 +113,15 @@ bool parse_integer(std::string_view value, RunConfig& config) {
     return false;
   }
   config.*Member = number;
+  return true;
+}
+
+template <std::optional<std::string> RunConfig::* Member>
+bool parse_path(std::string_view value, RunConfig& config) {
+  if (value.empty()) {
+    return false;
+  }
+  config.*Member = value;
   return true;
 }
 
@@ -190,6 +201,10 @@ constexpr std::array VALUE_FLAGS{
         .placeholder = "MS",
         .expected = "an integer of 1 or more",
         .parse = parse_integer<&RunConfig::bench_time_ms, MIN_BENCH_TIME_MS>},
+    ValueFlag{.name = "--results",
+              .placeholder = "FILE",
+              .expected = "a file path",
+              .parse = parse_path<&RunConfig::results_path>},
 };
 
 constexpr std::array SWITCH_FLAGS{

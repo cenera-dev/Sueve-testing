@@ -1,0 +1,68 @@
+set(results_file "${sueve_binary_dir}/sueve_process_results_${CONFIG}.json")
+set(incomplete_results "{\"schema\":\"sueve-results/1\",\"state\":\"incomplete\"}")
+set(complete_results "{\"schema\":\"sueve-results/1\",\"state\":\"complete\"")
+
+# check_results(<name> PROBE <probe> EXIT <code> CONTAINS <text of the file>
+#               [ARGUMENTS ...])
+function(check_results name)
+  cmake_parse_arguments(PARSE_ARGV 1 arg "" "PROBE;EXIT;CONTAINS" "ARGUMENTS")
+  count_check()
+  file(WRITE "${results_file}" "old file")
+  run_probe("" ${arg_PROBE} exit_code output
+    "--results=${results_file}" ${arg_ARGUMENTS})
+  file(READ "${results_file}" results)
+  file(REMOVE "${results_file}")
+  expect_exit_code(${name} "${exit_code}" ${arg_EXIT} "${output}")
+  expect_contains(${name} "${results}" "${arg_CONTAINS}")
+endfunction()
+
+function(check_no_results name probe exit)
+  count_check()
+  file(REMOVE "${results_file}")
+  run_probe("" ${probe} exit_code output "--results=${results_file}" ${ARGN})
+  expect_exit_code(${name} "${exit_code}" ${exit} "${output}")
+  if(EXISTS "${results_file}")
+    report_check_failure(${name} "the file exists")
+    file(REMOVE "${results_file}")
+  endif()
+endfunction()
+
+check_results(results_of_a_passed_run PROBE sueve_process_passing EXIT 0
+  CONTAINS "${complete_results},\"exit_code\":0,")
+check_results(results_of_a_failed_run PROBE sueve_process_failing EXIT 1
+  CONTAINS "${complete_results},\"exit_code\":1,")
+check_results(results_after_a_crash PROBE sueve_process_crash EXIT 99
+  CONTAINS "${incomplete_results}")
+check_results(results_of_a_registration_error PROBE sueve_process_duplicate EXIT 2
+  CONTAINS "'ProcessTest.Duplicate' is registered more than once.")
+check_results(results_without_tests PROBE sueve_process_no_tests EXIT 3
+  CONTAINS "${complete_results},\"exit_code\":3,")
+check_results(results_without_a_match PROBE sueve_process_passing EXIT 0
+  CONTAINS "No tests matched the filter 'None.*'." ARGUMENTS --filter=None.*)
+check_results(results_of_bench PROBE sueve_process_benchmark EXIT 0
+  CONTAINS "\"median_ns\":" ARGUMENTS --bench --bench-samples=5 --bench-time=1)
+check_results(results_have_ndebug PROBE sueve_process_benchmark EXIT 0
+  CONTAINS "\"ndebug\":false" ARGUMENTS --filter=*.Passes)
+check_results(results_of_a_usage_error PROBE sueve_process_passing EXIT 2
+  CONTAINS "old file" ARGUMENTS --bogus)
+check_results(results_of_help PROBE sueve_process_passing EXIT 0
+  CONTAINS "old file" ARGUMENTS --help)
+
+check_no_results(no_results_of_a_list sueve_process_passing 0 --list-tests)
+
+check_process(results_without_a_value PROBE sueve_process_passing EXIT 2
+  CONTAINS "--results needs a value: --results=FILE" LACKS "[ RUN      ]"
+  ARGUMENTS --results)
+check_process(results_with_an_empty_value PROBE sueve_process_passing EXIT 2
+  CONTAINS "invalid value '' for --results: expected a file path" LACKS "[ RUN      ]"
+  ARGUMENTS --results=)
+check_process(results_in_a_missing_folder PROBE sueve_process_passing EXIT 2
+  CONTAINS "/missing_folder/results.json'. No test cases ran.\n" LACKS "[ RUN      ]"
+  ARGUMENTS "--results=${sueve_binary_dir}/missing_folder/results.json")
+check_process(results_in_a_missing_folder_and_no_tests PROBE sueve_process_no_tests EXIT 2
+  CONTAINS "No test cases ran.\nNo tests registered."
+  ARGUMENTS "--results=${sueve_binary_dir}/missing_folder/results.json")
+check_process(results_with_an_own_file_system PROBE sueve_process_own_file_system EXIT 0
+  CONTAINS "\nresults.json: ${complete_results}" LACKS "nested.json: ")
+check_process(start_file_with_an_own_file_system PROBE sueve_process_own_file_system EXIT 0
+  CONTAINS "results.json: ${incomplete_results}\n[==========] Running 2 tests")
