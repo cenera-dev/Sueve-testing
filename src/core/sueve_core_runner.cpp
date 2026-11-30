@@ -232,6 +232,19 @@ void list_tests(const Plan& plan, OutputSink& output) {
   output.flush();
 }
 
+using MessageEvent = void (Reporter::*)(std::string_view);
+
+// The result tells whether the run has a run-level failure. The outer context
+// of a nested run gets only the failures of this event.
+bool notify_message(Reporters reporters, MessageEvent event,
+                    std::string_view message) {
+  const bool failed_before = send_run_level_failures(reporters);
+  notify(reporters, event, message);
+  copy_run_level_failures_for_outer_context();
+  const bool failed_in_event = send_run_level_failures(reporters);
+  return failed_before || failed_in_event;
+}
+
 struct Tally {
   std::size_t passed = 0;
   std::vector<const TestCase*> failed;
@@ -249,7 +262,8 @@ class Runner {
     const RunInfo info = run_info(plan);
     notify(_reporters, &Reporter::on_run_start, info);
     if (_config.bench && has_benchmark_without_ndebug(plan)) {
-      notify(_reporters, &Reporter::on_warning, WITHOUT_NDEBUG_WARNING);
+      _failed = notify_message(_reporters, &Reporter::on_warning,
+                               WITHOUT_NDEBUG_WARNING);
     }
     report_run_level_failures();
     RunSummary summary;
@@ -401,21 +415,10 @@ class Runner {
   bool _fail_fast_stopped = false;
 };
 
-using MessageEvent = void (Reporter::*)(std::string_view);
-
-bool notify_early_stop(Reporters reporters, MessageEvent event,
-                       std::string_view message) {
-  const bool failed_before = send_run_level_failures(reporters);
-  notify(reporters, event, message);
-  copy_run_level_failures_for_outer_context();
-  const bool failed_in_event = send_run_level_failures(reporters);
-  return failed_before || failed_in_event;
-}
-
 void report_errors(Reporters reporters,
                    const std::vector<std::string>& errors) {
   for (const std::string& error : errors) {
-    notify_early_stop(reporters, &Reporter::on_error, error);
+    notify_message(reporters, &Reporter::on_error, error);
   }
 }
 
@@ -429,8 +432,8 @@ std::string invalid_filter_error(std::string_view filter) {
 }
 
 int stop_at_invalid_filter(const RunConfig& config, Reporters reporters) {
-  notify_early_stop(reporters, &Reporter::on_error,
-                    invalid_filter_error(config.filter));
+  notify_message(reporters, &Reporter::on_error,
+                 invalid_filter_error(config.filter));
   return EXIT_CODE_USAGE_ERROR;
 }
 
@@ -461,7 +464,7 @@ int run_in_current_context(std::span<const TestCase> tests,
   }
   if (const std::string_view warning = missing_tests_warning(tests, config);
       !warning.empty()) {
-    notify_early_stop(reporters, &Reporter::on_warning, warning);
+    notify_message(reporters, &Reporter::on_warning, warning);
     return EXIT_CODE_NO_TESTS;
   }
   const Plan plan = plan_suites(tests, config);
@@ -470,8 +473,8 @@ int run_in_current_context(std::span<const TestCase> tests,
     return EXIT_CODE_PASSED;
   }
   if (plan.empty()) {
-    const bool failed = notify_early_stop(reporters, &Reporter::on_warning,
-                                          no_match_warning(config.filter));
+    const bool failed = notify_message(reporters, &Reporter::on_warning,
+                                       no_match_warning(config.filter));
     return failed ? EXIT_CODE_FAILED : EXIT_CODE_PASSED;
   }
   return Runner{config, effective_seed(plan, config), host, reporters}.run(

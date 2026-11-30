@@ -173,10 +173,38 @@ class WarningReporter final : public sueve::Reporter {
   void on_warning(std::string_view /*text*/) override { fail(); }
 };
 
-TEST(RunnerBenchTest, AReporterFailureInTheWarningFailsTheRun) {
+int nested_exit_code = -1;
+
+void run_with_failing_warning() {
   WarningReporter failing;
-  EXPECT_EQ(run(benchmarks_with_records(), {.bench = true}, &failing).exit_code,
-            1);
+  nested_exit_code =
+      run(benchmarks_with_records(), {.bench = true}, &failing).exit_code;
+}
+
+TEST(RunnerBenchTest, AReporterFailureInTheWarningFailsBothRuns) {
+  nested_exit_code = -1;
+  const Run outer = run(one_benchmark(run_with_failing_warning), {});
+  EXPECT_EQ(nested_exit_code, 1);
+  EXPECT_EQ(outer.events,
+            events_of_one({"fatal_failure planted"}, "FAILED", "1"));
+}
+
+class RunStartReporter final : public sueve::Reporter {
+ public:
+  void on_run_start(const sueve::RunInfo& /*info*/) override { fail(); }
+};
+
+void run_with_failing_run_start() {
+  RunStartReporter failing;
+  nested_exit_code =
+      run(benchmarks_with_records(), {.bench = true}, &failing).exit_code;
+}
+
+TEST(RunnerBenchTest, AFailureBeforeTheWarningFailsOnlyTheNestedRun) {
+  nested_exit_code = -1;
+  const Run outer = run(one_benchmark(run_with_failing_run_start), {});
+  EXPECT_EQ(nested_exit_code, 1);
+  EXPECT_EQ(outer.events, events_of_one({}, "PASSED", "0"));
 }
 
 class ResultReporter final : public sueve::Reporter {

@@ -38,7 +38,8 @@ You can have many test executables. Each one is a separate program.
 ### Equal names
 
 Equal full names in one namespace of one module do not compile or do not link.
-When a test and a benchmark in two sources have them, the run stops with a registration error.
+When a test and a benchmark in two sources have them, the run usually stops with a registration error.
+With link-time optimization, the linker can report them first.
 When two modules of a program have them, the program can lose a test case without an error.
 
 ### Shared library
@@ -56,6 +57,14 @@ When two modules of a program have them, the program can lose a test case withou
 
 The class name of a test case joins the two names with `_`. `TEST(A_B, C)` and `TEST(A, B_C)` make the same class.
 Do not use `_` in the names.
+
+### Benchmarks and NDEBUG
+
+A macro `NDEBUG` whose text is `NDEBUG` looks like no macro. Define it without a value, or with a different value.
+
+### TEST_F and BENCHMARK in one suite
+
+A suite with `TEST_F` cannot have a `BENCHMARK`: it is a registration error. Use a different suite name for the benchmark.
 
 ### TEST_F with an alias
 
