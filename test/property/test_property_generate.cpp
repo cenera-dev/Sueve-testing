@@ -70,13 +70,20 @@ TEST(PropertyGenerateTest, RealUsesTheRangeOfEachType) {
   EXPECT_EQ(source.real(1.5, 2.5), 2.5);
 }
 
-TEST(PropertyGenerateTest, RealZeroOfAFloatHasNoSign) {
-  ChoiceStream choices(Choices{1});
+template <typename T>
+void expect_zero_without_sign(std::uint64_t choice, T low, T high) {
+  ChoiceStream choices(Choices{choice});
   Source source(choices);
-  const float value =
-      source.real(-std::numeric_limits<float>::denorm_min(), 0.0F);
-  EXPECT_EQ(value, 0.0F);
+  const T value = source.real(low, high);
+  EXPECT_EQ(value, T{0});
   EXPECT_FALSE(std::signbit(value));
+}
+
+TEST(PropertyGenerateTest, RealZeroHasNoSign) {
+  expect_zero_without_sign(1, -std::numeric_limits<float>::denorm_min(), 0.0F);
+  expect_zero_without_sign(1, -std::numeric_limits<double>::denorm_min(), 0.0);
+  expect_zero_without_sign(0, -0.0F, 1.0F);
+  expect_zero_without_sign(0, -0.0, 1.0);
 }
 
 template <typename T>
@@ -122,14 +129,24 @@ TEST(PropertyGenerateTest, LowAboveHighIsAFatalFailureAndGivesLow) {
   expect_refused(refused(1.5F, 1.0F), 1.5F, NOT_ORDERED);
 }
 
-TEST(PropertyGenerateTest, BoundThatIsNotFiniteIsAFatalFailureAndGivesZero) {
-  constexpr double nan = std::numeric_limits<double>::quiet_NaN();
-  constexpr double infinity = std::numeric_limits<double>::infinity();
-  for (const double bound : {nan, infinity, -infinity}) {
-    expect_refused(refused(bound, 2.0), 0.0, NOT_FINITE);
-    expect_refused(refused(1.0, bound), 0.0, NOT_FINITE);
+TEST(PropertyGenerateTest, RefusedLowBoundKeepsItsSign) {
+  EXPECT_TRUE(std::signbit(refused(-0.0, -1.0).value));
+  EXPECT_TRUE(std::signbit(refused(-0.0F, -1.0F).value));
+}
+
+template <typename T>
+void expect_finite_bounds_only() {
+  constexpr T nan = std::numeric_limits<T>::quiet_NaN();
+  constexpr T infinity = std::numeric_limits<T>::infinity();
+  for (const T bound : {nan, infinity, -infinity}) {
+    expect_refused(refused(bound, T{2}), T{0}, NOT_FINITE);
+    expect_refused(refused(T{1}, bound), T{0}, NOT_FINITE);
   }
-  expect_refused(refused(1.0F, static_cast<float>(infinity)), 0.0F, NOT_FINITE);
+}
+
+TEST(PropertyGenerateTest, BoundThatIsNotFiniteIsAFatalFailureAndGivesZero) {
+  expect_finite_bounds_only<float>();
+  expect_finite_bounds_only<double>();
 }
 
 TEST(PropertyGenerateTest, FailureHasTheLocationOfTheCall) {

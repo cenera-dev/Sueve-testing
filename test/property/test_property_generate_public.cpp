@@ -50,6 +50,7 @@ struct Numbers {
   std::int8_t small;
   std::uint64_t large;
   float real;
+  double precise;
   std::size_t size;
 };
 
@@ -59,6 +60,7 @@ Numbers numbers_of(Source& source) {
                  .small = source.integer<std::int8_t>(-5, 5),
                  .large = source.integer<std::uint64_t>(0, 5),
                  .real = source.real(0.0F, 1.0F),
+                 .precise = source.real(0.0, 1.0),
                  .size = source.size(3)};
 }
 

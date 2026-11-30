@@ -3,7 +3,9 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <source_location>
+#include <type_traits>
 
 #include "property/sueve_property_choices.hpp"
 #include "property/sueve_property_draw.hpp"
@@ -13,17 +15,20 @@ namespace sueve {
 
 namespace {
 
-// By its bits: with fast math, a compiler can remove a comparison with
-// infinity or NaN.
+// By its bits: with fast math, MSVC and GCC can remove a comparison with
+// infinity or NaN. Clang can also remove this.
 bool is_finite(double value) {
   constexpr std::uint64_t exponent = 0x7ff0000000000000U;
   return (std::bit_cast<std::uint64_t>(value) & exponent) != exponent;
 }
 
 // By its bits: the value can be -0.0, and fast math can ignore the sign.
-float without_sign_of_zero(float value) {
-  constexpr std::uint32_t sign = 0x80000000U;
-  return std::bit_cast<std::uint32_t>(value) == sign ? 0.0F : value;
+template <typename T>
+T without_sign_of_zero(T value) {
+  using Bits = std::conditional_t<sizeof(T) == sizeof(std::uint32_t),
+                                  std::uint32_t, std::uint64_t>;
+  constexpr Bits sign = ~(std::numeric_limits<Bits>::max() >> 1U);
+  return std::bit_cast<Bits>(value) == sign ? T{0} : value;
 }
 
 template <typename T>
@@ -42,6 +47,19 @@ bool are_finite(double low, double high, const std::source_location& location) {
   }
   report_failure(location, true, "Source: a bound is not finite.");
   return false;
+}
+
+template <typename T>
+T real_in_range(detail::ChoiceStream& choices, T low, T high,
+                const std::source_location& location) {
+  if (!are_finite(low, high, location)) {
+    return T{0};
+  }
+  if (!is_ordered(low, high, location)) {
+    return low;
+  }
+  return without_sign_of_zero(
+      static_cast<T>(detail::draw_real(choices, low, high)));
 }
 
 }  // namespace
@@ -70,19 +88,12 @@ std::uint64_t Source::unsigned_integer(std::uint64_t low, std::uint64_t high,
 
 double Source::real_number(double low, double high,
                            const std::source_location& location) {
-  if (!are_finite(low, high, location)) {
-    return 0.0;
-  }
-  return is_ordered(low, high, location)
-             ? detail::draw_real(_choices, low, high)
-             : low;
+  return real_in_range(_choices, low, high, location);
 }
 
 float Source::real_number(float low, float high,
                           const std::source_location& location) {
-  const double value = real_number(static_cast<double>(low),
-                                   static_cast<double>(high), location);
-  return without_sign_of_zero(static_cast<float>(value));
+  return real_in_range(_choices, low, high, location);
 }
 
 }  // namespace sueve
