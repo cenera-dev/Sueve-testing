@@ -12,6 +12,7 @@ flowchart LR
   subgraph host ["Host"]
     sink["OutputSink"]
     timer["Timer"]
+    files["FileSystem (optional, not used yet)"]
   end
   timer -- time --> run
 ```
@@ -124,7 +125,7 @@ See [Limits](limits.md#reporters-and-nested-runs) for failures in reporters.
 
 ## Your own host
 
-A host gives the output and the clock. Derive from `sueve::Host`, `sueve::OutputSink` and `sueve::Timer`:
+A host gives the output and the clock. It can also give access to files. Derive from `sueve::Host`, `sueve::OutputSink` and `sueve::Timer`:
 
 ```cpp
 #include <cstdint>
@@ -196,7 +197,7 @@ engine log:
 | `Timer::now_ns()` | None: you write it | Give a time in nanoseconds that never goes down |
 | `Host::output()`, `Host::timer()` | None: you write them | Return the same object each time |
 | `Host::default_location_style()` | `LocationStyle::GCC` | Select the style for `LocationStyle::AUTO` |
-| `Host::file_system()` | `nullptr` | Give access to files. `run_all()` does not use it yet |
+| `Host::file_system()` | `nullptr` | Return the same object each time, or `nullptr`. `run_all()` does not use it yet |
 | `FileSystem::read()` | None: you write it | Return all bytes of a file. Return `std::nullopt` for an error |
 | `FileSystem::write()` | None: you write it | Replace a file. Return `false` for an error |
 

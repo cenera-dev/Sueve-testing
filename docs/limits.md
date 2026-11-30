@@ -342,11 +342,14 @@ These limits apply to `StdFileSystem`.
 - `write()` first removes the old bytes. After an error, the file can be empty or incomplete.
 - `read()` gives an error for a file that has fewer bytes than its end position, for example in `/sys`.
 - `read()` keeps all bytes in memory. It has no maximum size. When the memory is full, it throws `std::bad_alloc`, or the process ends.
-- On Windows, `read()` can find an error in the middle of a pipe only as the end of the pipe. It then returns the first part.
-- On Windows, `setlocale()` with a UTF-8 locale changes the encoding of the paths. The encoding of `argv` stays the same.
+- With MSVC, a read error in a pipe looks like its end. `read()` then returns the first part.
+- With libc++, the same is true for each file without an end position. sueve has no test with libc++.
+- With the UCRT of sueve, `setlocale()` with a UTF-8 locale changes the encoding of the paths. The encoding of `argv` stays the same.
 - On Windows, a path that is longer than the system permits is an error. The usual maximum is 259 characters.
 - On Windows, the tests of `StdFileSystem` need a build folder with a short path and only ASCII characters.
 - On Windows, the errors of a partial read and of a write that fails in the close have no automatic test.
+- On Windows, the tests need one UCRT for sueve and the test executable.
+- On Linux, the tests need `/proc`, `/sys`, `/dev/full` and a build folder that accepts file names that are not UTF-8.
 - Do not run one test executable of sueve two times at the same time. Both runs use the same files.
 
 ## Windows
