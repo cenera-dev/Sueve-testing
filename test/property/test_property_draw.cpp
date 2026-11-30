@@ -251,12 +251,12 @@ TEST(PropertyDrawTest, RealIsFiniteAndInTheRange) {
   expect_in_range(1.0, std::nextafter(1.0, 2.0));
 }
 
-class RoundingUp {
+class RoundingMode {
  public:
-  RoundingUp() : _active(std::fesetround(FE_UPWARD) == 0) {}
-  ~RoundingUp() { std::fesetround(_previous); }
-  RoundingUp(const RoundingUp&) = delete;
-  RoundingUp& operator=(const RoundingUp&) = delete;
+  explicit RoundingMode(int mode) : _active(std::fesetround(mode) == 0) {}
+  ~RoundingMode() { std::fesetround(_previous); }
+  RoundingMode(const RoundingMode&) = delete;
+  RoundingMode& operator=(const RoundingMode&) = delete;
 
   bool is_active() const { return _active; }
 
@@ -265,22 +265,22 @@ class RoundingUp {
   bool _active;
 };
 
-TEST(PropertyDrawTest, RealStaysInTheRangeWithAnotherRoundingMode) {
-  double value = 0;
-  bool active = false;
-  {
-    const RoundingUp rounding_up;
-    active = rounding_up.is_active();
-    value = real_of(REAL_STEPS - 1, 0.6, 3.2);
-  }
-  EXPECT_TRUE(active);
-  EXPECT_LE(value, 3.2);
+double real_with_rounding(int mode, std::uint64_t choice, double low,
+                          double high) {
+  const RoundingMode rounding(mode);
+  const double value = real_of(choice, low, high);
+  return rounding.is_active() ? value : 0.0;
 }
 
-// A multiplication and an addition with two roundings give the number before.
-TEST(PropertyDrawTest, RealRoundsOneTime) {
-  EXPECT_EQ(real_of(8351346556238731U, 0.1, 0.7), 0x1.50080d620e3bap-1);
-  EXPECT_EQ(real_of(4749640339480392U, 0.1, 0.7), 0x1.aa62094b1d8bdp-2);
+TEST(PropertyDrawTest, RealStaysInTheRangeWithAnotherRoundingMode) {
+  EXPECT_EQ(real_with_rounding(FE_UPWARD, REAL_STEPS - 1, 0.6, 3.2), 3.2);
+  EXPECT_EQ(real_with_rounding(FE_DOWNWARD, REAL_STEPS - 1, -3.2, -0.6), -3.2);
+}
+
+// One rounding, as a processor with fma does it, gives the number after.
+TEST(PropertyDrawTest, RealRoundsTheProductAndTheSum) {
+  EXPECT_EQ(real_of(8351346556238731U, 0.1, 0.7), 0x1.50080d620e3b9p-1);
+  EXPECT_EQ(real_of(4749640339480392U, 0.1, 0.7), 0x1.aa62094b1d8bcp-2);
 }
 
 // Calculated with another implementation of the engine and of the mapping.

@@ -1,7 +1,6 @@
 #include "property/sueve_property_draw.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
@@ -80,10 +79,9 @@ RealSteps steps_beside(double simplest, double low, double high) {
   return steps_around_zero(low, high);
 }
 
-double without_sign_of_zero(double value) { return value == 0.0 ? 0.0 : value; }
-
-// With fma, because a compiler for a processor that has it can also join a
-// multiplication and an addition, and the same seed must give the same value.
+// The same seed must give the same value in each build. A compiler can join a
+// multiplication and an addition when the processor can, also across
+// statements, and volatile stops that. fma() is not exact in all libraries.
 // Clamped, because another rounding mode can give a value after `end`.
 double value_at_step(double simplest, double end, std::int64_t step,
                      std::int64_t steps) {
@@ -93,10 +91,9 @@ double value_at_step(double simplest, double end, std::int64_t step,
   const double fraction =
       static_cast<double>(step) / static_cast<double>(steps);
   const double length = end - simplest;
-  const double value =
-      std::clamp(std::fma(length, fraction, simplest), std::min(simplest, end),
-                 std::max(simplest, end));
-  return without_sign_of_zero(value);
+  const volatile double offset = length * fraction;
+  const double value = simplest + offset;
+  return std::clamp(value, std::min(simplest, end), std::max(simplest, end));
 }
 
 }  // namespace

@@ -21,9 +21,9 @@ std::uint64_t draw_unsigned(ChoiceStream& choices, std::uint64_t low,
 
 // The bounds must be finite, and the value is finite. The range has 2^53 equal
 // steps with both bounds. A range around 0 divides the steps between its two
-// sides by their length, at least one step for each side, so all steps have the
-// same length except for rounding. When one side is shorter than a step, a
-// smaller choice of the other side can be farther from 0. A zero is positive.
+// sides by their length, at least one step for each side. The number of steps
+// is rounded, so the steps of the two sides are only almost equal. On one side,
+// a smaller choice is never farther from 0. Between the sides, it can be.
 double draw_real(ChoiceStream& choices, double low, double high);
 
 std::size_t draw_size(ChoiceStream& choices, std::size_t max);
