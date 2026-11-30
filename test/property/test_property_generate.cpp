@@ -62,12 +62,15 @@ TEST(PropertyGenerateTest, IntegerHasTheCompleteRangeOfEachType) {
 
 TEST(PropertyGenerateTest, RealUsesTheRangeOfEachType) {
   constexpr float max_float = std::numeric_limits<float>::max();
-  ChoiceStream choices(Choices{LARGEST, LARGEST, 0, LARGEST});
+  constexpr double max_double = std::numeric_limits<double>::max();
+  ChoiceStream choices(Choices{LARGEST, LARGEST, 0, LARGEST, LARGEST, LARGEST});
   Source source(choices);
   EXPECT_EQ(source.real(-max_float, max_float), -max_float);
   EXPECT_EQ(source.real(0.0F, 0.1F), 0.1F);
   EXPECT_EQ(source.real(1.5, 2.5), 1.5);
   EXPECT_EQ(source.real(1.5, 2.5), 2.5);
+  EXPECT_EQ(source.real(-max_double, max_double), -max_double);
+  EXPECT_EQ(source.real(0.0, 0.1), 0.1);
 }
 
 template <typename T>

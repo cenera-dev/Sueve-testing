@@ -21,6 +21,8 @@ using sueve::detail::draw_real;
 using sueve::detail::draw_signed;
 using sueve::detail::draw_size;
 using sueve::detail::draw_unsigned;
+using sueve::detail::ordered_key;
+using sueve::detail::placed_in_range;
 using sueve::detail::without_sign_of_zero;
 using sueve_test::engine_with;
 
@@ -195,6 +197,57 @@ void expect_only_negative_zero_changes() {
 TEST(PropertyDrawTest, OnlyANegativeZeroLosesItsSign) {
   expect_only_negative_zero_changes<float>();
   expect_only_negative_zero_changes<double>();
+}
+
+template <typename T>
+void expect_keys_in_the_order_of_the_numbers() {
+  using Limits = std::numeric_limits<T>;
+  const std::vector<T> positive{Limits::denorm_min(), 2 * Limits::denorm_min(),
+                                Limits::min(), T{1}, Limits::max()};
+  std::int64_t last = ordered_key(T{0});
+  EXPECT_EQ(last, 0);
+  EXPECT_EQ(ordered_key(-T{0}), 0);
+  for (const T value : positive) {
+    EXPECT_LT(last, ordered_key(value));
+    last = ordered_key(value);
+    EXPECT_EQ(ordered_key(-value), -last);
+  }
+}
+
+TEST(PropertyDrawTest, KeysHaveTheOrderOfTheNumbers) {
+  expect_keys_in_the_order_of_the_numbers<float>();
+  expect_keys_in_the_order_of_the_numbers<double>();
+}
+
+// A processor that flushes subnormals gives 0 for each of these ranges.
+template <typename T>
+void expect_subnormal_range_kept() {
+  constexpr T tiny = std::numeric_limits<T>::denorm_min();
+  EXPECT_EQ(placed_in_range(T{0}, tiny, 2 * tiny), tiny);
+  EXPECT_EQ(placed_in_range(T{0}, -2 * tiny, -tiny), -tiny);
+  EXPECT_EQ(placed_in_range(T{1}, tiny, 2 * tiny), 2 * tiny);
+  EXPECT_EQ(placed_in_range(2 * tiny, tiny, 3 * tiny), 2 * tiny);
+}
+
+TEST(PropertyDrawTest, SubnormalRangeIsKept) {
+  expect_subnormal_range_kept<float>();
+  expect_subnormal_range_kept<double>();
+}
+
+template <typename T>
+void expect_no_negative_zero(T value, T low, T high) {
+  const T placed = placed_in_range(value, low, high);
+  EXPECT_EQ(placed, T{0});
+  EXPECT_FALSE(std::signbit(placed));
+}
+
+TEST(PropertyDrawTest, BoundThatIsANegativeZeroLosesItsSign) {
+  expect_no_negative_zero(-1.0F, -0.0F, 1.0F);
+  expect_no_negative_zero(-1.0, -0.0, 1.0);
+  expect_no_negative_zero(1.0F, -1.0F, -0.0F);
+  expect_no_negative_zero(1.0, -1.0, -0.0);
+  expect_no_negative_zero(-0.0F, -1.0F, 1.0F);
+  expect_no_negative_zero(-0.0, -1.0, 1.0);
 }
 
 TEST(PropertyDrawTest, RealReachesBothBounds) {

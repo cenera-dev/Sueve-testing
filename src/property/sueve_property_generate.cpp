@@ -44,11 +44,12 @@ T real_in_range(detail::ChoiceStream& choices, T low, T high,
   if (!are_finite(low, high, location)) {
     return T{0};
   }
-  if (!is_ordered(low, high, location)) {
+  if (!is_ordered(detail::ordered_key(low), detail::ordered_key(high),
+                  location)) {
     return low;
   }
-  return detail::without_sign_of_zero(
-      static_cast<T>(detail::draw_real(choices, low, high)));
+  const T value = static_cast<T>(detail::draw_real(choices, low, high));
+  return detail::placed_in_range(value, low, high);
 }
 
 }  // namespace

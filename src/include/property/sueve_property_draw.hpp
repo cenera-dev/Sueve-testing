@@ -32,13 +32,39 @@ double draw_real(ChoiceStream& choices, double low, double high);
 
 std::size_t draw_size(ChoiceStream& choices, std::size_t max);
 
-// By its bits, because fast math can ignore the sign.
+// The functions below use only the bits. Fast math can ignore the sign of zero,
+// and a mode of the processor can make a subnormal operand 0.
+
+template <typename T>
+using RealBits = std::conditional_t<sizeof(T) == sizeof(std::uint32_t),
+                                    std::uint32_t, std::uint64_t>;
+
+template <typename T>
+constexpr RealBits<T> REAL_SIGN =
+    ~(std::numeric_limits<RealBits<T>>::max() >> 1U);
+
 template <typename T>
 T without_sign_of_zero(T value) {
-  using Bits = std::conditional_t<sizeof(T) == sizeof(std::uint32_t),
-                                  std::uint32_t, std::uint64_t>;
-  constexpr Bits sign = ~(std::numeric_limits<Bits>::max() >> 1U);
-  return std::bit_cast<Bits>(value) == sign ? T{0} : value;
+  return std::bit_cast<RealBits<T>>(value) == REAL_SIGN<T> ? T{0} : value;
+}
+
+// Has the order of the finite numbers. The two zeros have the same key.
+template <typename T>
+std::int64_t ordered_key(T value) {
+  const auto bits = std::bit_cast<RealBits<T>>(value);
+  const auto magnitude = static_cast<std::int64_t>(bits & ~REAL_SIGN<T>);
+  return (bits & REAL_SIGN<T>) == 0 ? magnitude : -magnitude;
+}
+
+template <typename T>
+T placed_in_range(T value, T low, T high) {
+  const std::int64_t key = ordered_key(value);
+  if (key < ordered_key(low)) {
+    value = low;
+  } else if (key > ordered_key(high)) {
+    value = high;
+  }
+  return without_sign_of_zero(value);
 }
 
 }  // namespace sueve::detail
