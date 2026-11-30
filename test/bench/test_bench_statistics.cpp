@@ -19,7 +19,7 @@ using sueve::detail::SampleInterval;
 
 using Numbers = std::vector<double>;
 
-constexpr double INFINITE = std::numeric_limits<double>::infinity();
+constexpr double DOUBLE_INFINITY = std::numeric_limits<double>::infinity();
 constexpr double NOT_A_NUMBER = std::numeric_limits<double>::quiet_NaN();
 constexpr double LARGEST = std::numeric_limits<double>::max();
 
@@ -170,8 +170,8 @@ TEST(StatisticsTest, ANotANumberGivesNoStatistics) {
 }
 
 TEST(StatisticsTest, AnInfinityGivesNoStatistics) {
-  expect_no_statistics({1, 2, INFINITE});
-  expect_no_statistics({-INFINITE, 1, 2});
+  expect_no_statistics({1, 2, DOUBLE_INFINITY});
+  expect_no_statistics({-DOUBLE_INFINITY, 1, 2});
 }
 
 TEST(StatisticsTest, TheLargestFiniteSamplesAreAccepted) {
