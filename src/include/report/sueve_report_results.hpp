@@ -33,13 +33,14 @@ struct RunMessage {
   std::string text;
 };
 
-// The test case of each result must exist.
 struct IterationResults {
   int number = 1;
   std::int64_t duration_ns = 0;
   std::vector<TestResult> results;
 };
 
+// Each result needs a test case. The test cases and the file names of the
+// failures and skips are not copies, so they must live longer.
 struct RunResults {
   int exit_code = 0;
   BuildEnvironment environment;

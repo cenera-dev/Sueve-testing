@@ -12,7 +12,10 @@
 namespace sueve::detail {
 
 template <typename T>
-  requires(sizeof(T) <= sizeof(double))
+concept json_number =
+    std::same_as<T, double> || (std::integral<T> && !std::same_as<T, bool>);
+
+template <json_number T>
 [[nodiscard]] std::string number_text(T value) {
   constexpr std::size_t buffer_size = 32;
   std::array<char, buffer_size> buffer{};
@@ -38,6 +41,7 @@ class JsonText {
   void null() { literal("null"); }
 
   template <std::integral T>
+    requires json_number<T>
   void integer(T value) {
     literal(number_text(value));
   }

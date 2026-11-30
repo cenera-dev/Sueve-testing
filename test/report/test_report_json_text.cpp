@@ -16,6 +16,23 @@ using sueve::detail::JsonText;
 
 using DoubleLimits = std::numeric_limits<double>;
 
+template <typename T>
+concept has_integer =
+    requires(JsonText& json, T value) { json.integer(value); };
+
+static_assert(has_integer<std::uint64_t>);
+static_assert(!has_integer<bool>);
+static_assert(!has_integer<double>);
+
+template <typename T>
+concept has_number_text =
+    requires(T value) { sueve::detail::number_text(value); };
+
+static_assert(has_number_text<double>);
+static_assert(has_number_text<std::int64_t>);
+static_assert(!has_number_text<decltype(0.0L)>);
+static_assert(!has_number_text<bool>);
+
 std::string string_text(std::string_view text) {
   JsonText json;
   json.string(text);
@@ -230,6 +247,17 @@ TEST(JsonTextTest, SurrogateIsReplaced) {
 TEST(JsonTextTest, ValueAboveTheLastCodePointIsReplaced) {
   expect_replaced("\xF4\x90\x80\x80", "????");
   expect_replaced("\xF5\x80\x80\x80", "????");
+}
+
+TEST(JsonTextTest, TheFirstByteLimitsTheSecondByte) {
+  expect_replaced("\xC2\x7F", "?\x7F");
+  expect_replaced("\xC2\xC0", "??");
+  expect_kept("\xEE\xBF\xBF");
+  expect_replaced("\xE0\xC0\x80", "???");
+  expect_replaced("\xED\x7F", "?\x7F");
+  expect_replaced("\xF0\xC0\x80\x80", "????");
+  expect_replaced("\xF4\x7F", "?\x7F");
+  expect_kept("\xF4\x80\x80\x80");
 }
 
 TEST(JsonTextTest, IntegersAreExact) {
