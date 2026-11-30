@@ -341,10 +341,10 @@ These limits apply to `StdFileSystem`.
 
 - `write()` first removes the old bytes. After an error, the file can be empty or incomplete.
 - `read()` gives an error for a file that has fewer bytes than its end position, for example in `/sys`.
-- A path that contains a null character is an error.
+- `read()` and `write()` refuse a path with a null character in it. They do not open a file.
 - `read()` keeps all bytes in memory. A file that is larger than 256 MiB is an error.
-- The maximum size makes a full memory less probable, but not impossible. When the memory is full, `read()` throws `std::bad_alloc`, or the process ends.
-- On Windows, no test reads a file of 256 MiB. The tests use a smaller maximum. On Linux, one test reads a sparse file of 256 MiB, and one test uses one more byte.
+- A file below this size can still fill the memory. Then `read()` throws `std::bad_alloc`, or the process ends.
+- Only the tests on Linux read a file of 256 MiB. On other platforms, the tests use a smaller maximum. On Linux, one test reads a sparse file of 256 MiB, and one test uses one more byte.
 - On Linux, these two tests need a build folder with sparse files. Without sparse files, each test writes 256 MiB. Each test needs up to 512 MiB of memory.
 - `write()` has no maximum size. It can make a file that is too large for `read()`.
 - On Windows, the tests need a build folder that supports locked bytes and files that only one handle can open.
