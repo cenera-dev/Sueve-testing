@@ -119,8 +119,21 @@ TEST(ResultsCollectorTest, TheSettingsAreThoseOfTheRun) {
                   {.filter = "*", .bench = true});
 }
 
+class SeedReporter final : public sueve::Reporter {
+ public:
+  void on_run_start(const sueve::RunInfo& info) override { _seed = info.seed; }
+  std::uint64_t seed() const { return _seed; }
+
+ private:
+  std::uint64_t _seed = 0;
+};
+
 TEST(ResultsCollectorTest, TheSeedIsTheChosenOne) {
-  EXPECT_NE(results_of(one_test(pass), {.shuffle = true}).run.seed, 0U);
+  SeedReporter reporter;
+  const RunResults results =
+      results_of(one_test(pass), {.shuffle = true}, reporter);
+  EXPECT_NE(results.run.seed, 0U);
+  EXPECT_EQ(results.run.seed, reporter.seed());
 }
 
 TEST(ResultsCollectorTest, ARepeatBelowTheMinimumIsTheMinimum) {
