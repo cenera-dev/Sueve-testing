@@ -60,7 +60,8 @@ Do not use `_` in the names.
 
 ### Benchmarks and NDEBUG
 
-A macro `NDEBUG` whose text is `NDEBUG` looks like no macro. Define it without a value, or with a different value.
+A macro `NDEBUG` whose text is `NDEBUG`, or that has parameters, looks like no macro.
+Define it without parameters, and without a value or with a different value.
 
 ### TEST_F and BENCHMARK in one suite
 
