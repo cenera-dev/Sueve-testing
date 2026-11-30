@@ -79,7 +79,8 @@ constexpr bool is_ndebug_defined(std::string_view expanded_text) {
 
 }  // namespace sueve
 
-#define SUEVE_DETAIL_TEXT(...) #__VA_ARGS__
+// The traditional preprocessor of MSVC gives no text for an empty argument.
+#define SUEVE_DETAIL_TEXT(...) "" #__VA_ARGS__
 #define SUEVE_DETAIL_EXPANDED_TEXT(...) SUEVE_DETAIL_TEXT(__VA_ARGS__)
 
 #define SUEVE_BENCHMARK(suite_name, benchmark_name)                 \

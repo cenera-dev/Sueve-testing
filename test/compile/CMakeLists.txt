@@ -37,6 +37,16 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     target_compile_definitions(sueve_test_compile_permissive PRIVATE SUEVE_TEST_IS_PERMISSIVE)
 endif()
 
+# Users compile without /Zc:preprocessor: it is a private option of sueve.
+sueve_list_test_files(test_compile_traditional.cpp)
+sueve_add_normal_compile_target(sueve_test_compile_traditional test_compile_traditional.cpp)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+    get_target_property(options sueve_test_compile_traditional COMPILE_OPTIONS)
+    list(REMOVE_ITEM options /Zc:preprocessor)
+    set_target_properties(sueve_test_compile_traditional PROPERTIES COMPILE_OPTIONS "${options}")
+    target_compile_definitions(sueve_test_compile_traditional PRIVATE SUEVE_TEST_IS_TRADITIONAL)
+endif()
+
 # Outside src/host/, only the test files that the spec permits include an OS
 # header, so CMake writes the source.
 if(WIN32)
