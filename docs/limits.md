@@ -281,7 +281,7 @@ No automatic test of sueve uses fast math. Manual checks with MSVC and GCC found
 
 `NO_FATAL_FAILURE` around a nested run does not see the failures of its test cases. Use the exit code.
 Around a run that is not nested, it also does not see two groups of failures of a reporter.
-These are failures during a failure event, and failures during `on_warning` or `on_error` of an early stop.
+These are failures during a failure event, and failures during `on_warning` or `on_error`.
 
 ## Value printing
 
