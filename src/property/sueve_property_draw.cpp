@@ -79,9 +79,10 @@ RealSteps steps_beside(double simplest, double low, double high) {
   return steps_around_zero(low, high);
 }
 
-// The same seed must give the same value in each build. A compiler can join a
-// multiplication and an addition when the processor can, also across
-// statements, and volatile stops that. fma() is not exact in all libraries.
+// The same seed must give the same value in each build that calculates with
+// double. A compiler can join a multiplication and an addition when the
+// processor can, also across statements, and volatile stops that. fma() is not
+// exact in all libraries.
 // Clamped, because another rounding mode can give a value after `end`.
 double value_at_step(double simplest, double end, std::int64_t step,
                      std::int64_t steps) {
