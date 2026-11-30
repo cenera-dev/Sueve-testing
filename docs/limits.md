@@ -350,7 +350,6 @@ These limits apply to `StdFileSystem`.
 - With the UCRT of sueve, `setlocale()` with a UTF-8 locale changes the encoding of the paths. The encoding of `argv` stays the same.
 - On Windows, a path that is longer than the system permits is an error. The usual maximum is 259 characters.
 - On Windows, the tests of `StdFileSystem` need a build folder with a short path and only ASCII characters.
-- On Windows, the errors of a partial read and of a write that fails in the close have no automatic test.
 - On Windows, the tests need one UCRT for sueve and the test executable.
 - On Linux, the tests need `/proc`, `/sys`, `/dev/full` and a build folder that accepts file names that are not UTF-8.
 - Do not run one test executable of sueve two times at the same time. Both runs use the same files.
