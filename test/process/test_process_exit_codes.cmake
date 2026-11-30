@@ -22,6 +22,8 @@ check_process(static_failure_without_match PROBE sueve_process_static_failure EX
   CONTAINS "error: \n" ARGUMENTS --filter=None.*)
 check_process(static_failure_with_list PROBE sueve_process_static_failure EXIT 0
   CONTAINS "ProcessTest.Passes\n" LACKS "error" ARGUMENTS --list-tests)
+check_process(exit_failure PROBE sueve_process_exit_failure EXIT 0
+  CONTAINS "reported at exit\n")
 
 check_process(leftover_argument PROBE sueve_process_passing EXIT 2
   CONTAINS "leftover" LACKS "[ RUN      ]" ARGUMENTS leftover)

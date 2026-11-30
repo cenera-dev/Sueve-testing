@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <list>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "sueve/sueve_core_events.hpp"
@@ -69,6 +70,10 @@ void copy_run_level_failures_for_outer_context();
 std::list<Failure> take_suppressed_failures();
 void record_failures(const std::list<Failure>& failures);
 void record_failures(std::span<const Failure> failures);
+
+// A copy of the name that stays valid until the process ends, also when the
+// module that has the name is unloaded. Equal names share one copy.
+std::string_view kept_file_name(std::string_view name);
 
 // The context keeps test_case and reporters until end_test_case(), so both
 // must outlive the test case.

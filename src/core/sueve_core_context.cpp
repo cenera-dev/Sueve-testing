@@ -3,13 +3,16 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <iterator>
 #include <list>
 #include <optional>
 #include <ranges>
+#include <set>
 #include <source_location>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -85,7 +88,7 @@ std::size_t fatal_count(const Failures& failures) {
 
 Failure make_failure(const std::source_location& location, bool fatal,
                      std::string message) {
-  return Failure{.file = location.file_name(),
+  return Failure{.file = detail::kept_file_name(location.file_name()),
                  .line = location.line(),
                  .fatal = fatal,
                  .message = std::move(message)};
@@ -218,7 +221,7 @@ void report_skip(const std::source_location& location, std::string reason) {
   }
   state.active.skipped = true;
   state.active.result.skip_reason = std::move(reason);
-  state.active.result.skip_file = location.file_name();
+  state.active.result.skip_file = detail::kept_file_name(location.file_name());
   state.active.result.skip_line = location.line();
 }
 
@@ -232,6 +235,14 @@ std::size_t fatal_failure_count() {
 }
 
 namespace detail {
+
+// The set is never destroyed: a destructor of a static object can report a
+// failure or read a name.
+std::string_view kept_file_name(std::string_view name) {
+  static auto& names = *new std::set<std::string, std::less<>>;
+  const auto kept = names.find(name);
+  return kept != names.end() ? *kept : *names.emplace(name).first;
+}
 
 std::size_t recorded_fatal_failures() {
   return context_state().recorded_fatal_failures;

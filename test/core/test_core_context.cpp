@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -45,6 +46,7 @@ using sueve::detail::end_suite_scope;
 using sueve::detail::end_test_case;
 using sueve::detail::has_failure;
 using sueve::detail::is_skipped;
+using sueve::detail::kept_file_name;
 using sueve::detail::record_failures;
 using sueve::detail::recorded_fatal_failures;
 using sueve::detail::RunScope;
@@ -726,6 +728,77 @@ TEST(ContextTestCaseTest, FailureGoesToEachReporterWithItsLocation) {
   expect_one_failure_at(here, second);
   EXPECT_EQ(first.test_cases(), (std::vector{&OUTER_CASE}));
   EXPECT_EQ(second.test_cases(), (std::vector{&OUTER_CASE}));
+}
+
+bool same_text(std::string_view a, std::string_view b) {
+  return a.data() == b.data() && a.size() == b.size();
+}
+
+TEST(ContextFileNameTest, AKeptNameIsACopy) {
+  std::string name = "kept/a_name_that_is_too_long_for_a_small_string.cpp";
+  const std::string expected = name;
+  const std::string_view kept = kept_file_name(name);
+  std::ranges::fill(name, 'x');
+  EXPECT_EQ(kept, expected);
+}
+
+TEST(ContextFileNameTest, AShortKeptNameStaysValidWhenMoreNamesAreKept) {
+  const std::string_view kept = kept_file_name("k.cpp");
+  for (int number = 0; number < 100; ++number) {
+    kept_file_name("k" + std::to_string(number) + ".cpp");
+  }
+  EXPECT_EQ(kept, "k.cpp");
+  EXPECT_TRUE(same_text(kept, kept_file_name("k.cpp")));
+}
+
+TEST(ContextFileNameTest, EqualNamesShareOneCopy) {
+  const std::string first_name = "kept/equal.cpp";
+  const std::string second_name = "kept/equal.cpp";
+  const std::string_view first = kept_file_name(first_name);
+  const std::string_view second = kept_file_name(second_name);
+  EXPECT_TRUE(same_text(first, second));
+  EXPECT_EQ(second, first_name);
+}
+
+TEST(ContextFileNameTest, DifferentNamesHaveDifferentCopies) {
+  const std::string_view longer = kept_file_name("kept/a.cpp");
+  const std::string_view shorter = kept_file_name("kept/a.cp");
+  const std::string_view empty = kept_file_name("");
+  EXPECT_EQ(longer, "kept/a.cpp");
+  EXPECT_EQ(shorter, "kept/a.cp");
+  EXPECT_EQ(empty, "");
+}
+
+void expect_kept_name_of(const std::source_location& location,
+                         std::string_view file) {
+  EXPECT_EQ(file, location.file_name());
+  EXPECT_FALSE(same_text(file, location.file_name()));
+  EXPECT_TRUE(same_text(file, kept_file_name(location.file_name())));
+}
+
+TEST(ContextFileNameTest, AFailureHasTheKeptName) {
+  const std::source_location here = std::source_location::current();
+  TestResult result;
+  {
+    const TestedRun run;
+    begin_test_case(OUTER_CASE, {});
+    report_failure(here, false, "text");
+    result = end_test_case();
+  }
+  ASSERT_EQ(result.failures.size(), 1U);
+  expect_kept_name_of(here, result.failures[0].file);
+}
+
+TEST(ContextFileNameTest, ASkipHasTheKeptName) {
+  const std::source_location here = std::source_location::current();
+  TestResult result;
+  {
+    const TestedRun run;
+    begin_test_case(OUTER_CASE, {});
+    report_skip(here, "reason");
+    result = end_test_case();
+  }
+  expect_kept_name_of(here, result.skip_file);
 }
 
 class NamedReporter final : public Reporter {
