@@ -6,12 +6,20 @@ set(complete_results "{\"schema\":\"sueve-results/1\",\"state\":\"complete\"")
 #               [ARGUMENTS ...])
 function(check_results name)
   cmake_parse_arguments(PARSE_ARGV 1 arg "" "PROBE;EXIT;CONTAINS" "ARGUMENTS")
+  if(DEFINED arg_UNPARSED_ARGUMENTS OR DEFINED arg_KEYWORDS_MISSING_VALUES)
+    message(FATAL_ERROR
+      "${name}: ${arg_UNPARSED_ARGUMENTS} ${arg_KEYWORDS_MISSING_VALUES}")
+  endif()
+  require_process_values("${name}" "${arg_PROBE}" "${arg_EXIT}" "${arg_CONTAINS}" "")
   count_check()
   file(WRITE "${results_file}" "old file")
   run_probe("" ${arg_PROBE} exit_code output
     "--results=${results_file}" ${arg_ARGUMENTS})
-  file(READ "${results_file}" results)
-  file(REMOVE "${results_file}")
+  set(results "no file")
+  if(EXISTS "${results_file}")
+    file(READ "${results_file}" results)
+    file(REMOVE "${results_file}")
+  endif()
   expect_exit_code(${name} "${exit_code}" ${arg_EXIT} "${output}")
   expect_contains(${name} "${results}" "${arg_CONTAINS}")
 endfunction()
@@ -64,5 +72,7 @@ check_process(results_in_a_missing_folder_and_no_tests PROBE sueve_process_no_te
   ARGUMENTS "--results=${sueve_binary_dir}/missing_folder/results.json")
 check_process(results_with_an_own_file_system PROBE sueve_process_own_file_system EXIT 0
   CONTAINS "\nresults.json: ${complete_results}" LACKS "nested.json: ")
+check_process(failure_in_the_second_write PROBE sueve_process_own_file_system EXIT 1
+  CONTAINS "in the second write" ARGUMENTS check)
 check_process(start_file_with_an_own_file_system PROBE sueve_process_own_file_system EXIT 0
   CONTAINS "results.json: ${incomplete_results}\n[==========] Running 2 tests")

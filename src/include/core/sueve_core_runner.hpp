@@ -1,6 +1,7 @@
 #ifndef SUEVE_CORE_RUNNER_HPP
 #define SUEVE_CORE_RUNNER_HPP
 
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -25,10 +26,11 @@ int stop_at_setup_errors(std::span<const TestCase> tests, const CurrentRun& run,
                          std::span<Reporter* const> reporters,
                          const std::vector<std::string>& errors);
 
-// Sends an error that a run found only after its end.
-void report_error_after_run(const RunConfig& config, Host& host,
-                            std::span<Reporter* const> reporters,
-                            const std::string& error);
+// Sends the failures and the error that came after the end of a run. True when
+// there was one of them.
+bool report_after_run(const CurrentRun& run,
+                      std::span<Reporter* const> reporters,
+                      const std::optional<std::string>& error);
 
 }  // namespace sueve::detail
 

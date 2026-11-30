@@ -180,11 +180,10 @@ int run_and_write_results(const RunConfig& config, Host& host,
           : stop_at_setup_errors(tests, {.config = raised, .host = host},
                                  reporters, errors);
   const std::optional<std::string> error = results.finish(exit_code);
-  if (!error.has_value()) {
-    return exit_code;
-  }
-  report_error_after_run(raised, host, reporters, *error);
-  return exit_code == EXIT_CODE_PASSED ? EXIT_CODE_FAILED : exit_code;
+  const bool failed =
+      results.collector() != nullptr &&
+      report_after_run({.config = raised, .host = host}, reporters, error);
+  return failed && exit_code == EXIT_CODE_PASSED ? EXIT_CODE_FAILED : exit_code;
 }
 
 const RunConfig& stored_run_config() { return entry_state().config; }

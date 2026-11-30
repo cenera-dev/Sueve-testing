@@ -545,11 +545,15 @@ int stop_at_setup_errors(std::span<const TestCase> tests, const CurrentRun& run,
   });
 }
 
-void report_error_after_run(const RunConfig& config, Host& host,
-                            std::span<Reporter* const> reporters,
-                            const std::string& error) {
-  const CurrentRunScope scope(EarlierFailures::TAKE, config, host);
-  notify_early_stop(reporters, &Reporter::on_error, error);
+bool report_after_run(const CurrentRun& run,
+                      std::span<Reporter* const> reporters,
+                      const std::optional<std::string>& error) {
+  const CurrentRunScope scope(EarlierFailures::TAKE, run.config, run.host);
+  if (!error.has_value()) {
+    return send_run_level_failures(reporters);
+  }
+  notify_early_stop(reporters, &Reporter::on_error, *error);
+  return true;
 }
 
 }  // namespace sueve::detail
