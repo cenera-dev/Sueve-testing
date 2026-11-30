@@ -290,29 +290,54 @@ constexpr std::array ONE_TEST{
     TestCase{.suite = "A", .name = "1", .run = see_body}};
 constexpr std::array ONE_TEST_WITHOUT_RUN{TestCase{.suite = "A", .name = "1"}};
 
+constexpr std::array ONE_PROPERTY{TestCase{
+    .kind = Kind::PROPERTY, .suite = "A", .name = "1", .run = see_body}};
+
+constexpr std::string_view NO_MATCH =
+    "warning: No tests matched the filter 'None.*'.";
+constexpr std::string_view INVALID_FILTER =
+    "error: invalid value 'a-b-c' for the filter: expected a filter with at "
+    "most one '-'";
+constexpr std::string_view REGISTRATION_ERROR =
+    "error: The test 'A.1' has no run function.";
+constexpr std::string_view NO_TESTS =
+    "warning: No tests registered. Check that the test sources are linked into "
+    "this executable.";
+
+Lines seed_lines(std::string_view event, std::uint64_t seed) {
+  return {std::string{event} + " seed " + std::to_string(seed)};
+}
+
 TEST(RunAccessTest, AnEarlyStopHasTheSeedOfTheConfig) {
   EXPECT_EQ(seed_lines_of_stop(ONE_TEST, {.filter = "None.*", .seed = 7}),
-            Lines{"warning: No tests matched the filter 'None.*'. seed 7"});
+            seed_lines(NO_MATCH, 7));
   EXPECT_EQ(seed_lines_of_stop(ONE_TEST, {.filter = "a-b-c", .seed = 8}),
-            Lines{"error: invalid value 'a-b-c' for the filter: expected a "
-                  "filter with at most one '-' seed 8"});
+            seed_lines(INVALID_FILTER, 8));
   EXPECT_EQ(seed_lines_of_stop(ONE_TEST_WITHOUT_RUN, {.seed = 9}),
-            Lines{"error: The test 'A.1' has no run function. seed 9"});
-  EXPECT_EQ(seed_lines_of_stop({}, {.seed = 10}),
-            Lines{"warning: No tests registered. Check that the test sources "
-                  "are linked into this executable. seed 10"});
+            seed_lines(REGISTRATION_ERROR, 9));
+  EXPECT_EQ(seed_lines_of_stop({}, {.seed = 10}), seed_lines(NO_TESTS, 10));
+}
+
+TEST(RunAccessTest, AnEarlyStopHasNoRandomSeed) {
+  EXPECT_EQ(seed_lines_of_stop(ONE_TEST, {.filter = "None.*", .shuffle = true}),
+            seed_lines(NO_MATCH, 0));
+  EXPECT_EQ(seed_lines_of_stop(ONE_TEST, {.filter = "a-b-c", .shuffle = true}),
+            seed_lines(INVALID_FILTER, 0));
+  EXPECT_EQ(seed_lines_of_stop(ONE_TEST_WITHOUT_RUN, {.shuffle = true}),
+            seed_lines(REGISTRATION_ERROR, 0));
+  EXPECT_EQ(seed_lines_of_stop({}, {.shuffle = true}), seed_lines(NO_TESTS, 0));
 }
 
 TEST(RunAccessTest, AListHasTheSeedOfTheConfig) {
   EXPECT_EQ(seed_lines_of_stop(ONE_TEST, {.seed = 7, .list_tests = true}),
-            Lines{"write seed 7"});
+            seed_lines("write", 7));
 }
 
-TEST(RunAccessTest, AnEarlyStopAndAListHaveNoRandomSeed) {
-  EXPECT_EQ(seed_lines_of_stop(ONE_TEST, {.filter = "None.*", .shuffle = true}),
-            Lines{"warning: No tests matched the filter 'None.*'. seed 0"});
+TEST(RunAccessTest, AListHasNoRandomSeed) {
   EXPECT_EQ(seed_lines_of_stop(ONE_TEST, {.shuffle = true, .list_tests = true}),
-            Lines{"write seed 0"});
+            seed_lines("write", 0));
+  EXPECT_EQ(seed_lines_of_stop(ONE_PROPERTY, {.list_tests = true}),
+            seed_lines("write", 0));
 }
 
 TEST(RunAccessTest, ANestedEarlyStopHasItsOwnValues) {
