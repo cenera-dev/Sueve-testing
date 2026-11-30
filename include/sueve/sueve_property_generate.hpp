@@ -19,16 +19,14 @@ class ChoiceStream;
 template <typename T>
 concept source_integer =
     std::integral<T> && std::same_as<T, std::remove_cv_t<T>> &&
-    !std::same_as<T, bool> && !character<T>;
+    sizeof(T) <= sizeof(std::uint64_t) && !std::same_as<T, bool> &&
+    !character<T>;
 
 template <typename T>
 concept source_real = one_of<T, float, double>;
 
 }  // namespace detail
 
-// The smallest choice gives the simplest value: false, the value nearest to 0
-// in the range, or the size 0. `low` above `high` is a fatal failure and gives
-// `low`.
 class SUEVE_API Source {
  public:
   explicit Source(detail::ChoiceStream& choices);
@@ -54,10 +52,11 @@ class SUEVE_API Source {
   T real(
       T low, T high,
       const std::source_location& location = std::source_location::current()) {
-    return static_cast<T>(real_number(low, high, location));
+    // A small double below 0 becomes the float -0.0.
+    const T value = static_cast<T>(real_number(low, high, location));
+    return value == T{0} ? T{0} : value;
   }
 
-  // From 0 to `max`.
   std::size_t size(std::size_t max);
 
  private:

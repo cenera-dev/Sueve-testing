@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -62,6 +63,15 @@ TEST(PropertyGenerateTest, RealUsesTheRangeOfEachType) {
   EXPECT_EQ(source.real(0.0F, 0.1F), 0.1F);
   EXPECT_EQ(source.real(1.5, 2.5), 1.5);
   EXPECT_EQ(source.real(1.5, 2.5), 2.5);
+}
+
+TEST(PropertyGenerateTest, RealZeroOfAFloatHasNoSign) {
+  ChoiceStream choices(Choices{1});
+  Source source(choices);
+  const float value =
+      source.real(-std::numeric_limits<float>::denorm_min(), 0.0F);
+  EXPECT_EQ(value, 0.0F);
+  EXPECT_FALSE(std::signbit(value));
 }
 
 template <typename T>
