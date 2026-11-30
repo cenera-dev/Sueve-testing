@@ -25,9 +25,11 @@ struct FullNameLess : std::less<> {
 
 using NdebugOfNames = std::map<OwnedFullName, bool, FullNameLess>;
 
-// Created at the first call, so that static initializers can record.
+// Created at the first call, so that static initializers can record. Never
+// destroyed, because a static object that is older than the records can run
+// the tests in its destructor.
 NdebugOfNames& ndebug_of_names() {
-  static NdebugOfNames records;
+  static auto& records = *new NdebugOfNames;
   return records;
 }
 
