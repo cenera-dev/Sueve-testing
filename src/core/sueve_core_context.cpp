@@ -219,9 +219,9 @@ void report_skip(const std::source_location& location, std::string reason) {
   if (state.active.skipped) {
     return;
   }
+  state.active.result.skip_file = detail::kept_file_name(location.file_name());
   state.active.skipped = true;
   state.active.result.skip_reason = std::move(reason);
-  state.active.result.skip_file = detail::kept_file_name(location.file_name());
   state.active.result.skip_line = location.line();
 }
 
@@ -236,8 +236,9 @@ std::size_t fatal_failure_count() {
 
 namespace detail {
 
-// The set is never destroyed: a destructor of a static object can report a
-// failure or read a name.
+// The set is never destroyed, because a static object that is older than the
+// set can report a failure or read a name in its destructor. The destructor can
+// report only when the context is older than the object.
 std::string_view kept_file_name(std::string_view name) {
   static auto& names = *new std::set<std::string, std::less<>>;
   const auto kept = names.find(name);
