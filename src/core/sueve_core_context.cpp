@@ -192,6 +192,13 @@ TestStatus final_status(const ActiveTest& active) {
   return active.skipped ? TestStatus::SKIPPED : TestStatus::PASSED;
 }
 
+const detail::CurrentRun& begin_run(ContextState& state, RunConfig config,
+                                    Host& host) {
+  const std::uint64_t seed = config.seed;
+  return state.run.emplace(detail::CurrentRun{
+      .config = std::move(config), .host = host, .seed = seed});
+}
+
 }  // namespace
 
 void report_failure(const std::source_location& location, bool fatal,
@@ -256,11 +263,12 @@ const CurrentRun* current_run() {
   return run.has_value() ? &*run : nullptr;
 }
 
-const CurrentRun& begin_run(RunConfig config, Host& host) {
-  const std::uint64_t seed = config.seed;
-  return context_state().run.emplace(
-      CurrentRun{.config = std::move(config), .host = host, .seed = seed});
-}
+CurrentRunScope::CurrentRunScope(EarlierFailures earlier, RunConfig config,
+                                 Host& host)
+    : _scope(earlier),
+      _run(begin_run(context_state(), std::move(config), host)) {}
+
+const CurrentRun& CurrentRunScope::run() const { return _run; }
 
 void set_run_seed(std::uint64_t seed) {
   if (std::optional<CurrentRun>& run = context_state().run; run.has_value()) {

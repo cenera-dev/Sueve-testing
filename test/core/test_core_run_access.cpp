@@ -29,6 +29,7 @@ using sueve::RunConfig;
 using sueve::TestCase;
 using sueve::detail::current_run;
 using sueve::detail::CurrentRun;
+using sueve::detail::CurrentRunScope;
 using sueve::detail::EarlierFailures;
 using sueve::detail::RunScope;
 using sueve::detail::set_repeat_index;
@@ -395,6 +396,29 @@ TEST(RunAccessTest, AContextWithoutABegunRunIsOutsideARun) {
   EXPECT_EQ(lines_of(seen), (Lines{"scope no run", "after A.* 0"}));
   ASSERT_EQ(seen.size(), 2U);
   EXPECT_EQ(seen[1].seed, 7U);
+}
+
+TEST(RunAccessTest, EachScopeHasItsOwnRunInItsOwnContext) {
+  sueve_test::FakeHost host;
+  std::vector<const CurrentRun*> runs;
+  Lines filters;
+  {
+    const CurrentRunScope outer(EarlierFailures::KEEP, {.filter = "outer"},
+                                host);
+    runs = {&outer.run(), current_run()};
+    {
+      const CurrentRunScope inner(EarlierFailures::KEEP, {.filter = "inner"},
+                                  host);
+      runs.insert(runs.end(), {&inner.run(), current_run()});
+      filters = {outer.run().config.filter, inner.run().config.filter};
+    }
+    runs.push_back(current_run());
+  }
+  ASSERT_EQ(runs.size(), 5U);
+  EXPECT_EQ(runs[1], runs[0]);
+  EXPECT_EQ(runs[3], runs[2]);
+  EXPECT_EQ(runs[4], runs[0]);
+  EXPECT_EQ(filters, (Lines{"outer", "inner"}));
 }
 
 class KeepingReporter final : public Reporter {

@@ -442,10 +442,11 @@ int run_tests(std::span<const TestCase> tests, const RunConfig& config,
   int exit_code = EXIT_CODE_PASSED;
   std::list<Failure> suppressed_failures;
   {
-    const RunScope run_scope(config.list_tests ? EarlierFailures::KEEP
-                                               : EarlierFailures::TAKE);
-    const CurrentRun& run = begin_run(config, host);
-    exit_code = run_in_current_context(tests, run.config, host, reporters);
+    const CurrentRunScope scope(
+        config.list_tests ? EarlierFailures::KEEP : EarlierFailures::TAKE,
+        config, host);
+    exit_code =
+        run_in_current_context(tests, scope.run().config, host, reporters);
     suppressed_failures = take_suppressed_failures();
   }
   record_failures(suppressed_failures);

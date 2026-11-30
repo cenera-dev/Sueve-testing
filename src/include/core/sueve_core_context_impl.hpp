@@ -43,10 +43,18 @@ struct CurrentRun {
 // Null outside a run. The object is valid until the run ends.
 const CurrentRun* current_run();
 
-// Call it one time, directly after the RunScope: a second call would replace
-// the config that the runner uses. The run and its copy of the config end with
-// the RunScope. The host must outlive the scope.
-const CurrentRun& begin_run(RunConfig config, Host& host);
+// The run and its copy of the config end with the scope. The host must outlive
+// the scope.
+class CurrentRunScope {
+ public:
+  CurrentRunScope(EarlierFailures earlier, RunConfig config, Host& host);
+
+  const CurrentRun& run() const;
+
+ private:
+  RunScope _scope;
+  const CurrentRun& _run;
+};
 
 // Each of them does nothing outside a run.
 void set_run_seed(std::uint64_t seed);
