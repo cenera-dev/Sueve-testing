@@ -60,12 +60,36 @@ Do not use `_` in the names.
 
 ### Benchmarks and NDEBUG
 
-A macro `NDEBUG` whose text is `NDEBUG`, or that has parameters, looks like no macro.
-Define it without parameters, and without a value or with a different value.
+sueve cannot see a macro `NDEBUG` whose text is `NDEBUG`, or that has parameters.
+With `--bench`, it then prints an incorrect warning: `A benchmark is built without NDEBUG`.
+Define the macro without parameters, and without a value or with a different value:
+
+```cpp
+#define NDEBUG
+#include "sueve/sueve_bench.hpp"
+
+BENCHMARK(Door, Opens) {
+  while (bench.keep_running()) {
+  }
+}
+```
 
 ### TEST_F and BENCHMARK in one suite
 
-A suite with `TEST_F` cannot have a `BENCHMARK`: it is a registration error. Use a different suite name for the benchmark.
+A suite with `TEST_F` cannot have a `BENCHMARK`: it is a registration error. Use a different suite name for the benchmark:
+
+```cpp
+#include "sueve/sueve.hpp"
+
+class Door : public sueve::Test {};
+
+TEST_F(Door, Opens) { SUCCEED(); }
+
+BENCHMARK(DoorBench, Opens) {
+  while (bench.keep_running()) {
+  }
+}
+```
 
 ### TEST_F with an alias
 
@@ -319,7 +343,7 @@ These are failures during a failure event, and failures during `on_warning` or `
 
 - `--help` and `--list-tests` can return 0 after a failure before `main()`.
 - `--list-tests` still returns 2 for a registration error and 3 for no test cases.
-  With `--bench` and no benchmarks, it returns 0.
+  With `--bench`, it returns 0 when there are test cases but no benchmarks.
 - A crash gives the exit code of the operating system or of the runtime library. It can be equal to a code above.
 - In continuous integration, look for the line `[  PASSED  ]` with a number above 0 too.
 
