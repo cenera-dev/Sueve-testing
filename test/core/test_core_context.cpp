@@ -43,6 +43,7 @@ using sueve::detail::copy_run_level_failures_for_outer_context;
 using sueve::detail::EarlierFailures;
 using sueve::detail::end_suite_scope;
 using sueve::detail::end_test_case;
+using sueve::detail::has_failure;
 using sueve::detail::is_skipped;
 using sueve::detail::record_failures;
 using sueve::detail::recorded_fatal_failures;
@@ -778,6 +779,24 @@ TEST(ContextTestCaseTest, FatalFailuresAreCountedUntilTheEnd) {
   EXPECT_EQ(views[2].fatal_count, 2U);
   EXPECT_FALSE(views[3].has_fatal);
   EXPECT_EQ(views[3].fatal_count, 0U);
+}
+
+TEST(ContextTestCaseTest, HasAFailureUntilTheEnd) {
+  std::array<bool, 4> seen{true, false, true, true};
+  {
+    const TestedRun run;
+    begin_test_case(OUTER_CASE, {});
+    skip("reason");
+    seen[0] = has_failure();
+    fail("not fatal");
+    seen[1] = has_failure();
+    begin_test_case(OTHER_CASE, {});
+    seen[2] = has_failure();
+    fail("not fatal");
+    end_test_case();
+    seen[3] = has_failure();
+  }
+  EXPECT_EQ(seen, (std::array{false, true, false, false}));
 }
 
 TEST(ContextTestCaseTest, FirstSkipIsKept) {

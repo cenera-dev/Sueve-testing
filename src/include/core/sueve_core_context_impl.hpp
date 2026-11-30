@@ -75,6 +75,8 @@ void record_failures(std::span<const Failure> failures);
 void begin_test_case(const TestCase& test_case,
                      std::span<Reporter* const> reporters);
 bool is_skipped();
+// Also true for a failure that is not fatal.
+bool has_failure();
 TestResult end_test_case();
 
 // A later result replaces the earlier one. Outside a test case, each of them

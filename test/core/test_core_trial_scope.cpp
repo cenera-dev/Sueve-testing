@@ -35,6 +35,7 @@ using sueve::detail::begin_test_case;
 using sueve::detail::EarlierFailures;
 using sueve::detail::end_suite_scope;
 using sueve::detail::end_test_case;
+using sueve::detail::has_failure;
 using sueve::detail::is_skipped;
 using sueve::detail::record_failures;
 using sueve::detail::recorded_fatal_failures;
@@ -218,6 +219,21 @@ TEST(TrialScopeTest, TheFatalFailuresAreThoseOfTheTrial) {
   expect_view(views[2], 1, 2);
   expect_view(views[3], 2, 3);
   expect_view(views[4], 1, 3);
+}
+
+TEST(TrialScopeTest, HasTheFailuresOfTheTrial) {
+  std::array<bool, 3> seen{true, false, false};
+  {
+    const TestedCase tested;
+    fail("before");
+    TrialScope trial;
+    seen[0] = has_failure();
+    fail("in trial");
+    seen[1] = has_failure();
+    trial.end();
+    seen[2] = has_failure();
+  }
+  EXPECT_EQ(seen, (std::array{false, true, true}));
 }
 
 TEST(TrialScopeTest, EachTrialStartsWithoutTheFailuresOfTheEarlierOne) {
