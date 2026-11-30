@@ -77,14 +77,19 @@ std::optional<std::string> ResultsOutput::write_start() {
   return std::nullopt;
 }
 
-std::optional<std::string> ResultsOutput::finish(
-    std::span<const TestCase> tests, int exit_code) {
+void ResultsOutput::set_tests(std::span<const TestCase> tests) {
+  if (_collector.has_value()) {
+    _ndebug = ndebug_of(tests);
+  }
+}
+
+std::optional<std::string> ResultsOutput::finish(int exit_code) {
   if (!_collector.has_value() || _started_on == nullptr) {
     return std::nullopt;
   }
   RunResults results = _collector->take();
   results.exit_code = exit_code;
-  results.environment = build_environment(ndebug_of(tests));
+  results.environment = build_environment(_ndebug);
   if (_started_on->write(_path, results_text(results))) {
     return std::nullopt;
   }

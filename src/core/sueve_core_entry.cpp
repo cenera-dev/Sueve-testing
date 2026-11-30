@@ -173,12 +173,13 @@ int run_and_write_results(const RunConfig& config, Host& host,
   const std::vector<Reporter*> reporters =
       existing_reporters({&console, results.collector()}, extra_reporters);
   const std::span<const TestCase> tests = registered_tests();
+  results.set_tests(tests);
   const int exit_code =
       errors.empty()
           ? run_tests(tests, raised, host, reporters)
           : stop_at_setup_errors(tests, {.config = raised, .host = host},
                                  reporters, errors);
-  const std::optional<std::string> error = results.finish(tests, exit_code);
+  const std::optional<std::string> error = results.finish(exit_code);
   if (!error.has_value()) {
     return exit_code;
   }

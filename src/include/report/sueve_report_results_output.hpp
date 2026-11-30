@@ -35,8 +35,10 @@ class ResultsOutput {
   // Each of them writes the file and gives the text of its error. finish()
   // writes nothing when start() did not write.
   [[nodiscard]] std::optional<std::string> start();
-  [[nodiscard]] std::optional<std::string> finish(
-      std::span<const TestCase> tests, int exit_code);
+  [[nodiscard]] std::optional<std::string> finish(int exit_code);
+
+  // Call it before the run: a test can unload the module that has the names.
+  void set_tests(std::span<const TestCase> tests);
 
  private:
   std::optional<std::string> write_start();
@@ -45,6 +47,7 @@ class ResultsOutput {
   bool _path_is_missing;
   Host& _host;
   std::optional<ResultsCollector> _collector;
+  std::optional<bool> _ndebug;
   FileSystem* _started_on = nullptr;
 };
 

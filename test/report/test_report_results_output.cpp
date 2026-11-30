@@ -507,6 +507,16 @@ TEST(NdebugOfTest, IsFalseWithOneBenchmarkWithoutNdebug) {
   EXPECT_EQ(ndebug_of(Tests{without, with}), std::optional{false});
 }
 
+void record_with_ndebug() { recorded_benchmark("Without", true); }
+
+TEST(NdebugOfTest, TheFileHasTheStateFromBeforeTheRun) {
+  const Tests tests{make_test("A", "1", record_with_ndebug),
+                    recorded_benchmark("Without", false)};
+  const Run result = run(tests, with_results({.filter = "A.*"}));
+  EXPECT_EQ(ndebug_of(tests), std::optional{true});
+  expect_json(last_bytes(result), "'ndebug':false");
+}
+
 TEST(NdebugOfTest, TheFileCountsTheBenchmarksThatTheFilterDoesNotSelect) {
   const Tests tests{make_test("A", "1", pass),
                     recorded_benchmark("Without", false)};
