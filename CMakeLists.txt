@@ -49,6 +49,7 @@ add_subdirectory(src/unit)
 add_subdirectory(src/host)
 add_subdirectory(src/bench)
 add_subdirectory(src/property)
+add_subdirectory(src/report)
 add_subdirectory(src/main)
 
 target_sources(sueve PRIVATE
@@ -56,7 +57,8 @@ target_sources(sueve PRIVATE
     $<TARGET_OBJECTS:sueve_unit>
     $<TARGET_OBJECTS:sueve_host>
     $<TARGET_OBJECTS:sueve_bench>
-    $<TARGET_OBJECTS:sueve_property>)
+    $<TARGET_OBJECTS:sueve_property>
+    $<TARGET_OBJECTS:sueve_report>)
 
 # An old manifest would let the check scripts run old executables.
 file(REMOVE_RECURSE "${PROJECT_BINARY_DIR}/sueve_test_manifest")

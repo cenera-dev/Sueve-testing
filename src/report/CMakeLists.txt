@@ -1,0 +1,1 @@
+sueve_add_module(sueve_report)

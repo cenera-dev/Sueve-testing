@@ -7,7 +7,7 @@ function(sueve_add_object_test_executable target)
     target_include_directories(${target} PRIVATE
         ${SUEVE_PUBLIC_INCLUDE_DIR} ${SUEVE_PRIVATE_INCLUDE_DIR})
     target_link_libraries(${target} PRIVATE
-        sueve_core sueve_unit sueve_host sueve_bench sueve_property)
+        sueve_core sueve_unit sueve_host sueve_bench sueve_property sueve_report)
     sueve_refuse_links_later(${target} sueve sueve_main)
 endfunction()
 
@@ -15,7 +15,7 @@ function(sueve_add_library_test_executable target)
     sueve_add_test_executable(${target} ${ARGN})
     target_link_libraries(${target} PRIVATE sueve::sueve sueve_main)
     sueve_refuse_links_later(${target}
-        sueve_core sueve_unit sueve_host sueve_bench sueve_property)
+        sueve_core sueve_unit sueve_host sueve_bench sueve_property sueve_report)
     sueve_call_at_end(sueve_refuse_library_sources ${target} "${PROJECT_SOURCE_DIR}/src/")
 endfunction()
 
