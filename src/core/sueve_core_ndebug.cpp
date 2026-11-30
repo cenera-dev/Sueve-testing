@@ -1,7 +1,9 @@
 #include "core/sueve_core_ndebug.hpp"
 
+#include <functional>
 #include <map>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -12,10 +14,20 @@ namespace sueve::detail {
 namespace {
 
 using FullName = std::pair<std::string_view, std::string_view>;
+using OwnedFullName = std::pair<std::string, std::string>;
+
+// The base makes it transparent, so a lookup copies no name.
+struct FullNameLess : std::less<> {
+  bool operator()(const FullName& left, const FullName& right) const {
+    return left < right;
+  }
+};
+
+using NdebugOfNames = std::map<OwnedFullName, bool, FullNameLess>;
 
 // Created at the first call, so that static initializers can record.
-std::map<FullName, bool>& ndebug_of_names() {
-  static std::map<FullName, bool> records;
+NdebugOfNames& ndebug_of_names() {
+  static NdebugOfNames records;
   return records;
 }
 
@@ -26,11 +38,12 @@ FullName full_name(const TestCase& test_case) {
 }  // namespace
 
 void record_ndebug(const TestCase& test_case, bool has_ndebug) {
-  ndebug_of_names().insert_or_assign(full_name(test_case), has_ndebug);
+  ndebug_of_names().insert_or_assign(OwnedFullName(full_name(test_case)),
+                                     has_ndebug);
 }
 
 std::optional<bool> recorded_ndebug(const TestCase& test_case) {
-  const std::map<FullName, bool>& records = ndebug_of_names();
+  const NdebugOfNames& records = ndebug_of_names();
   const auto found = records.find(full_name(test_case));
   return found == records.end() ? std::nullopt : std::optional(found->second);
 }

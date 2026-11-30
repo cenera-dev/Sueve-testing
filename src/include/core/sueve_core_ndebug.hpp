@@ -7,7 +7,7 @@
 
 namespace sueve::detail {
 
-// The names of the test case must stay valid until the process ends.
+// Keeps a copy of the names: the module that has them can be unloaded.
 void record_ndebug(const TestCase& test_case, bool has_ndebug);
 
 // Finds the test case by its names. Empty without a record.
