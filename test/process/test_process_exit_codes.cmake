@@ -46,6 +46,9 @@ check_process(benchmark_as_a_test PROBE sueve_process_benchmark EXIT 0
   CONTAINS "[  PASSED  ] 2 tests.\n" LACKS "BENCH ]")
 check_process(bench PROBE sueve_process_benchmark EXIT 0
   CONTAINS "[  PASSED  ] 1 test.\n" LACKS "ProcessTest.Passes" ARGUMENTS --bench)
+check_process(bench_line PROBE sueve_process_benchmark EXIT 0
+  CONTAINS "[ RUN      ] ProcessTest.Measures\n[    BENCH ] ProcessTest.Measures: median "
+  ARGUMENTS --bench)
 check_process(bench_list PROBE sueve_process_benchmark EXIT 0
   CONTAINS "ProcessTest.Measures\n" LACKS "ProcessTest.Passes"
   ARGUMENTS --bench --list-tests)

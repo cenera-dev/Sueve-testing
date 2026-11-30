@@ -551,6 +551,71 @@ TEST(ConsoleTestLineTest, AnEmptySkipReasonKeepsItsLine) {
             "unknown file: Skipped\n\n[  SKIPPED ] Render.Pbr (0 ms)\n");
 }
 
+std::string bench_text(const sueve::BenchResult& result) {
+  Console console(false);
+  console.reporter().on_bench_result(ADD, result);
+  return console.text();
+}
+
+TEST(ConsoleBenchTest, PrintsTheMedianTheIntervalAndTheCounts) {
+  EXPECT_EQ(bench_text({.iterations = 806,
+                        .samples_ns = std::vector(30, 0.0),
+                        .median_ns = 12'400,
+                        .low_ns = 12'100,
+                        .high_ns = 12'900,
+                        .min_ns = 1,
+                        .max_ns = 2}),
+            "[    BENCH ] Math.Add: median 12.4 us [12.1 us, 12.9 us], "
+            "30 x 806\n");
+}
+
+TEST(ConsoleBenchTest, EachTimeHasItsUnit) {
+  EXPECT_EQ(bench_text({.iterations = 1'000'000'000,
+                        .samples_ns = {1.0},
+                        .median_ns = 2'500'000,
+                        .low_ns = 999,
+                        .high_ns = 1'230'000'000}),
+            "[    BENCH ] Math.Add: median 2.5 ms [999 ns, 1.23 s], "
+            "1 x 1000000000\n");
+}
+
+std::string median_text(double median_ns) {
+  const std::string start = "[    BENCH ] Math.Add: median ";
+  const std::string text = bench_text({.median_ns = median_ns});
+  const std::size_t end = text.find(" [0 ns, ");
+  return text.starts_with(start) && end != std::string::npos
+             ? text.substr(start.size(), end - start.size())
+             : text;
+}
+
+TEST(ConsoleBenchTest, ATimeHasThreeSignificantDigits) {
+  EXPECT_EQ(median_text(1.2345), "1.23 ns");
+  EXPECT_EQ(median_text(12.345), "12.3 ns");
+  EXPECT_EQ(median_text(123.45), "123 ns");
+  EXPECT_EQ(median_text(0.25), "0.25 ns");
+  EXPECT_EQ(median_text(0.0012345), "0.00123 ns");
+  EXPECT_EQ(median_text(11'000), "11 us");
+  EXPECT_EQ(median_text(110'000), "110 us");
+  EXPECT_EQ(median_text(0), "0 ns");
+}
+
+TEST(ConsoleBenchTest, TheUnitChangesWhenTheRoundedValueReachesOneThousand) {
+  EXPECT_EQ(median_text(999.4), "999 ns");
+  EXPECT_EQ(median_text(999.5), "1 us");
+  EXPECT_EQ(median_text(1'000), "1 us");
+  EXPECT_EQ(median_text(999'400), "999 us");
+  EXPECT_EQ(median_text(999'500), "1 ms");
+  EXPECT_EQ(median_text(999'400'000), "999 ms");
+  EXPECT_EQ(median_text(999'500'000), "1 s");
+}
+
+TEST(ConsoleBenchTest, AVeryLongTimeAndAVeryShortTimeHaveAnExponent) {
+  EXPECT_EQ(median_text(999'000'000'000), "999 s");
+  EXPECT_EQ(median_text(12'345'000'000'000), "1.23e+04 s");
+  EXPECT_EQ(median_text(0.00001234), "1.23e-05 ns");
+  EXPECT_EQ(median_text(-1.7976931348623157e308), "-1.8e+308 ns");
+}
+
 TEST(ConsoleSummaryTest, WithOnlyPassedTestsHasNoOtherBlock) {
   EXPECT_EQ(iteration_end_text({.test_count = 0, .suite_count = 0}),
             "[==========] 0 tests from 0 test suites ran. (0 ms total)\n"
@@ -672,6 +737,14 @@ TEST(ConsoleColorTest, FailedTestsTextIsRed) {
   EXPECT_TRUE(console.text().ends_with("\n\n\x1b[31m10 FAILED TESTS\x1b[0m\n"));
 }
 
+TEST(ConsoleColorTest, TheBenchTagIsGreen) {
+  Console console(true);
+  console.reporter().on_bench_result(ADD, {});
+  EXPECT_EQ(console.text(),
+            "\x1b[32m[    BENCH ]\x1b[0m Math.Add: median 0 ns [0 ns, 0 ns], "
+            "0 x 0\n");
+}
+
 TEST(ConsoleColorTest, RunLevelFailureHasNoColor) {
   Console console(true);
   console.reporter().on_run_level_failure(
@@ -730,6 +803,12 @@ TEST(ConsoleFlushTest, AfterEachResultLine) {
       {.test_case = &ADD, .status = TestStatus::FAILED});
   EXPECT_TRUE(console.has_flushed_text());
   console.reporter().on_test_end(sample_skip());
+  EXPECT_TRUE(console.has_flushed_text());
+}
+
+TEST(ConsoleFlushTest, AfterABenchLine) {
+  Console console(false);
+  console.reporter().on_bench_result(ADD, {});
   EXPECT_TRUE(console.has_flushed_text());
 }
 

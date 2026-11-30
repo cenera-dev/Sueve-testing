@@ -1,6 +1,7 @@
 #include "core/sueve_core_console_reporter.hpp"
 
 #include <array>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -13,6 +14,7 @@ enum class ConsoleTag : std::uint8_t {
   RUN_BOUNDARY,
   SUITE_BOUNDARY,
   RUN,
+  BENCH,
   OK,
   PASSED,
   FAILED,
@@ -31,10 +33,11 @@ struct TagStyle {
   Color color = Color::NONE;
 };
 
-constexpr std::array<TagStyle, 7> TAG_STYLES = {{
+constexpr std::array<TagStyle, 8> TAG_STYLES = {{
     {.text = "[==========]", .color = Color::GREEN},
     {.text = "[----------]", .color = Color::GREEN},
     {.text = "[ RUN      ]", .color = Color::GREEN},
+    {.text = "[    BENCH ]", .color = Color::GREEN},
     {.text = "[       OK ]", .color = Color::GREEN},
     {.text = "[  PASSED  ]", .color = Color::GREEN},
     {.text = "[  FAILED  ]", .color = Color::RED},
@@ -139,6 +142,39 @@ std::string failed_test_count(std::size_t count) {
   return text;
 }
 
+constexpr int SIGNIFICANT_DIGITS = 3;
+constexpr double UNIT_FACTOR = 1000.0;
+// A larger value would round to 1000 of its unit.
+constexpr double FIRST_VALUE_OF_NEXT_UNIT = 999.5;
+
+constexpr std::array<std::string_view, 4> TIME_UNITS = {" ns", " us", " ms",
+                                                        " s"};
+
+std::string three_digits_of(double value) {
+  std::array<char, 16> digits{};
+  const std::to_chars_result end =
+      std::to_chars(digits.data(), digits.data() + digits.size(), value,
+                    std::chars_format::general, SIGNIFICANT_DIGITS);
+  return {digits.data(), end.ptr};
+}
+
+std::string time_text(double value_ns) {
+  double value = value_ns;
+  std::size_t unit = 0;
+  while (value >= FIRST_VALUE_OF_NEXT_UNIT && unit + 1 < TIME_UNITS.size()) {
+    value /= UNIT_FACTOR;
+    ++unit;
+  }
+  return three_digits_of(value) + std::string(TIME_UNITS[unit]);
+}
+
+std::string bench_text(const BenchResult& result) {
+  return "median " + time_text(result.median_ns) + " [" +
+         time_text(result.low_ns) + ", " + time_text(result.high_ns) + "], " +
+         std::to_string(result.samples_ns.size()) + " x " +
+         std::to_string(result.iterations);
+}
+
 }  // namespace
 
 ConsoleReporter::ConsoleReporter(OutputSink& sink, bool color,
@@ -182,6 +218,13 @@ void ConsoleReporter::on_assertion_failed(
 
 void ConsoleReporter::on_run_level_failure(const Failure& failure) {
   write_failure(failure);
+}
+
+void ConsoleReporter::on_bench_result(const TestCase& test_case,
+                                      const BenchResult& result) {
+  write_tagged_line(Tag::BENCH,
+                    full_name(test_case) + ": " + bench_text(result));
+  _sink->flush();
 }
 
 void ConsoleReporter::on_test_end(const TestResult& result) {
