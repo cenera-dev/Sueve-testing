@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -10,20 +11,25 @@
 
 #include "core/sueve_core_cli.hpp"
 #include "core/sueve_core_console_reporter.hpp"
+#include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_entry_impl.hpp"
 #include "core/sueve_core_run_minimums.hpp"
 #include "core/sueve_core_runner.hpp"
 #include "host/sueve_host_environment.hpp"
+#include "report/sueve_report_results_output.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_registry.hpp"
 #include "sueve/sueve_core_run_config.hpp"
+#include "sueve/sueve_core_test_case.hpp"
 #include "sueve/sueve_host.hpp"
 
 namespace sueve {
 
 namespace {
 
+constexpr int EXIT_CODE_PASSED = 0;
 constexpr int EXIT_CODE_HELP_SHOWN = 0;
+constexpr int EXIT_CODE_FAILED = 1;
 constexpr int EXIT_CODE_USAGE_ERROR = 2;
 
 struct EntryState {
@@ -106,15 +112,20 @@ RunConfig raised_to_minimums(RunConfig config) {
   return config;
 }
 
-std::vector<Reporter*> console_first(
-    Reporter& console, std::span<Reporter* const> extra_reporters) {
-  std::vector<Reporter*> reporters;
-  reporters.reserve(extra_reporters.size() + 1);
-  reporters.push_back(&console);
-  std::ranges::copy_if(
-      extra_reporters, std::back_inserter(reporters),
-      [](const Reporter* reporter) { return reporter != nullptr; });
+std::vector<Reporter*> existing_reporters(
+    std::vector<Reporter*> reporters,
+    std::span<Reporter* const> extra_reporters) {
+  std::ranges::copy(extra_reporters, std::back_inserter(reporters));
+  std::erase(reporters, nullptr);
   return reporters;
+}
+
+std::vector<std::string> setup_errors(detail::ResultsOutput& results) {
+  std::vector<std::string> errors;
+  if (const std::optional<std::string> error = results.start()) {
+    errors.push_back(*error);
+  }
+  return errors;
 }
 
 }  // namespace
@@ -142,14 +153,38 @@ int run_all() {
 
 int run_all(const RunConfig& config, Host& host,
             std::span<Reporter* const> extra_reporters) {
-  detail::ConsoleReporter console = make_console_reporter(config, host);
-  const std::vector<Reporter*> reporters =
-      console_first(console, extra_reporters);
-  return detail::run_tests(registered_tests(), raised_to_minimums(config), host,
-                           reporters);
+  const detail::RunPlace place = detail::current_run() == nullptr
+                                     ? detail::RunPlace::OUTERMOST
+                                     : detail::RunPlace::NESTED;
+  return detail::run_and_write_results(config, host, extra_reporters, place);
 }
 
 namespace detail {
+
+// The host can register test cases, so the list of them is read after the calls
+// of the host.
+int run_and_write_results(const RunConfig& config, Host& host,
+                          std::span<Reporter* const> extra_reporters,
+                          RunPlace place) {
+  const RunConfig raised = raised_to_minimums(config);
+  ResultsOutput results(raised, host, place);
+  const std::vector<std::string> errors = setup_errors(results);
+  ConsoleReporter console = make_console_reporter(raised, host);
+  const std::vector<Reporter*> reporters =
+      existing_reporters({&console, results.collector()}, extra_reporters);
+  const std::span<const TestCase> tests = registered_tests();
+  const int exit_code =
+      errors.empty()
+          ? run_tests(tests, raised, host, reporters)
+          : stop_at_setup_errors(tests, {.config = raised, .host = host},
+                                 reporters, errors);
+  const std::optional<std::string> error = results.finish(tests, exit_code);
+  if (!error.has_value()) {
+    return exit_code;
+  }
+  report_error_after_run(raised, host, reporters, *error);
+  return exit_code == EXIT_CODE_PASSED ? EXIT_CODE_FAILED : exit_code;
+}
 
 const RunConfig& stored_run_config() { return entry_state().config; }
 

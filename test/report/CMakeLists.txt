@@ -5,8 +5,11 @@ sueve_add_tests(
         test_report_json_fixed_text.hpp
         test_report_json_reader.cpp
         test_report_json_text.cpp
+        test_report_results_output.cpp
         test_report_results_reader.cpp
         test_report_results_text.cpp
+    HEADERS
+        test_report_fake_file_system.hpp
 )
 
 set_source_files_properties(test_report_environment.cpp

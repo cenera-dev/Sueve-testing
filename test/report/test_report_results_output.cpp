@@ -1,0 +1,518 @@
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <source_location>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/sueve_core_entry_impl.hpp"
+#include "core/sueve_core_ndebug.hpp"
+#include "core/test_core_empty_registry.hpp"
+#include "core/test_core_event_recorder.hpp"
+#include "report/sueve_report_environment.hpp"
+#include "report/sueve_report_results_output.hpp"
+#include "report/sueve_report_results_text.hpp"
+#include "report/test_report_fake_file_system.hpp"
+#include "sueve/sueve_core_context.hpp"
+#include "sueve/sueve_core_entry.hpp"
+#include "sueve/sueve_core_events.hpp"
+#include "sueve/sueve_core_registry.hpp"
+#include "sueve/sueve_core_run_config.hpp"
+#include "sueve/sueve_core_test_case.hpp"
+#include "sueve/sueve_host.hpp"
+#include "sueve/sueve_unit.hpp"
+
+namespace {
+
+using sueve::Kind;
+using sueve::RunConfig;
+using sueve::TestCase;
+using sueve::detail::ndebug_of;
+using sueve::detail::RunPlace;
+using sueve_test::FileHost;
+using sueve_test::FileWrite;
+using Lines = std::vector<std::string>;
+using Tests = std::vector<TestCase>;
+
+constexpr const char* FILE_PATH = "out/results.json";
+
+constexpr const char* EMPTY_PATH_EVENT =
+    "error The path of the results file is empty.";
+constexpr const char* NO_FILE_SYSTEM_EVENT =
+    "error The host has no file system for the results file.";
+constexpr const char* START_ERROR_EVENT =
+    "error Cannot write the results file 'out/results.json'. No test cases "
+    "ran.";
+constexpr const char* FINISH_ERROR_EVENT =
+    "error Cannot write the results file 'out/results.json' after the run. Do "
+    "not use the file.";
+constexpr const char* DUPLICATE_EVENT =
+    "error The test name 'A.1' is registered more than once.";
+constexpr const char* INVALID_FILTER_EVENT =
+    "error invalid value 'a-b-c' for the filter: expected a filter with at "
+    "most one '-'";
+constexpr const char* NO_TESTS_EVENT =
+    "warning No tests registered. Check that the test sources are linked into "
+    "this executable.";
+constexpr const char* NO_BENCHMARKS_EVENT = "warning No benchmarks registered.";
+
+void report(std::string_view message) {
+  sueve::report_failure(std::source_location::current(), false,
+                        std::string(message));
+}
+
+void pass() {}
+void fail() { report("failed"); }
+void must_not_run() { report("a test ran"); }
+
+TestCase make_test(std::string_view suite, std::string_view name,
+                   sueve::RunFn body, Kind kind = Kind::UNIT) {
+  return {.kind = kind, .suite = suite, .name = name, .run = body};
+}
+
+Tests one_test(sueve::RunFn body = pass) { return {make_test("A", "1", body)}; }
+Tests duplicate_tests() {
+  return {make_test("A", "1", must_not_run), make_test("A", "1", must_not_run)};
+}
+
+RunConfig with_results(RunConfig config = {}) {
+  config.results_path = FILE_PATH;
+  return config;
+}
+
+RunConfig with_empty_path(RunConfig config = {}) {
+  config.results_path = "";
+  return config;
+}
+
+// The registry has only these test cases.
+class RegisteredTests {
+ public:
+  explicit RegisteredTests(const Tests& tests) {
+    for (const TestCase& test_case : tests) {
+      sueve::register_test(test_case);
+    }
+  }
+
+ private:
+  sueve_test::EmptyRegistry _registry;
+};
+
+struct Run {
+  int exit_code = -1;
+  Lines events;
+  std::vector<FileWrite> writes;
+  std::string console;
+};
+
+Run run_on(FileHost& host, const Tests& tests, const RunConfig& config,
+           sueve::Reporter* extra = nullptr,
+           RunPlace place = RunPlace::OUTERMOST) {
+  const RegisteredTests registered(tests);
+  sueve_test::EventRecorder recorder;
+  const std::array<sueve::Reporter*, 2> reporters{&recorder, extra};
+  const int exit_code =
+      sueve::detail::run_and_write_results(config, host, reporters, place);
+  return {.exit_code = exit_code,
+          .events = recorder.events(),
+          .writes = host.files().writes(),
+          .console = host.text()};
+}
+
+Run run(const Tests& tests, const RunConfig& config) {
+  FileHost host;
+  return run_on(host, tests, config);
+}
+
+Run run_with_failing_write(const Tests& tests, std::size_t number) {
+  FileHost host;
+  host.files().fail_write(number);
+  return run_on(host, tests, with_results());
+}
+
+Run run_without_file_system(const Tests& tests, const RunConfig& config) {
+  FileHost host;
+  host.remove_file_system();
+  return run_on(host, tests, config);
+}
+
+bool contains(std::string_view text, std::string_view part) {
+  return text.find(part) != std::string_view::npos;
+}
+
+std::string_view last_bytes(const Run& result) {
+  return result.writes.empty() ? std::string_view{}
+                               : result.writes.back().bytes;
+}
+
+// The expected part is written with single quotes.
+void expect_json(std::string_view text, std::string part) {
+  std::ranges::replace(part, '\'', '"');
+  EXPECT_TRUE(contains(text, part)) << part << " is not in " << text;
+}
+
+void expect_complete_file(const Run& result, std::string_view exit_code) {
+  EXPECT_EQ(result.writes.size(), 2U);
+  expect_json(last_bytes(result),
+              "'state':'complete','exit_code':" + std::string(exit_code) + ",");
+  EXPECT_TRUE(last_bytes(result).ends_with("]}"));
+}
+
+void expect_stop(const Run& result, const Lines& events) {
+  EXPECT_EQ(result.exit_code, 2);
+  EXPECT_EQ(result.events, events);
+}
+
+TEST(ResultsOutputTest, TheRunWritesTheStartFileAndThenTheCompleteFile) {
+  const Run result = run(one_test(), with_results());
+  EXPECT_EQ(result.exit_code, 0);
+  ASSERT_EQ(result.writes.size(), 2U);
+  EXPECT_EQ(result.writes[0].path, FILE_PATH);
+  EXPECT_EQ(result.writes[0].bytes, sueve::detail::incomplete_results_text());
+  EXPECT_EQ(result.writes[1].path, FILE_PATH);
+  expect_complete_file(result, "0");
+}
+
+FileHost* observed_host = nullptr;
+std::size_t observed_writes = 0;
+
+void observe_writes() {
+  observed_writes = observed_host->files().writes().size();
+}
+
+TEST(ResultsOutputTest, TheStartFileExistsWhenTheFirstTestRuns) {
+  FileHost host;
+  observed_host = &host;
+  observed_writes = 0;
+  run_on(host, one_test(observe_writes), with_results());
+  observed_host = nullptr;
+  EXPECT_EQ(observed_writes, 1U);
+}
+
+TEST(ResultsOutputTest, TheFileHasTheEnvironmentAndTheResultsOfTheRun) {
+  const Run result =
+      run({make_test("A", "1", fail)}, with_results({.filter = "A.*"}));
+  const std::string compiler =
+      sueve::detail::build_environment(std::nullopt).compiler;
+  const std::string_view text = last_bytes(result);
+  expect_json(text, "'compiler':'" + compiler + "'");
+  expect_json(text, "'filter':'A.*'");
+  expect_json(text, "'suite':'A','name':'1','status':'failed'");
+  expect_json(text, "'message':'failed'");
+}
+
+TEST(ResultsOutputTest, AFailedRunHasItsExitCodeInTheFile) {
+  const Run result = run(one_test(fail), with_results());
+  EXPECT_EQ(result.exit_code, 1);
+  expect_complete_file(result, "1");
+}
+
+class RunEndFailureReporter final : public sueve::Reporter {
+ public:
+  void on_run_end(const sueve::RunSummary& /*summary*/) override {
+    report("in on_run_end");
+  }
+};
+
+TEST(ResultsOutputTest, AFailureInTheRunEndIsInTheExitCodeOfTheFile) {
+  FileHost host;
+  RunEndFailureReporter reporter;
+  const Run result = run_on(host, one_test(), with_results(), &reporter);
+  EXPECT_EQ(result.exit_code, 1);
+  expect_complete_file(result, "1");
+  EXPECT_TRUE(contains(last_bytes(result), "in on_run_end"));
+}
+
+TEST(ResultsOutputTest, ARunWithoutAPathWritesNothing) {
+  const Run result = run(one_test(), {});
+  EXPECT_EQ(result.exit_code, 0);
+  EXPECT_TRUE(result.writes.empty());
+}
+
+TEST(ResultsOutputTest, ARunWithoutAPathNeedsNoFileSystem) {
+  EXPECT_EQ(run_without_file_system(one_test(), {}).exit_code, 0);
+}
+
+TEST(ResultsOutputTest, AListWritesNothing) {
+  const Run result = run(one_test(), with_results({.list_tests = true}));
+  EXPECT_EQ(result.exit_code, 0);
+  EXPECT_TRUE(result.writes.empty());
+  EXPECT_EQ(result.console, "A.1\n");
+}
+
+TEST(ResultsOutputTest, AListNeedsNoFileSystem) {
+  const Run result =
+      run_without_file_system(one_test(), with_results({.list_tests = true}));
+  EXPECT_EQ(result.exit_code, 0);
+  EXPECT_EQ(result.console, "A.1\n");
+}
+
+TEST(ResultsOutputTest, ANestedRunWritesNothing) {
+  FileHost host;
+  const Run result =
+      run_on(host, one_test(), with_results(), nullptr, RunPlace::NESTED);
+  EXPECT_EQ(result.exit_code, 0);
+  EXPECT_TRUE(result.writes.empty());
+}
+
+TEST(ResultsOutputTarget, Runs) {}
+
+// This test case is in a run, so this run_all() is nested.
+TEST(ResultsOutputTest, RunAllInATestCaseIsNested) {
+  FileHost host;
+  EXPECT_EQ(
+      sueve::run_all(with_results({.filter = "ResultsOutputTarget.*"}), host),
+      0);
+  EXPECT_TRUE(contains(host.text(), "[  PASSED  ] 1 test.\n")) << host.text();
+  EXPECT_TRUE(host.files().writes().empty());
+}
+
+TEST(ResultsOutputTest, AnEmptyPathIsAnErrorAndNothingRuns) {
+  const Run result = run(one_test(must_not_run), with_empty_path());
+  expect_stop(result, {EMPTY_PATH_EVENT});
+  EXPECT_TRUE(result.writes.empty());
+  EXPECT_EQ(result.console, "The path of the results file is empty.\n");
+}
+
+TEST(ResultsOutputTest, AnEmptyPathIsAnErrorForAListAndForANestedRun) {
+  const Run list = run(one_test(), with_empty_path({.list_tests = true}));
+  expect_stop(list, {EMPTY_PATH_EVENT});
+  EXPECT_EQ(list.console, "The path of the results file is empty.\n");
+  FileHost host;
+  expect_stop(run_on(host, one_test(must_not_run), with_empty_path(), nullptr,
+                     RunPlace::NESTED),
+              {EMPTY_PATH_EVENT});
+}
+
+TEST(ResultsOutputTest, AHostWithoutAFileSystemIsAnErrorAndNothingRuns) {
+  const Run result =
+      run_without_file_system(one_test(must_not_run), with_results());
+  expect_stop(result, {NO_FILE_SYSTEM_EVENT});
+  EXPECT_TRUE(result.writes.empty());
+}
+
+TEST(ResultsOutputTest, TheEmptyPathComesBeforeTheFileSystem) {
+  expect_stop(run_without_file_system(one_test(), with_empty_path()),
+              {EMPTY_PATH_EVENT});
+}
+
+TEST(ResultsOutputTest, AStartFileThatCannotBeWrittenStopsTheRun) {
+  const Run result = run_with_failing_write(one_test(must_not_run), 1);
+  expect_stop(result, {START_ERROR_EVENT});
+  EXPECT_EQ(result.writes.size(), 1U);
+}
+
+TEST(ResultsOutputTest, ASetupErrorDoesNotHideARegistrationError) {
+  expect_stop(run(duplicate_tests(), with_empty_path()),
+              {EMPTY_PATH_EVENT, DUPLICATE_EVENT});
+  expect_stop(run_without_file_system(duplicate_tests(), with_results()),
+              {NO_FILE_SYSTEM_EVENT, DUPLICATE_EVENT});
+  expect_stop(run_with_failing_write(duplicate_tests(), 1),
+              {START_ERROR_EVENT, DUPLICATE_EVENT});
+}
+
+TEST(ResultsOutputTest, ASetupErrorDoesNotHideTheFilterOrTheSelection) {
+  expect_stop(run(one_test(), with_empty_path({.filter = "a-b-c"})),
+              {EMPTY_PATH_EVENT, INVALID_FILTER_EVENT});
+  expect_stop(run({}, with_empty_path()), {EMPTY_PATH_EVENT, NO_TESTS_EVENT});
+  expect_stop(run(one_test(), with_empty_path({.bench = true})),
+              {EMPTY_PATH_EVENT, NO_BENCHMARKS_EVENT});
+}
+
+TEST(ResultsOutputTest, AFileThatCannotBeCompletedChangesExitCodeZeroToOne) {
+  const Run result = run_with_failing_write(one_test(), 2);
+  EXPECT_EQ(result.exit_code, 1);
+  EXPECT_EQ(result.events.back(), FINISH_ERROR_EVENT);
+  EXPECT_TRUE(contains(result.events[result.events.size() - 2], "run_end 0"));
+  EXPECT_TRUE(result.console.ends_with("Do not use the file.\n"));
+}
+
+TEST(ResultsOutputTest, AFileThatCannotBeCompletedKeepsAnotherExitCode) {
+  EXPECT_EQ(run_with_failing_write(one_test(fail), 2).exit_code, 1);
+  EXPECT_EQ(run_with_failing_write(duplicate_tests(), 2).exit_code, 2);
+  const Run no_tests = run_with_failing_write({}, 2);
+  EXPECT_EQ(no_tests.exit_code, 3);
+  EXPECT_EQ(no_tests.events, (Lines{NO_TESTS_EVENT, FINISH_ERROR_EVENT}));
+}
+
+TEST(ResultsOutputTest, ADiskThatIsFullAfterTheStartFileFailsTheRun) {
+  FileHost host;
+  host.files().set_disk_size(sueve::detail::incomplete_results_text().size());
+  const Run result = run_on(host, one_test(), with_results());
+  EXPECT_EQ(result.exit_code, 1);
+  EXPECT_EQ(result.events.back(), FINISH_ERROR_EVENT);
+  EXPECT_EQ(result.writes.size(), 2U);
+}
+
+TEST(ResultsOutputTest, ADiskThatIsFullBeforeTheStartFileStopsTheRun) {
+  FileHost host;
+  host.files().set_disk_size(sueve::detail::incomplete_results_text().size() -
+                             1);
+  expect_stop(run_on(host, one_test(must_not_run), with_results()),
+              {START_ERROR_EVENT});
+}
+
+TEST(ResultsOutputTest, AnEarlyStopWritesACompleteFileWithItsMessage) {
+  const Run filter = run(one_test(), with_results({.filter = "a-b-c"}));
+  expect_complete_file(filter, "2");
+  EXPECT_TRUE(contains(last_bytes(filter), "invalid value 'a-b-c'"));
+  const Run registration = run(duplicate_tests(), with_results());
+  expect_complete_file(registration, "2");
+  EXPECT_TRUE(contains(last_bytes(registration), "'A.1' is registered"));
+  const Run no_tests = run({}, with_results());
+  expect_complete_file(no_tests, "3");
+  EXPECT_TRUE(contains(last_bytes(no_tests), "No tests registered."));
+  const Run no_match = run(one_test(), with_results({.filter = "None.*"}));
+  expect_complete_file(no_match, "0");
+  EXPECT_TRUE(contains(last_bytes(no_match), "No tests matched"));
+  expect_json(last_bytes(no_match), "'iterations':[]");
+}
+
+RunConfig* callers_config = nullptr;
+
+void change_callers_path() { callers_config->results_path = "other.json"; }
+
+TEST(ResultsOutputTest, ATestCannotChangeThePathOfTheRun) {
+  RunConfig config = with_results();
+  callers_config = &config;
+  const Run result = run(one_test(change_callers_path), config);
+  callers_config = nullptr;
+  EXPECT_EQ(config.results_path.value_or(""), "other.json");
+  ASSERT_EQ(result.writes.size(), 2U);
+  EXPECT_EQ(result.writes[1].path, FILE_PATH);
+}
+
+// The collector reads the timer at the start of the repeat. So the duration has
+// the time of the reporters after the collector, but not of those before it.
+constexpr std::int64_t CONSOLE_NS = 5'000;
+constexpr std::int64_t EXTRA_REPORTER_NS = 1'000;
+
+class SlowStartSink final : public sueve::OutputSink {
+ public:
+  explicit SlowStartSink(sueve_test::FakeTimer& timer) : _timer(&timer) {}
+
+  void write(std::string_view text) override {
+    if (contains(text, "Running 1 test")) {
+      _timer->advance_ns(CONSOLE_NS);
+    }
+  }
+
+ private:
+  sueve_test::FakeTimer* _timer;
+};
+
+class SlowConsoleHost final : public sueve::Host {
+ public:
+  sueve::OutputSink& output() override { return _sink; }
+  sueve_test::FakeTimer& timer() override { return _timer; }
+  sueve_test::FakeFileSystem* file_system() override { return &_files; }
+
+ private:
+  sueve_test::FakeTimer _timer;
+  SlowStartSink _sink{_timer};
+  sueve_test::FakeFileSystem _files;
+};
+
+class SlowStartReporter final : public sueve::Reporter {
+ public:
+  explicit SlowStartReporter(sueve_test::FakeTimer& timer) : _timer(&timer) {}
+
+  void on_iteration_start(int /*iteration*/,
+                          const sueve::RunInfo& /*info*/) override {
+    _timer->advance_ns(EXTRA_REPORTER_NS);
+  }
+
+ private:
+  sueve_test::FakeTimer* _timer;
+};
+
+TEST(ResultsOutputTest, TheCollectorIsAfterTheConsoleAndBeforeTheExtraOnes) {
+  SlowConsoleHost host;
+  SlowStartReporter reporter(host.timer());
+  const std::array<sueve::Reporter*, 1> reporters{&reporter};
+  {
+    const RegisteredTests registered(one_test());
+    sueve::detail::run_and_write_results(with_results(), host, reporters,
+                                         RunPlace::OUTERMOST);
+  }
+  EXPECT_EQ(host.timer().now_ns(), CONSOLE_NS + EXTRA_REPORTER_NS);
+  ASSERT_EQ(host.file_system()->writes().size(), 2U);
+  expect_json(host.file_system()->writes()[1].bytes,
+              "'number':1,'duration_ns':1000,");
+}
+
+class ErrorFailureReporter final : public sueve::Reporter {
+ public:
+  void on_error(std::string_view /*text*/) override { report("in on_error"); }
+};
+
+Run nested_run;
+
+void run_with_failing_reporter_and_finish() {
+  FileHost host;
+  host.files().fail_write(2);
+  ErrorFailureReporter reporter;
+  nested_run = run_on(host, one_test(), with_results(), &reporter);
+}
+
+TEST(ResultsOutputTest, AFailureDuringTheLastErrorIsARunLevelFailure) {
+  nested_run = {};
+  run(one_test(run_with_failing_reporter_and_finish), {});
+  EXPECT_EQ(nested_run.exit_code, 1);
+  ASSERT_GE(nested_run.events.size(), 2U);
+  EXPECT_EQ(nested_run.events[nested_run.events.size() - 2],
+            FINISH_ERROR_EVENT);
+  EXPECT_EQ(nested_run.events.back(), "run_level_failure in on_error");
+}
+
+void register_property() {
+  sueve::register_test(make_test("A", "1", pass, Kind::PROPERTY));
+}
+
+TEST(ResultsOutputTest, TheRunSeesTheTestsThatTheFileSystemRegisters) {
+  FileHost host;
+  host.set_on_file_system(register_property);
+  const Run result = run_on(host, {}, with_results({.seed = 7}));
+  EXPECT_EQ(result.exit_code, 0);
+  EXPECT_TRUE(result.console.starts_with("Note: seed = 7\n")) << result.console;
+}
+
+TEST(NdebugOfTest, IsEmptyWithoutABenchmark) {
+  EXPECT_EQ(ndebug_of({}), std::nullopt);
+  EXPECT_EQ(ndebug_of(one_test()), std::nullopt);
+}
+
+TestCase recorded_benchmark(std::string_view name, bool has_ndebug) {
+  const TestCase benchmark =
+      make_test("NdebugOfBench", name, pass, Kind::BENCH);
+  sueve::detail::record_ndebug(benchmark, has_ndebug);
+  return benchmark;
+}
+
+TEST(NdebugOfTest, IsTheStateOfTheBenchmarks) {
+  const TestCase with = recorded_benchmark("With", true);
+  const TestCase without = recorded_benchmark("Without", false);
+  const TestCase unit = make_test("A", "1", pass);
+  EXPECT_EQ(ndebug_of(Tests{with, unit}), std::optional{true});
+  EXPECT_EQ(ndebug_of(Tests{unit, without}), std::optional{false});
+}
+
+TEST(NdebugOfTest, IsFalseWithOneBenchmarkWithoutNdebug) {
+  const TestCase with = recorded_benchmark("With", true);
+  const TestCase without = recorded_benchmark("Without", false);
+  EXPECT_EQ(ndebug_of(Tests{with, without}), std::optional{false});
+  EXPECT_EQ(ndebug_of(Tests{without, with}), std::optional{false});
+}
+
+TEST(NdebugOfTest, TheFileCountsTheBenchmarksThatTheFilterDoesNotSelect) {
+  const Tests tests{make_test("A", "1", pass),
+                    recorded_benchmark("Without", false)};
+  expect_json(last_bytes(run(tests, with_results({.filter = "A.*"}))),
+              "'ndebug':false");
+  expect_json(last_bytes(run(one_test(), with_results())), "'ndebug':null");
+}
+
+}  // namespace

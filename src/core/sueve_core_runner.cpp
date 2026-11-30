@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <list>
 #include <map>
+#include <optional>
 #include <random>
 #include <set>
 #include <source_location>
@@ -456,9 +457,10 @@ std::string_view missing_tests_warning(std::span<const TestCase> tests,
                                         : NO_BENCHMARKS_WARNING;
 }
 
-int run_in_current_context(std::span<const TestCase> tests,
-                           const RunConfig& config, Host& host,
-                           Reporters reporters) {
+// The exit code when the run stops.
+std::optional<int> stop_before_selection(std::span<const TestCase> tests,
+                                         const RunConfig& config,
+                                         Reporters reporters) {
   if (!is_valid_filter(config.filter)) {
     return stop_at_invalid_filter(config, reporters);
   }
@@ -471,6 +473,16 @@ int run_in_current_context(std::span<const TestCase> tests,
       !warning.empty()) {
     notify_early_stop(reporters, &Reporter::on_warning, warning);
     return EXIT_CODE_NO_TESTS;
+  }
+  return std::nullopt;
+}
+
+int run_in_current_context(std::span<const TestCase> tests,
+                           const RunConfig& config, Host& host,
+                           Reporters reporters) {
+  if (const std::optional<int> exit_code =
+          stop_before_selection(tests, config, reporters)) {
+    return *exit_code;
   }
   const Plan plan = plan_suites(tests, config);
   if (config.list_tests) {
@@ -486,6 +498,22 @@ int run_in_current_context(std::span<const TestCase> tests,
       plan);
 }
 
+// The step gets a copy of the config and gives the exit code.
+template <typename Step>
+int run_in_new_context(const RunConfig& config, Host& host, Step step) {
+  int exit_code = EXIT_CODE_PASSED;
+  std::list<Failure> suppressed_failures;
+  {
+    const CurrentRunScope scope(
+        config.list_tests ? EarlierFailures::KEEP : EarlierFailures::TAKE,
+        config, host);
+    exit_code = step(scope.run().config);
+    suppressed_failures = take_suppressed_failures();
+  }
+  record_failures(suppressed_failures);
+  return exit_code;
+}
+
 }  // namespace
 
 bool selects_property(std::span<const TestCase> tests,
@@ -495,18 +523,26 @@ bool selects_property(std::span<const TestCase> tests,
 
 int run_tests(std::span<const TestCase> tests, const RunConfig& config,
               Host& host, std::span<Reporter* const> reporters) {
-  int exit_code = EXIT_CODE_PASSED;
-  std::list<Failure> suppressed_failures;
-  {
-    const CurrentRunScope scope(
-        config.list_tests ? EarlierFailures::KEEP : EarlierFailures::TAKE,
-        config, host);
-    exit_code =
-        run_in_current_context(tests, scope.run().config, host, reporters);
-    suppressed_failures = take_suppressed_failures();
-  }
-  record_failures(suppressed_failures);
-  return exit_code;
+  return run_in_new_context(config, host, [&](const RunConfig& copy) {
+    return run_in_current_context(tests, copy, host, reporters);
+  });
+}
+
+int stop_at_setup_errors(std::span<const TestCase> tests, const CurrentRun& run,
+                         std::span<Reporter* const> reporters,
+                         const std::vector<std::string>& errors) {
+  return run_in_new_context(run.config, run.host, [&](const RunConfig& copy) {
+    report_errors(reporters, errors);
+    stop_before_selection(tests, copy, reporters);
+    return EXIT_CODE_USAGE_ERROR;
+  });
+}
+
+void report_error_after_run(const RunConfig& config, Host& host,
+                            std::span<Reporter* const> reporters,
+                            const std::string& error) {
+  const CurrentRunScope scope(EarlierFailures::TAKE, config, host);
+  notify_early_stop(reporters, &Reporter::on_error, error);
 }
 
 }  // namespace sueve::detail

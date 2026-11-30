@@ -10,12 +10,12 @@ This page lists all known limits of this version. Most limits have a simple solu
 - Built-in matchers.
 - Property tests, chaos tests, fuzz tests and image tests.
 - Parameterized benchmarks and benchmarks with a fixture.
-- JSON results, HTML reports and files attached to results.
+- HTML reports and files attached to results.
 - CTest discovery. Add the complete executable as one CTest test.
 - Parallel runs. All test cases run on one thread. Do not use checks in other threads.
 - Install rules. See [Build and use](build.md).
 - These `RunConfig` members have no effect yet: `bench_threshold` and `fail_on_regression`.
-  The members `property_cases`, `results_path` and `baseline_path` also have no effect yet.
+  The members `property_cases` and `baseline_path` also have no effect yet.
 
 ## Executables and libraries
 
@@ -339,8 +339,8 @@ These are failures during a failure event, and failures during `on_warning` or `
 | Code | Causes that you cannot separate by the code |
 | --- | --- |
 | 0 | All passed, all skipped, a filter that matches nothing, `--help` or `--list-tests` |
-| 1 | A failed test case, or only a run-level failure. A run with a run-level failure can print no `FAILED` line |
-| 2 | An incorrect flag, variable or filter, a left argument, or a registration error |
+| 1 | A failed test case, only a run-level failure, or only a results file that sueve cannot write after the run. A run with a run-level failure can print no `FAILED` line |
+| 2 | An incorrect flag, variable or filter, a left argument, a registration error, or a results file that sueve cannot write before the run |
 | 3 | No test cases, no benchmarks with `--bench`, or with MSVC also `abort()` when the crash dialogs are off |
 
 - `--help` and `--list-tests` can return 0 after a failure before `main()`.
@@ -373,6 +373,21 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 - In a nested run, a failure in `on_run_start`, `on_iteration_end` or `on_run_end` gives its exit code 1. The outer context does not receive it.
 - A reporter of a nested run can cause a failure during a failure event, `on_warning` or `on_error`. The outer context also receives it.
 - The outer context is the test case, the suite hook or the run that called the nested run.
+
+## Results file
+
+- sueve makes no folders. The folder of the results file must exist.
+- sueve writes the file two times: an `incomplete` file before the run and the results after it. The old bytes are lost.
+- A crash during the second write leaves a damaged file. A crash before it leaves the `incomplete` file.
+- After an error in the second write, the file can be empty, `incomplete` or damaged. The exit code in the file can be incorrect.
+- sueve keeps all results in memory until the end of the run. A run with many repeats needs more memory.
+- A list and a nested run write no file. An empty path is an error for them too.
+- When the start of the results file fails, a run with no test cases has the exit code 2, not 3.
+- The seed of a run that stops before `on_run_start` is the seed of the `RunConfig`. It is `0` when you set no seed.
+- `ndebug` is `false` when one or more benchmarks of the executable have no `NDEBUG`. The filter does not change it.
+- `ndebug` is `null` in an executable without benchmarks.
+- The duration of a repeat does not include the time that the console uses for its header.
+- A file system can report a failure in a second write that succeeds. The failure is lost, or goes to the next run.
 
 ## Files
 
