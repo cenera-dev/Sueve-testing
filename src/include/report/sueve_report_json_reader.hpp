@@ -1,0 +1,39 @@
+#ifndef SUEVE_REPORT_JSON_READER_HPP
+#define SUEVE_REPORT_JSON_READER_HPP
+
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#include <variant>
+
+#include "report/sueve_report_json_value.hpp"
+
+namespace sueve::detail {
+
+inline constexpr std::size_t MAX_JSON_DEPTH = 64;
+inline constexpr std::size_t MAX_JSON_SIZE = std::size_t{256} * 1024 * 1024;
+
+enum class JsonErrorKind : std::uint8_t {
+  TOO_LARGE,
+  TOO_DEEP,
+  UNEXPECTED_END,
+  UNEXPECTED_CHARACTER,
+  INVALID_UTF8,
+  INVALID_ESCAPE,
+  DUPLICATE_KEY
+};
+
+struct JsonError {
+  JsonErrorKind kind = JsonErrorKind::UNEXPECTED_CHARACTER;
+  std::size_t offset = 0;
+};
+
+using JsonResult = std::variant<JsonDocument, JsonError>;
+
+// A surrogate without its pair is an invalid escape. An object with two equal
+// keys and a byte order mark are errors.
+[[nodiscard]] JsonResult read_json(std::string_view text);
+
+}  // namespace sueve::detail
+
+#endif  // SUEVE_REPORT_JSON_READER_HPP

@@ -1,0 +1,45 @@
+#ifndef SUEVE_REPORT_RESULTS_READER_HPP
+#define SUEVE_REPORT_RESULTS_READER_HPP
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <variant>
+#include <vector>
+
+#include "report/sueve_report_results.hpp"
+
+namespace sueve::detail {
+
+// A number that was not finite when it was written has no value.
+struct RecordedBench {
+  std::string suite;
+  std::string name;
+  std::optional<double> median_ns;
+  std::optional<double> low_ns;
+  std::optional<double> high_ns;
+  std::optional<double> min_ns;
+  std::optional<double> max_ns;
+};
+
+// Only the benchmarks of the last iteration that passed and have a payload.
+struct RecordedResults {
+  BuildEnvironment environment;
+  std::vector<RecordedBench> benches;
+};
+
+enum class ResultsError : std::uint8_t {
+  NOT_JSON,
+  OTHER_SCHEMA,
+  INCOMPLETE,
+  DAMAGED
+};
+
+using ResultsReading = std::variant<RecordedResults, ResultsError>;
+
+[[nodiscard]] ResultsReading read_results(std::string_view text);
+
+}  // namespace sueve::detail
+
+#endif  // SUEVE_REPORT_RESULTS_READER_HPP
