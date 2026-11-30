@@ -1,6 +1,7 @@
 #include "bench/sueve_bench_measure.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -46,18 +47,20 @@ void fail(const Benchmark& benchmark, std::string_view message) {
   report_failure(benchmark.location, true, std::string{message});
 }
 
-void check_body_form(const Benchmark& benchmark, const BenchSample& sample) {
-  if (sample.ended || has_fatal_failure() || is_skipped()) {
-    return;
-  }
+void fail_body_form(const Benchmark& benchmark, const BenchSample& sample) {
   fail(benchmark, sample.started ? NOT_ENDED_MESSAGE : NOT_STARTED_MESSAGE);
 }
 
+// Outside a test case, only the number of failures shows a failure or a skip.
 BenchSample take_checked_sample(const Benchmark& benchmark, const Timer& timer,
                                 std::uint64_t iterations) {
+  const std::size_t fatal_before = recorded_fatal_failures();
   const BenchSample sample =
       take_bench_sample(benchmark.body, timer, iterations);
-  check_body_form(benchmark, sample);
+  if (!sample.ended && !has_fatal_failure() && !is_skipped() &&
+      recorded_fatal_failures() == fatal_before) {
+    fail_body_form(benchmark, sample);
+  }
   return sample;
 }
 
@@ -169,9 +172,11 @@ class Measurement {
 
   // Empty when the measurement must stop.
   std::optional<std::uint64_t> elapsed_of_next() {
+    const std::size_t waiting_before = waiting_run_level_failures();
     const BenchSample sample =
         take_checked_sample(_benchmark, _timer, _result.iterations);
-    if (has_failure() || is_skipped()) {
+    if (has_failure() || is_skipped() ||
+        waiting_run_level_failures() != waiting_before) {
       return std::nullopt;
     }
     if (sample.start_ns < _last_ns || sample.end_ns < sample.start_ns) {

@@ -135,4 +135,112 @@ TEST(RunBenchmarkTest, AFailureHasTheLocationOfTheBenchmark) {
   }
 }
 
+using Lines = std::vector<std::string>;
+
+class RunLevelRecorder final : public sueve::Reporter {
+ public:
+  void on_run_level_failure(const sueve::Failure& failure) override {
+    _messages.push_back(failure.message);
+  }
+  const Lines& messages() const { return _messages; }
+
+ private:
+  Lines _messages;
+};
+
+void fail_fatally_in_the_loop(BenchState& bench) {
+  while (bench.keep_running()) {
+    calls.push_back(1);
+    FAIL();
+  }
+}
+
+void skip_in_the_loop(BenchState& bench) {
+  while (bench.keep_running()) {
+    calls.push_back(1);
+    SKIP("reason");
+  }
+}
+
+void fail_before_the_loop(BenchState& bench) {
+  ADD_FAILURE();
+  one_ms(bench);
+}
+
+void leave_the_loop(BenchState& bench) {
+  if (calls.size() < MAX_CALLS && bench.keep_running()) {
+    calls.push_back(1);
+  }
+}
+
+void run_body(sueve::detail::BenchBody body) {
+  sueve::detail::run_benchmark(body, std::source_location::current());
+}
+
+Lines failures_outside_a_run(sueve::detail::BenchBody body) {
+  RunLevelRecorder recorder;
+  const std::array<sueve::Reporter*, 1> reporters{&recorder};
+  calls.clear();
+  {
+    const sueve::detail::RunScope scope(sueve::detail::EarlierFailures::KEEP);
+    run_body(body);
+    sueve::detail::send_run_level_failures(reporters);
+  }
+  return recorder.messages();
+}
+
+constexpr const char* FATAL_FAILURE = "Failed";
+constexpr const char* SKIP_FAILURE =
+    "SKIP() was called outside a test case: reason";
+constexpr const char* LEFT_LOOP =
+    "The benchmark left the loop before keep_running() returned false.";
+
+TEST(RunBenchmarkTest, OutsideARunAFatalFailureOrASkipIsTheOnlyFailure) {
+  EXPECT_EQ(failures_outside_a_run(fail_fatally_in_the_loop),
+            Lines{FATAL_FAILURE});
+  EXPECT_EQ(failures_outside_a_run(skip_in_the_loop), Lines{SKIP_FAILURE});
+  EXPECT_EQ(failures_outside_a_run(leave_the_loop), Lines{LEFT_LOOP});
+}
+
+class CallingReporter final : public sueve::Reporter {
+ public:
+  explicit CallingReporter(sueve::detail::BenchBody body) : _body(body) {}
+  void on_iteration_start(int /*iteration*/,
+                          const sueve::RunInfo& /*info*/) override {
+    calls.clear();
+    run_body(_body);
+    _calls = calls.size();
+  }
+  std::size_t calls_of_body() const { return _calls; }
+
+ private:
+  sueve::detail::BenchBody _body;
+  std::size_t _calls = 0;
+};
+
+// One measurement in an event: the test case itself does nothing.
+void expect_stops_in_an_event(sueve::detail::BenchBody body,
+                              const std::string& message) {
+  const TestCase nothing{.kind = sueve::Kind::BENCH,
+                         .suite = "Bench",
+                         .name = "Nothing",
+                         .run = [] {}};
+  BenchHost host;
+  RunLevelRecorder recorder;
+  CallingReporter calling(body);
+  const std::array<sueve::Reporter*, 2> reporters{&recorder, &calling};
+  current_host = &host;
+  sueve::detail::run_tests({&nothing, 1}, {.bench = true}, host, reporters);
+  current_host = nullptr;
+  EXPECT_EQ(recorder.messages(), Lines{message});
+  EXPECT_EQ(calling.calls_of_body(), 1U);
+}
+
+TEST(RunBenchmarkTest, InAnEventTheFirstFailureStopsTheMeasurement) {
+  expect_stops_in_an_event(fail_fatally_in_the_loop, FATAL_FAILURE);
+  expect_stops_in_an_event(skip_in_the_loop, SKIP_FAILURE);
+  expect_stops_in_an_event(fail_before_the_loop, FATAL_FAILURE);
+  expect_stops_in_an_event(leave_the_loop, LEFT_LOOP);
+}
+
 }  // namespace
