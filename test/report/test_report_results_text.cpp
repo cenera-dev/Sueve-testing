@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <iterator>
 #include <limits>
@@ -64,6 +65,12 @@ constexpr std::string_view NO_SKIP = "'skip':null,";
 constexpr std::string_view NO_ARTIFACTS = "'artifacts':[],";
 constexpr std::string_view NO_PAYLOAD = "'payload':null}";
 
+constexpr std::string_view EMPTY_BENCH_PAYLOAD =
+    "{'iterations':0,'median_ns':0,'low_ns':0,'high_ns':0,'min_ns':0,"
+    "'max_ns':0,'samples_ns':[],'baseline':null}";
+constexpr std::string_view EMPTY_PROPERTY_PAYLOAD =
+    "{'cases':0,'discarded':0,'shrinks':0,'seed':'0','counterexample':[]}";
+
 // The expected texts are written with single quotes.
 std::string joined(const std::vector<std::string_view>& parts) {
   std::string text;
@@ -121,22 +128,32 @@ void expect_unit_result(TestResult result,
   expect_result(result, joined({UNIT_BEFORE_STATUS, joined(after_name)}));
 }
 
-void expect_payload(TestResult result, std::string_view payload) {
-  expect_unit_result(std::move(result),
-                     {PASSED, NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
-                      NO_ARTIFACTS, "'payload':", payload, "}"});
-}
+struct NamedKind {
+  Kind kind;
+  std::string_view name;
+};
 
-void expect_kind(Kind kind, std::string_view name) {
-  const TestCase test_case = case_of(kind);
-  expect_result({.test_case = &test_case},
-                joined({"{'kind':'", name, "','suite':'S','name':'N',", PASSED,
-                        NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
-                        NO_ARTIFACTS, NO_PAYLOAD}));
+constexpr NamedKind BENCH{.kind = Kind::BENCH, .name = "bench"};
+constexpr NamedKind PROPERTY_TEST{.kind = Kind::PROPERTY, .name = "property"};
+constexpr std::array KINDS_WITHOUT_A_PAYLOAD{
+    NamedKind{.kind = Kind::UNIT, .name = "unit"},
+    NamedKind{.kind = Kind::CHAOS, .name = "chaos"},
+    NamedKind{.kind = Kind::FUZZ, .name = "fuzz"},
+    NamedKind{.kind = Kind::IMAGE, .name = "image"}};
+
+void expect_payload(const NamedKind& kind, TestResult result,
+                    std::string_view payload) {
+  const TestCase test_case = case_of(kind.kind);
+  result.test_case = &test_case;
+  expect_result(result,
+                joined({"{'kind':'", kind.name, "','suite':'S','name':'N',",
+                        PASSED, NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
+                        NO_ARTIFACTS, "'payload':", payload, "}"}));
 }
 
 void expect_baseline(BenchVerdict verdict, std::string_view baseline) {
   expect_payload(
+      BENCH,
       {.bench =
            BenchResult{
                .baseline_median_ns = 11, .change = 0.125, .verdict = verdict}},
@@ -238,12 +255,11 @@ TEST(ResultsTextTest, IterationsHaveTheirNumberAndDuration) {
 }
 
 TEST(ResultsTextTest, EachKindHasItsName) {
-  expect_kind(Kind::UNIT, "unit");
-  expect_kind(Kind::PROPERTY, "property");
-  expect_kind(Kind::BENCH, "bench");
-  expect_kind(Kind::CHAOS, "chaos");
-  expect_kind(Kind::FUZZ, "fuzz");
-  expect_kind(Kind::IMAGE, "image");
+  expect_payload(BENCH, {}, "null");
+  expect_payload(PROPERTY_TEST, {}, "null");
+  for (const NamedKind& kind : KINDS_WITHOUT_A_PAYLOAD) {
+    expect_payload(kind, {}, "null");
+  }
 }
 
 // The file name can have an apostrophe, so joined() does not see it.
@@ -349,7 +365,8 @@ TEST(ResultsTextTest, ArtifactsHavePathAndLabelInOrder) {
 }
 
 TEST(ResultsTextTest, BenchPayloadHasEachFieldInOrder) {
-  expect_payload({.bench = BenchResult{.iterations = LARGEST_UNSIGNED,
+  expect_payload(BENCH,
+                 {.bench = BenchResult{.iterations = LARGEST_UNSIGNED,
                                        .samples_ns = {3.5, 1, 2.25},
                                        .median_ns = 2.25,
                                        .low_ns = 1.5,
@@ -364,7 +381,8 @@ TEST(ResultsTextTest, BenchPayloadHasEachFieldInOrder) {
 TEST(ResultsTextTest, BenchNumbersThatAreNotFiniteAreNull) {
   constexpr double infinity = std::numeric_limits<double>::infinity();
   constexpr double nan = std::numeric_limits<double>::quiet_NaN();
-  expect_payload({.bench = BenchResult{.samples_ns = {nan, 1, -infinity},
+  expect_payload(BENCH,
+                 {.bench = BenchResult{.samples_ns = {nan, 1, -infinity},
                                        .median_ns = nan,
                                        .low_ns = infinity,
                                        .high_ns = nan,
@@ -382,7 +400,7 @@ TEST(ResultsTextTest, BenchNumbersThatAreNotFiniteAreNull) {
 TEST(ResultsTextTest, EachVerdictHasItsBaseline) {
   expect_baseline(BenchVerdict::NONE, "null");
   expect_baseline(BenchVerdict::NEW,
-                  "{'median_ns':11,'change':0.125,'verdict':'new'}");
+                  "{'median_ns':null,'change':null,'verdict':'new'}");
   expect_baseline(BenchVerdict::SAME,
                   "{'median_ns':11,'change':0.125,'verdict':'same'}");
   expect_baseline(BenchVerdict::FASTER,
@@ -393,6 +411,7 @@ TEST(ResultsTextTest, EachVerdictHasItsBaseline) {
 
 TEST(ResultsTextTest, PropertyPayloadHasEachFieldInOrder) {
   expect_payload(
+      PROPERTY_TEST,
       {.property =
            PropertyResult{.cases = 100,
                           .discarded = 20,
@@ -406,9 +425,24 @@ TEST(ResultsTextTest, PropertyPayloadHasEachFieldInOrder) {
 }
 
 TEST(ResultsTextTest, PropertyWithoutACounterexampleHasAnEmptyList) {
-  expect_payload({.property = PropertyResult{}},
-                 "{'cases':0,'discarded':0,'shrinks':0,'seed':'0',"
-                 "'counterexample':[]}");
+  expect_payload(PROPERTY_TEST, {.property = PropertyResult{}},
+                 EMPTY_PROPERTY_PAYLOAD);
+}
+
+TEST(ResultsTextTest, KindChoosesThePayload) {
+  const TestResult both{.bench = BenchResult{}, .property = PropertyResult{}};
+  expect_payload(BENCH, both, EMPTY_BENCH_PAYLOAD);
+  expect_payload(PROPERTY_TEST, both, EMPTY_PROPERTY_PAYLOAD);
+  for (const NamedKind& kind : KINDS_WITHOUT_A_PAYLOAD) {
+    expect_payload(kind, both, "null");
+    expect_payload(kind, {.bench = BenchResult{}}, "null");
+    expect_payload(kind, {.property = PropertyResult{}}, "null");
+  }
+}
+
+TEST(ResultsTextTest, PayloadOfAnotherKindIsNull) {
+  expect_payload(BENCH, {.property = PropertyResult{}}, "null");
+  expect_payload(PROPERTY_TEST, {.bench = BenchResult{}}, "null");
 }
 
 TEST(ResultsTextTest, ResultsOfAnIterationKeepTheirOrder) {

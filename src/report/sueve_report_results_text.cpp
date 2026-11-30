@@ -94,14 +94,24 @@ void write_artifact(JsonText& json, const Artifact& artifact) {
   json.end_object();
 }
 
+void write_baseline_number(JsonText& json, BenchVerdict verdict,
+                           double number) {
+  if (verdict == BenchVerdict::NEW) {
+    json.null();
+  } else {
+    json.number(number);
+  }
+}
+
 void write_baseline(JsonText& json, const BenchResult& bench) {
   if (bench.verdict == BenchVerdict::NONE) {
     json.null();
     return;
   }
   json.begin_object();
-  json.key("median_ns").number(bench.baseline_median_ns);
-  json.key("change").number(bench.change);
+  write_baseline_number(json.key("median_ns"), bench.verdict,
+                        bench.baseline_median_ns);
+  write_baseline_number(json.key("change"), bench.verdict, bench.change);
   json.key("verdict").string(name_in(VERDICT_NAMES, bench.verdict));
   json.end_object();
 }
@@ -139,9 +149,9 @@ void write_property(JsonText& json, const PropertyResult& property) {
 }
 
 void write_payload(JsonText& json, const StoredResult& result) {
-  if (result.bench.has_value()) {
+  if (result.kind == Kind::BENCH && result.bench.has_value()) {
     write_bench(json, *result.bench);
-  } else if (result.property.has_value()) {
+  } else if (result.kind == Kind::PROPERTY && result.property.has_value()) {
     write_property(json, *result.property);
   } else {
     json.null();
