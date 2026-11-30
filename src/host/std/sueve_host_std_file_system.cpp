@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <fstream>
 #include <ios>
+#include <istream>
 #include <locale>
 #include <optional>
 #include <string>
@@ -26,7 +27,7 @@ void open_binary(Stream& stream, const std::string& path) {
 }
 
 // Negative for a file without an end position, for example a pipe.
-std::streamoff end_position(std::ifstream& stream) {
+std::streamoff end_position(std::istream& stream) {
   stream.seekg(0, std::ios::end);
   const std::streamoff end = stream.tellg();
   stream.clear();
@@ -35,7 +36,7 @@ std::streamoff end_position(std::ifstream& stream) {
   return end;
 }
 
-std::optional<std::string> read_chunks(std::ifstream& stream,
+std::optional<std::string> read_chunks(std::istream& stream,
                                        std::size_t max_size) {
   std::string bytes;
   std::string chunk(detail::FILE_CHUNK_SIZE, '\0');
@@ -59,7 +60,15 @@ std::optional<std::string> detail::read_file(const std::string& path,
   if (!stream.is_open()) {
     return std::nullopt;
   }
+  return read_stream(stream, max_size);
+}
+
+std::optional<std::string> detail::read_stream(std::istream& stream,
+                                               std::size_t max_size) {
   const std::streamoff end = end_position(stream);
+  if (std::cmp_greater(end, max_size)) {
+    return std::nullopt;
+  }
   std::optional<std::string> bytes = read_chunks(stream, max_size);
   // The MSVC library reports a read error as the end of the file.
   if (stream.bad() || (bytes && std::cmp_less(bytes->size(), end))) {
