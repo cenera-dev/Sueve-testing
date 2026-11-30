@@ -1,6 +1,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <type_traits>
 
 #include "sueve/sueve_property_generate.hpp"
@@ -33,7 +34,13 @@ static_assert(!integer_type<char16_t> && !integer_type<char32_t>);
 static_assert(!integer_type<wchar_t>);
 
 static_assert(real_type<float> && real_type<double>);
-static_assert(!real_type<int>);
+static_assert(!real_type<decltype(std::stold(""))> && !real_type<int>);
+
+template <typename T>
+concept explicit_integer_type =
+    requires(Source& source) { source.integer<T>(1, 2); };
+
+static_assert(explicit_integer_type<int> && !explicit_integer_type<const int>);
 
 static_assert(!std::is_copy_constructible_v<Source>);
 static_assert(!std::is_copy_assignable_v<Source>);

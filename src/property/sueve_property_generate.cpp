@@ -20,6 +20,12 @@ bool is_finite(double value) {
   return (std::bit_cast<std::uint64_t>(value) & exponent) != exponent;
 }
 
+// By its bits: the value can be -0.0, and fast math can ignore the sign.
+float without_sign_of_zero(float value) {
+  constexpr std::uint32_t sign = 0x80000000U;
+  return std::bit_cast<std::uint32_t>(value) == sign ? 0.0F : value;
+}
+
 template <typename T>
 bool is_ordered(T low, T high, const std::source_location& location) {
   if (low <= high) {
@@ -70,6 +76,13 @@ double Source::real_number(double low, double high,
   return is_ordered(low, high, location)
              ? detail::draw_real(_choices, low, high)
              : low;
+}
+
+float Source::real_number(float low, float high,
+                          const std::source_location& location) {
+  const double value = real_number(static_cast<double>(low),
+                                   static_cast<double>(high), location);
+  return without_sign_of_zero(static_cast<float>(value));
 }
 
 }  // namespace sueve

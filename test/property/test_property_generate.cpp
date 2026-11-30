@@ -26,13 +26,18 @@ template <typename T>
 void expect_complete_range() {
   constexpr T low = std::numeric_limits<T>::min();
   constexpr T high = std::numeric_limits<T>::max();
-  ChoiceStream choices(Choices{0, 1, LARGEST, LARGEST - 1});
+  constexpr auto distance =
+      static_cast<std::uint64_t>(high) - static_cast<std::uint64_t>(low);
+  constexpr std::uint64_t choice_of_high =
+      std::is_signed_v<T> ? distance - 2 : distance;
+  ChoiceStream choices(Choices{0, 1, LARGEST, LARGEST - 1, choice_of_high});
   Source source(choices);
   EXPECT_TRUE(source.integer(low, high) == T{0});
   EXPECT_TRUE(source.integer(low, high) == T{1});
   const T last = low < T{0} ? low : high;
   EXPECT_TRUE(source.integer(low, high) == last);
   EXPECT_TRUE(source.integer(high, high) == high);
+  EXPECT_TRUE(source.integer(low, high) == high);
 }
 
 TEST(PropertyGenerateTest, BooleanAndSizeUseTheChoices) {

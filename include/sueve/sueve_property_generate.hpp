@@ -27,6 +27,8 @@ concept source_real = one_of<T, float, double>;
 
 }  // namespace detail
 
+// Bounds in the wrong order fail the test case fatally, and the call returns
+// its first bound. Shrinking prefers false, small sizes and numbers close to 0.
 class SUEVE_API Source {
  public:
   explicit Source(detail::ChoiceStream& choices);
@@ -52,11 +54,10 @@ class SUEVE_API Source {
   T real(
       T low, T high,
       const std::source_location& location = std::source_location::current()) {
-    // A small double below 0 becomes the float -0.0.
-    const T value = static_cast<T>(real_number(low, high, location));
-    return value == T{0} ? T{0} : value;
+    return real_number(low, high, location);
   }
 
+  // The result can be `max`.
   std::size_t size(std::size_t max);
 
  private:
@@ -66,6 +67,8 @@ class SUEVE_API Source {
                                  const std::source_location& location);
   double real_number(double low, double high,
                      const std::source_location& location);
+  float real_number(float low, float high,
+                    const std::source_location& location);
 
   detail::ChoiceStream& _choices;
 };
