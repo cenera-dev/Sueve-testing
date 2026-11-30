@@ -28,8 +28,8 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     target_compile_definitions(sueve_test_compile_permissive PRIVATE SUEVE_TEST_IS_PERMISSIVE)
 endif()
 
-# No committed file outside src/host/ includes an OS header, so CMake writes
-# the source.
+# Outside src/host/, only the test files that the spec permits include an OS
+# header, so CMake writes the source.
 if(WIN32)
     set(windows_source "${CMAKE_CURRENT_BINARY_DIR}/test_compile_windows.cpp")
     set(windows_code
