@@ -65,6 +65,7 @@ With `--bench`, it then prints an incorrect warning: `A benchmark is built witho
 Define the macro without parameters, and without a value or with a different value:
 
 ```cpp
+#undef NDEBUG
 #define NDEBUG
 #include "sueve/sueve_bench.hpp"
 
