@@ -179,6 +179,7 @@ TEST(PropertyDrawTest, RealZeroHasNoSign) {
   expect_positive_zero(real_of(0, -2.5, -0.0));
   expect_positive_zero(real_of(0, -0.0, -0.0));
   expect_positive_zero(real_of(0, -0.0, 0.0));
+  expect_positive_zero(real_of(1, -TINY, 0.0));
 }
 
 TEST(PropertyDrawTest, RealReachesBothBounds) {
@@ -252,22 +253,34 @@ TEST(PropertyDrawTest, RealIsFiniteAndInTheRange) {
 
 class RoundingUp {
  public:
-  RoundingUp() { std::fesetround(FE_UPWARD); }
+  RoundingUp() : _active(std::fesetround(FE_UPWARD) == 0) {}
   ~RoundingUp() { std::fesetround(_previous); }
   RoundingUp(const RoundingUp&) = delete;
   RoundingUp& operator=(const RoundingUp&) = delete;
 
+  bool is_active() const { return _active; }
+
  private:
   int _previous = std::fegetround();
+  bool _active;
 };
 
 TEST(PropertyDrawTest, RealStaysInTheRangeWithAnotherRoundingMode) {
   double value = 0;
+  bool active = false;
   {
     const RoundingUp rounding_up;
-    value = real_of(REAL_STEPS - 1, 0.1, 0.7);
+    active = rounding_up.is_active();
+    value = real_of(REAL_STEPS - 1, 0.6, 3.2);
   }
-  EXPECT_LE(value, 0.7);
+  EXPECT_TRUE(active);
+  EXPECT_LE(value, 3.2);
+}
+
+// A multiplication and an addition with two roundings give the number before.
+TEST(PropertyDrawTest, RealRoundsOneTime) {
+  EXPECT_EQ(real_of(8351346556238731U, 0.1, 0.7), 0x1.50080d620e3bap-1);
+  EXPECT_EQ(real_of(4749640339480392U, 0.1, 0.7), 0x1.aa62094b1d8bdp-2);
 }
 
 // Calculated with another implementation of the engine and of the mapping.

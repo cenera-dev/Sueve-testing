@@ -6,9 +6,8 @@
 
 #include "property/sueve_property_choices.hpp"
 
-// Each function makes one choice. The choice 0 gives the simplest value: false,
-// the value nearest to 0 in the range, or the size 0. `low` must not be above
-// `high`.
+// Each function makes one choice. The choice 0 gives false, an empty size or
+// the number that is closest to 0. `low` must not be above `high`.
 namespace sueve::detail {
 
 bool draw_boolean(ChoiceStream& choices);
@@ -23,7 +22,8 @@ std::uint64_t draw_unsigned(ChoiceStream& choices, std::uint64_t low,
 // The bounds must be finite, and the value is finite. The range has 2^53 equal
 // steps with both bounds. A range around 0 divides the steps between its two
 // sides by their length, at least one step for each side, so all steps have the
-// same length except for rounding.
+// same length except for rounding. When one side is shorter than a step, a
+// smaller choice of the other side can be farther from 0. A zero is positive.
 double draw_real(ChoiceStream& choices, double low, double high);
 
 std::size_t draw_size(ChoiceStream& choices, std::size_t max);

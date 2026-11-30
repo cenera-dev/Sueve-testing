@@ -10,7 +10,7 @@ namespace sueve::detail {
 using Choices = std::vector<std::uint64_t>;
 
 // The choices of one property case. Each draw records one choice, also when
-// only one choice is possible. A smaller choice gives a simpler value.
+// only one choice is possible. The choice 0 gives the simplest value.
 //
 // A replay uses the given choices in their order. A choice that is too large
 // for its draw becomes the largest one that the draw permits. After the last
