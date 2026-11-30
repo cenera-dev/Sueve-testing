@@ -13,7 +13,9 @@
 
 namespace sueve::detail {
 
-// A number that was not finite when it was written has no value.
+// A number that was not finite when it was written has no value. The reader
+// gives the file as it is: the comparison must skip a benchmark with such a
+// number, as if the file did not have it.
 struct RecordedBench {
   std::string suite;
   std::string name;
