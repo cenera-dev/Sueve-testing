@@ -32,22 +32,38 @@ class Utf8Locale final {
   bool _is_set = false;
 };
 
+class OpenFile final {
+ public:
+  OpenFile(const std::string& path, int sharing) {
+    _sopen_s(&_handle, path.c_str(), _O_RDWR | _O_BINARY, sharing,
+             _S_IREAD | _S_IWRITE);
+  }
+  ~OpenFile() {
+    if (is_open()) {
+      _close(_handle);
+    }
+  }
+  OpenFile(const OpenFile&) = delete;
+  OpenFile& operator=(const OpenFile&) = delete;
+
+  bool is_open() const { return _handle >= 0; }
+  int handle() const { return _handle; }
+
+ private:
+  int _handle = -1;
+};
+
 // Other file handles can open the file, but they get an error at this byte.
 class LockedByte final {
  public:
-  LockedByte(const std::string& path, int position) {
-    _sopen_s(&_handle, path.c_str(), _O_RDWR | _O_BINARY, _SH_DENYNO,
-             _S_IREAD | _S_IWRITE);
-    _is_locked = _handle >= 0 &&
-                 _lseek(_handle, position, SEEK_SET) == position &&
-                 _locking(_handle, _LK_NBLCK, 1) == 0;
-  }
+  LockedByte(const std::string& path, int position)
+      : _file(path, _SH_DENYNO),
+        _is_locked(_file.is_open() &&
+                   _lseek(_file.handle(), position, SEEK_SET) == position &&
+                   _locking(_file.handle(), _LK_NBLCK, 1) == 0) {}
   ~LockedByte() {
     if (_is_locked) {
-      _locking(_handle, _LK_UNLCK, 1);
-    }
-    if (_handle >= 0) {
-      _close(_handle);
+      _locking(_file.handle(), _LK_UNLCK, 1);
     }
   }
   LockedByte(const LockedByte&) = delete;
@@ -56,8 +72,8 @@ class LockedByte final {
   bool is_locked() const { return _is_locked; }
 
  private:
-  int _handle = -1;
-  bool _is_locked = false;
+  OpenFile _file;
+  bool _is_locked;
 };
 
 TEST(WindowsFileSystemTest, APartialReadIsAnError) {
@@ -90,13 +106,13 @@ TEST(WindowsFileSystemTest, AWriteThatFailsInTheCloseIsAnError) {
 TEST(WindowsFileSystemTest, AFileThatAnotherHandleOwnsIsAnError) {
   const TemporaryFile file("exclusive.txt");
   file.set_bytes("text");
-  int handle = -1;
-  _sopen_s(&handle, file.path().c_str(), _O_RDWR, _SH_DENYRW, _S_IREAD);
-  ASSERT_GE(handle, 0);
-  sueve::StdFileSystem file_system;
-  EXPECT_FALSE(file_system.read(file.path()).has_value());
-  EXPECT_FALSE(file_system.write(file.path(), "other"));
-  _close(handle);
+  {
+    const OpenFile owner(file.path(), _SH_DENYRW);
+    ASSERT_TRUE(owner.is_open());
+    sueve::StdFileSystem file_system;
+    EXPECT_FALSE(file_system.read(file.path()).has_value());
+    EXPECT_FALSE(file_system.write(file.path(), "other"));
+  }
   EXPECT_EQ(file.bytes(), "text");
 }
 

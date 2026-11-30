@@ -344,7 +344,10 @@ These limits apply to `StdFileSystem`.
 - A path that contains a null character is an error.
 - `read()` keeps all bytes in memory. A file that is larger than 256 MiB is an error.
 - The maximum size makes a full memory less probable, but not impossible. When the memory is full, `read()` throws `std::bad_alloc`, or the process ends.
-- On Windows, no test reads a file of 256 MiB. The tests use a smaller maximum. On Linux, two tests use a sparse file of this size.
+- On Windows, no test reads a file of 256 MiB. The tests use a smaller maximum. On Linux, one test reads a sparse file of 256 MiB, and one test uses one more byte.
+- On Linux, these two tests need a build folder with sparse files. Without sparse files, each test writes 256 MiB. Each test needs up to 512 MiB of memory.
+- `write()` has no maximum size. It can make a file that is too large for `read()`.
+- On Windows, the tests need a build folder that supports locked bytes and files that only one handle can open.
 - With MSVC, a read error in a pipe looks like its end. `read()` then returns the first part.
 - With libc++, the same is true for each file without an end position. sueve has no test with libc++.
 - With the UCRT of sueve, `setlocale()` with a UTF-8 locale changes the encoding of the paths. The encoding of `argv` stays the same.

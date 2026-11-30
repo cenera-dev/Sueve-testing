@@ -16,11 +16,12 @@ using sueve::detail::read_file;
 using sueve_test::TemporaryFile;
 using std::string_view_literals::operator""sv;
 
-// The file system keeps only the last byte on the disk.
-void make_sparse_file(const TemporaryFile& file, std::size_t size) {
+bool make_sparse_file(const TemporaryFile& file, std::size_t size) {
   std::ofstream stream(file.path(), std::ios::binary);
   stream.seekp(static_cast<std::streamoff>(size - 1));
   stream.put('x');
+  stream.close();
+  return stream.good();
 }
 
 TEST(LinuxFileLimitTest, AFileWithoutAnEndPositionHasTheMaximum) {
@@ -34,7 +35,7 @@ TEST(LinuxFileLimitTest, AFileWithoutAnEndPositionHasTheMaximum) {
 
 TEST(LinuxFileLimitTest, StdFileSystemReadsAFileOfTheMaximumSize) {
   const TemporaryFile file("limit_sparse.bin");
-  make_sparse_file(file, MAX_FILE_SIZE);
+  ASSERT_TRUE(make_sparse_file(file, MAX_FILE_SIZE));
   const std::string bytes =
       sueve::StdFileSystem().read(file.path()).value_or("");
   EXPECT_EQ(bytes.size(), MAX_FILE_SIZE);
@@ -43,8 +44,7 @@ TEST(LinuxFileLimitTest, StdFileSystemReadsAFileOfTheMaximumSize) {
 
 TEST(LinuxFileLimitTest, StdFileSystemReadsNoLargerFile) {
   const TemporaryFile file("limit_sparse.bin");
-  make_sparse_file(file, MAX_FILE_SIZE + 1);
-  ASSERT_TRUE(file.exists());
+  ASSERT_TRUE(make_sparse_file(file, MAX_FILE_SIZE + 1));
   EXPECT_FALSE(sueve::StdFileSystem().read(file.path()).has_value());
 }
 
