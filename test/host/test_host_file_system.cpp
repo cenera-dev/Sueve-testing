@@ -13,6 +13,7 @@ namespace {
 
 using sueve_test::folder_path;
 using sueve_test::TemporaryFile;
+using std::string_literals::operator""s;
 using std::string_view_literals::operator""sv;
 
 constexpr std::string_view SPECIAL_BYTES = "a\r\nb\n\rc\x1a\0\xff\xc3\xa9\n"sv;
@@ -173,6 +174,34 @@ TEST(StdFileSystemTest, AnEmptyPathIsAnError) {
   sueve::StdFileSystem file_system;
   EXPECT_FALSE(file_system.read("").has_value());
   EXPECT_FALSE(file_system.write("", "text"));
+}
+
+TEST(StdFileSystemTest, AReadWithANullCharacterInThePathIsAnError) {
+  const TemporaryFile file("null_read.txt");
+  file.set_bytes("text");
+  sueve::StdFileSystem file_system;
+  EXPECT_FALSE(file_system.read(file.path() + '\0').has_value());
+  EXPECT_FALSE(file_system.read(file.path() + "\0.txt"s).has_value());
+  EXPECT_FALSE(file_system.read('\0' + file.path()).has_value());
+}
+
+TEST(StdFileSystemTest, AWriteWithANullCharacterInThePathMakesNoFile) {
+  const TemporaryFile file("null_write.txt");
+  sueve::StdFileSystem file_system;
+  for (const std::string_view bytes : {"text"sv, ""sv}) {
+    EXPECT_FALSE(file_system.write(file.path() + '\0', bytes));
+    EXPECT_FALSE(file_system.write(file.path() + "\0.txt"s, bytes));
+    EXPECT_FALSE(file_system.write('\0' + file.path(), bytes));
+  }
+  EXPECT_FALSE(file.exists());
+}
+
+TEST(StdFileSystemTest, AWriteWithANullCharacterInThePathChangesNoFile) {
+  const TemporaryFile file("null_keep.txt");
+  file.set_bytes("text");
+  sueve::StdFileSystem file_system;
+  EXPECT_FALSE(file_system.write(file.path() + "\0.txt"s, "other"));
+  EXPECT_EQ(file.bytes(), "text");
 }
 
 }  // namespace

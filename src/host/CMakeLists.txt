@@ -23,6 +23,7 @@ sueve_add_module(sueve_host
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_host.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_host_std.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/host/sueve_host_environment.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/host/sueve_host_std_file_system.hpp
         ${sueve_host_platform_headers})
 # Each platform checks that its own list is built. So a file that no platform
 # builds fails only on the platform of its list.

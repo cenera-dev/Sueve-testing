@@ -341,7 +341,10 @@ These limits apply to `StdFileSystem`.
 
 - `write()` first removes the old bytes. After an error, the file can be empty or incomplete.
 - `read()` gives an error for a file that has fewer bytes than its end position, for example in `/sys`.
-- `read()` keeps all bytes in memory. It has no maximum size. When the memory is full, it throws `std::bad_alloc`, or the process ends.
+- A path that contains a null character is an error.
+- `read()` keeps all bytes in memory. A file that is larger than 256 MiB is an error.
+- The maximum size makes a full memory less probable, but not impossible. When the memory is full, `read()` throws `std::bad_alloc`, or the process ends.
+- On Windows, no test reads a file of 256 MiB. The tests use a smaller maximum. On Linux, two tests use a sparse file of this size.
 - With MSVC, a read error in a pipe looks like its end. `read()` then returns the first part.
 - With libc++, the same is true for each file without an end position. sueve has no test with libc++.
 - With the UCRT of sueve, `setlocale()` with a UTF-8 locale changes the encoding of the paths. The encoding of `argv` stays the same.

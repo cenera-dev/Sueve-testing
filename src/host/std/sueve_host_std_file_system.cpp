@@ -1,3 +1,5 @@
+#include "host/sueve_host_std_file_system.hpp"
+
 #include <cstddef>
 #include <fstream>
 #include <ios>
@@ -19,7 +21,10 @@ constexpr std::size_t CHUNK_SIZE = std::size_t{64} * 1024;
 template <typename Stream>
 void open_binary(Stream& stream, const std::string& path) {
   stream.imbue(std::locale::classic());
-  stream.open(path.c_str(), std::ios::binary);
+  // A C string ends at the first null character, so it names another file.
+  if (path.find('\0') == std::string::npos) {
+    stream.open(path.c_str(), std::ios::binary);
+  }
 }
 
 // Negative for a file without an end position, for example a pipe.
@@ -32,31 +37,41 @@ std::streamoff end_position(std::ifstream& stream) {
   return end;
 }
 
-std::string read_chunks(std::ifstream& stream) {
+std::optional<std::string> read_chunks(std::ifstream& stream,
+                                       std::size_t max_size) {
   std::string bytes;
   std::string chunk(CHUNK_SIZE, '\0');
   while (stream.good()) {
     stream.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
-    bytes.append(chunk, 0, static_cast<std::size_t>(stream.gcount()));
+    const auto count = static_cast<std::size_t>(stream.gcount());
+    if (count > max_size - bytes.size()) {
+      return std::nullopt;
+    }
+    bytes.append(chunk, 0, count);
   }
   return bytes;
 }
 
 }  // namespace
 
-std::optional<std::string> StdFileSystem::read(const std::string& path) {
+std::optional<std::string> detail::read_file(const std::string& path,
+                                             std::size_t max_size) {
   std::ifstream stream;
   open_binary(stream, path);
   if (!stream.is_open()) {
     return std::nullopt;
   }
   const std::streamoff end = end_position(stream);
-  std::string bytes = read_chunks(stream);
+  std::optional<std::string> bytes = read_chunks(stream, max_size);
   // The MSVC library reports a read error as the end of the file.
-  if (stream.bad() || std::cmp_less(bytes.size(), end)) {
+  if (stream.bad() || (bytes && std::cmp_less(bytes->size(), end))) {
     return std::nullopt;
   }
   return bytes;
+}
+
+std::optional<std::string> StdFileSystem::read(const std::string& path) {
+  return detail::read_file(path, detail::MAX_FILE_SIZE);
 }
 
 bool StdFileSystem::write(const std::string& path, std::string_view bytes) {

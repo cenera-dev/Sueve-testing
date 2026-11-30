@@ -20,9 +20,18 @@ else()
 endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    sueve_add_tests(PUBLIC test_host_linux_file_system.cpp)
+    sueve_add_tests(
+        PUBLIC
+            test_host_linux_file_system.cpp
+        PRIVATE
+            test_host_linux_file_limit.cpp
+    )
 else()
-    sueve_add_tests(NOT_BUILT test_host_linux_file_system.cpp)
+    sueve_add_tests(
+        NOT_BUILT
+            test_host_linux_file_limit.cpp
+            test_host_linux_file_system.cpp
+    )
 endif()
 
 sueve_add_tests(
@@ -31,6 +40,7 @@ sueve_add_tests(
         test_host_interfaces.cpp
         test_host_std.cpp
     PRIVATE
+        test_host_file_limit.cpp
     HEADERS
         test_host_temporary_file.hpp
 )
