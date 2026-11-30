@@ -9,6 +9,7 @@
 
 #include "property/sueve_property_choices.hpp"
 #include "property/sueve_property_draw.hpp"
+#include "property/sueve_property_real.hpp"
 #include "property/test_property_engine.hpp"
 #include "sueve/sueve_unit.hpp"
 
@@ -23,6 +24,7 @@ using sueve::detail::draw_size;
 using sueve::detail::draw_unsigned;
 using sueve::detail::ordered_key;
 using sueve::detail::placed_in_range;
+using sueve::detail::widened;
 using sueve::detail::without_sign_of_zero;
 using sueve_test::engine_with;
 
@@ -343,6 +345,23 @@ double real_with_rounding(int mode, std::uint64_t choice, double low,
 TEST(PropertyDrawTest, RealStaysInTheRangeWithAnotherRoundingMode) {
   EXPECT_EQ(real_with_rounding(FE_UPWARD, REAL_STEPS - 1, 0.6, 3.2), 3.2);
   EXPECT_EQ(real_with_rounding(FE_DOWNWARD, REAL_STEPS - 1, -3.2, -0.6), -3.2);
+}
+
+TEST(PropertyDrawTest, WidenedFloatKeepsItsValue) {
+  using Limits = std::numeric_limits<float>;
+  for (const float value : {0.0F, Limits::denorm_min(), 1e-39F, Limits::min(),
+                            0.1F, 1.0F, Limits::max()}) {
+    EXPECT_EQ(widened(value), static_cast<double>(value));
+    EXPECT_EQ(widened(-value), static_cast<double>(-value));
+  }
+}
+
+TEST(PropertyDrawTest, RealOfAFloatReachesItsBounds) {
+  ChoiceStream choices(Choices{LARGEST, 0, LARGEST});
+  EXPECT_EQ(draw_real(choices, 1e-39F, 2e-39F), 2e-39F);
+  EXPECT_EQ(draw_real(choices, 1e-39F, 2e-39F), 1e-39F);
+  EXPECT_EQ(draw_real(choices, 1e-39F, 1e-39F), 1e-39F);
+  EXPECT_EQ(choices.recorded(), (Choices{REAL_STEPS, 0, 0}));
 }
 
 // One rounding, as a processor with fma does it, gives the number after.

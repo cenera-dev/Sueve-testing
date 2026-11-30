@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "property/sueve_property_choices.hpp"
+#include "property/sueve_property_real.hpp"
 
 namespace sueve::detail {
 
@@ -47,9 +48,13 @@ struct RealSteps {
 };
 
 // The larger bound is the divisor: the length of the range and the inverse of
-// the ratio could overflow.
+// the ratio could overflow. Both bounds are 0 when they are subnormal and the
+// processor makes them 0.
 double share_below_zero(double low, double high) {
   const double length_below = -low;
+  if (length_below == 0.0 && high == 0.0) {
+    return 0.5;
+  }
   if (length_below <= high) {
     const double ratio = length_below / high;
     return ratio / (1.0 + ratio);
@@ -66,14 +71,14 @@ RealSteps steps_around_zero(double low, double high) {
   return {.below = below, .above = REAL_STEPS - below};
 }
 
-RealSteps steps_beside(double simplest, double low, double high) {
-  if (low == high) {
+RealSteps steps_of_range(double low, double high) {
+  if (ordered_key(low) == ordered_key(high)) {
     return {};
   }
-  if (simplest == low) {
+  if (ordered_key(low) >= 0) {
     return {.above = REAL_STEPS};
   }
-  if (simplest == high) {
+  if (ordered_key(high) <= 0) {
     return {.below = REAL_STEPS};
   }
   return steps_around_zero(low, high);
@@ -82,8 +87,7 @@ RealSteps steps_beside(double simplest, double low, double high) {
 // The same seed must give the same value in each build that calculates with
 // double. A compiler can join a multiplication and an addition when the
 // processor can, also across statements, and volatile stops that. fma() is not
-// exact in all libraries.
-// Clamped, because another rounding mode can give a value after `end`.
+// exact in all libraries. Another rounding mode can give a value after `end`.
 double value_at_step(double simplest, double end, std::int64_t step,
                      std::int64_t steps) {
   if (step == steps) {
@@ -93,8 +97,7 @@ double value_at_step(double simplest, double end, std::int64_t step,
       static_cast<double>(step) / static_cast<double>(steps);
   const double length = end - simplest;
   const volatile double offset = length * fraction;
-  const double value = simplest + offset;
-  return std::clamp(value, std::min(simplest, end), std::max(simplest, end));
+  return simplest + offset;
 }
 
 }  // namespace
@@ -119,14 +122,21 @@ std::uint64_t draw_unsigned(ChoiceStream& choices, std::uint64_t low,
 }
 
 double draw_real(ChoiceStream& choices, double low, double high) {
-  const double simplest = std::clamp(0.0, low, high);
-  const RealSteps steps = steps_beside(simplest, low, high);
+  const double simplest = placed_in_range(0.0, low, high);
+  const RealSteps steps = steps_of_range(low, high);
   const std::int64_t step = draw_signed(choices, -steps.below, steps.above);
   if (step == 0) {
     return simplest;
   }
-  return step > 0 ? value_at_step(simplest, high, step, steps.above)
-                  : value_at_step(simplest, low, -step, steps.below);
+  const double value = step > 0
+                           ? value_at_step(simplest, high, step, steps.above)
+                           : value_at_step(simplest, low, -step, steps.below);
+  return placed_in_range(value, low, high);
+}
+
+float draw_real(ChoiceStream& choices, float low, float high) {
+  const double value = draw_real(choices, widened(low), widened(high));
+  return placed_in_range(static_cast<float>(value), low, high);
 }
 
 std::size_t draw_size(ChoiceStream& choices, std::size_t max) {

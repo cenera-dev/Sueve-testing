@@ -8,4 +8,5 @@ sueve_add_module(sueve_property
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_property_generate.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/property/sueve_property_choices.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/property/sueve_property_draw.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/property/sueve_property_real.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/property/sueve_property_seed.hpp)

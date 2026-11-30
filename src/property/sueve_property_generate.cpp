@@ -7,6 +7,7 @@
 
 #include "property/sueve_property_choices.hpp"
 #include "property/sueve_property_draw.hpp"
+#include "property/sueve_property_real.hpp"
 #include "sueve/sueve_core_context.hpp"
 
 namespace sueve {
@@ -48,8 +49,7 @@ T real_in_range(detail::ChoiceStream& choices, T low, T high,
                   location)) {
     return low;
   }
-  const T value = static_cast<T>(detail::draw_real(choices, low, high));
-  return detail::placed_in_range(value, low, high);
+  return detail::draw_real(choices, low, high);
 }
 
 }  // namespace
