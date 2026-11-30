@@ -24,6 +24,7 @@ sueve_add_tests(
         test_core_runner_stops.cpp
         test_core_trial_scope.cpp
     HEADERS
+        test_core_empty_registry.hpp
         test_core_event_recorder.hpp
         test_core_fake_host.hpp
 )

@@ -2,7 +2,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <list>
 #include <source_location>
 #include <span>
 #include <string>
@@ -10,6 +9,7 @@
 #include <vector>
 
 #include "core/sueve_core_registry_impl.hpp"
+#include "core/test_core_empty_registry.hpp"
 #include "core/test_core_event_recorder.hpp"
 #include "core/test_core_fake_host.hpp"
 #include "sueve/sueve_core_entry.hpp"
@@ -20,19 +20,7 @@
 namespace {
 
 using sueve::TestCase;
-
-// A swap keeps the addresses of the test cases that the outer run uses.
-class EmptyRegistry {
- public:
-  EmptyRegistry() { sueve::detail::test_registry().swap(_outer_blocks); }
-  ~EmptyRegistry() { sueve::detail::test_registry().swap(_outer_blocks); }
-  EmptyRegistry(const EmptyRegistry&) = delete;
-  EmptyRegistry& operator=(const EmptyRegistry&) = delete;
-
- private:
-  std::list<std::vector<TestCase>> _outer_blocks =
-      std::list<std::vector<TestCase>>(1);
-};
+using sueve_test::EmptyRegistry;
 
 constexpr std::size_t CASE_COUNT = 300;
 constexpr std::string_view NUMBERED_SUITE = "Numbered";
