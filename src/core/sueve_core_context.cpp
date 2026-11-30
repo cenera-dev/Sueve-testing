@@ -300,9 +300,16 @@ void begin_test_case(const TestCase& test_case,
       ActiveTest{.reporters = reporters, .result = {.test_case = &test_case}};
 }
 
-void copy_run_level_failures_for_outer_context() {
+std::size_t waiting_run_level_failures() {
+  return context_state().run_level_failures.size();
+}
+
+void copy_run_level_failures_for_outer_context(std::size_t first) {
   ContextState& state = context_state();
-  suppress(state, state.run_level_failures);
+  const std::list<Failure>& failures = state.run_level_failures;
+  const auto begin =
+      std::next(failures.begin(), static_cast<std::ptrdiff_t>(first));
+  suppress(state, {begin, failures.end()});
 }
 
 std::list<Failure> take_suppressed_failures() {

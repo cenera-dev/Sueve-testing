@@ -227,6 +227,44 @@ TEST(RunnerBenchTest, AFailureBeforeTheWarningFailsOnlyTheNestedRun) {
   EXPECT_EQ(outer.events, events_of_one({}, "PASSED", "0"));
 }
 
+void report(std::string_view message) {
+  sueve::report_failure(std::source_location::current(), false,
+                        std::string(message));
+}
+
+class StartAndWarningReporter final : public sueve::Reporter {
+ public:
+  void on_run_start(const sueve::RunInfo& /*info*/) override {
+    report("in on_run_start");
+  }
+  void on_warning(std::string_view /*text*/) override {
+    report("in on_warning");
+  }
+};
+
+Lines nested_events;
+
+void run_with_failing_start_and_warning() {
+  StartAndWarningReporter failing;
+  nested_events = run(benchmarks_with_records(),
+                      {.filter = "*.No", .bench = true}, &failing)
+                      .events;
+}
+
+TEST(RunnerBenchTest, TheWarningComesBeforeAFailureThatWaits) {
+  nested_events.clear();
+  const Run outer = run(one_benchmark(run_with_failing_start_and_warning), {});
+  EXPECT_EQ(
+      nested_events,
+      (Lines{"run_start 1", NDEBUG_EVENT, "run_level_failure in on_run_start",
+             "run_level_failure in on_warning", "iteration_start 1",
+             "suite_start RunnerBenchRecord", "test_start RunnerBenchRecord.No",
+             "test_end RunnerBenchRecord.No PASSED",
+             "suite_end RunnerBenchRecord", "iteration_end 1", "run_end 1"}));
+  EXPECT_EQ(outer.events,
+            events_of_one({"failure in on_warning"}, "FAILED", "1"));
+}
+
 class ResultReporter final : public sueve::Reporter {
  public:
   void on_bench_result(const TestCase& test_case,

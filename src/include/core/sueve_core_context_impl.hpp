@@ -1,6 +1,7 @@
 #ifndef SUEVE_CORE_CONTEXT_IMPL_HPP
 #define SUEVE_CORE_CONTEXT_IMPL_HPP
 
+#include <cstddef>
 #include <cstdint>
 #include <list>
 #include <span>
@@ -61,8 +62,12 @@ class CurrentRunScope {
 void set_run_seed(std::uint64_t seed);
 void set_repeat_index(int index);
 
-// The outer context gets these failures too when a nested run ends.
-void copy_run_level_failures_for_outer_context();
+// The number of run-level failures that no event has sent yet.
+std::size_t waiting_run_level_failures();
+
+// The outer context gets these failures too when a nested run ends: the waiting
+// ones, without the first ones. There must be that many.
+void copy_run_level_failures_for_outer_context(std::size_t first = 0);
 
 // Failures of a nested run for the outer context: the copied ones, the unsent
 // ones, and those that got no event because a reporter caused them while it
