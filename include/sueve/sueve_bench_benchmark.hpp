@@ -67,7 +67,8 @@ void do_not_optimize(const T& value) {
 
 namespace detail {
 
-SUEVE_API void run_benchmark(void (*body)(BenchState&));
+SUEVE_API void run_benchmark(void (*body)(BenchState&),
+                             const std::source_location& location);
 SUEVE_API bool register_benchmark(const TestCase& benchmark, bool has_ndebug);
 
 // The text of a name that is no macro is the name.
@@ -93,7 +94,8 @@ constexpr bool is_ndebug_defined(std::string_view expanded_text) {
   class test_class final {                                                 \
    public:                                                                 \
     static void sueve_detail_run_benchmark() {                             \
-      ::sueve::detail::run_benchmark(&sueve_detail_benchmark_body);        \
+      ::sueve::detail::run_benchmark(&sueve_detail_benchmark_body,         \
+                                     ::std::source_location::current());   \
     }                                                                      \
                                                                            \
    private:                                                                \

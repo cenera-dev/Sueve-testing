@@ -68,9 +68,20 @@ void expect_no_payload(const BenchOutcome& outcome, TestStatus status) {
   EXPECT_EQ(static_cast<int>(outcome.result.status), static_cast<int>(status));
 }
 
+// A failure of the body has its own location, so only the others are checked.
+void expect_location_of_benchmark(const sueve::Failure& failure) {
+  if (failure.message.starts_with("The ")) {
+    EXPECT_EQ(failure.file, BenchRun::LOCATION.file_name());
+    EXPECT_EQ(failure.line, BenchRun::LOCATION.line());
+  }
+}
+
 void expect_failed(const BenchOutcome& outcome, const std::string& message) {
   expect_no_payload(outcome, TestStatus::FAILED);
   EXPECT_EQ(messages_of(outcome), Lines{message});
+  for (const sueve::Failure& failure : outcome.result.failures) {
+    expect_location_of_benchmark(failure);
+  }
 }
 
 void expect_stopped(const BenchOutcome& outcome, int call,
@@ -547,13 +558,6 @@ TEST(BenchBodyFormTest, EachStageChecksTheBody) {
     expect_stopped(run_with_bad_call(leave_the_loop_in_bad_call, call), call,
                    NOT_ENDED);
   }
-}
-
-TEST(BenchBodyFormTest, AFailureOfTheBodyHasNoLocation) {
-  const BenchOutcome outcome = BenchRun::run(never_loop);
-  ASSERT_EQ(outcome.result.failures.size(), 1U);
-  EXPECT_EQ(outcome.result.failures[0].file, "");
-  EXPECT_EQ(outcome.result.failures[0].line, 0U);
 }
 
 void fail_fatally_in_the_loop(BenchState& bench) {

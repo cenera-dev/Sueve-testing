@@ -42,21 +42,22 @@ constexpr std::string_view BACKWARD_TIMER_MESSAGE =
 constexpr std::string_view NO_SAMPLES_MESSAGE =
     "The benchmark has no valid samples.";
 
-void fail(std::string_view message) {
-  report_failure(std::source_location{}, true, std::string{message});
+void fail(const Benchmark& benchmark, std::string_view message) {
+  report_failure(benchmark.location, true, std::string{message});
 }
 
-void check_body_form(const BenchSample& sample) {
+void check_body_form(const Benchmark& benchmark, const BenchSample& sample) {
   if (sample.ended || has_fatal_failure() || is_skipped()) {
     return;
   }
-  fail(sample.started ? NOT_ENDED_MESSAGE : NOT_STARTED_MESSAGE);
+  fail(benchmark, sample.started ? NOT_ENDED_MESSAGE : NOT_STARTED_MESSAGE);
 }
 
-BenchSample take_checked_sample(BenchBody body, const Timer& timer,
+BenchSample take_checked_sample(const Benchmark& benchmark, const Timer& timer,
                                 std::uint64_t iterations) {
-  const BenchSample sample = take_bench_sample(body, timer, iterations);
-  check_body_form(sample);
+  const BenchSample sample =
+      take_bench_sample(benchmark.body, timer, iterations);
+  check_body_form(benchmark, sample);
   return sample;
 }
 
@@ -74,9 +75,9 @@ std::uint64_t sample_target_ns(const RunConfig& config) {
 
 class Measurement {
  public:
-  Measurement(BenchBody body, const CurrentRun& run,
+  Measurement(const Benchmark& benchmark, const CurrentRun& run,
               std::uint64_t max_iterations)
-      : _body(body),
+      : _benchmark(benchmark),
         _timer(run.host.timer()),
         _sample_count(run.config.bench_samples),
         _scale{.target_ns = sample_target_ns(run.config),
@@ -154,7 +155,7 @@ class Measurement {
     if (fill_statistics(_result)) {
       attach_bench_result(std::move(_result));
     } else {
-      fail(NO_SAMPLES_MESSAGE);
+      fail(_benchmark, NO_SAMPLES_MESSAGE);
     }
   }
 
@@ -169,26 +170,26 @@ class Measurement {
   // Empty when the measurement must stop.
   std::optional<std::uint64_t> elapsed_of_next() {
     const BenchSample sample =
-        take_checked_sample(_body, _timer, _result.iterations);
+        take_checked_sample(_benchmark, _timer, _result.iterations);
     if (has_failure() || is_skipped()) {
       return std::nullopt;
     }
     if (sample.start_ns < _last_ns || sample.end_ns < sample.start_ns) {
-      fail(BACKWARD_TIMER_MESSAGE);
+      fail(_benchmark, BACKWARD_TIMER_MESSAGE);
       return std::nullopt;
     }
     _last_ns = sample.end_ns;
     return duration_ns(sample.start_ns, sample.end_ns);
   }
 
-  static bool check_timer_moved(std::uint64_t elapsed_ns) {
+  bool check_timer_moved(std::uint64_t elapsed_ns) const {
     if (elapsed_ns == 0) {
-      fail(STOPPED_TIMER_MESSAGE);
+      fail(_benchmark, STOPPED_TIMER_MESSAGE);
     }
     return elapsed_ns != 0;
   }
 
-  BenchBody _body;
+  const Benchmark& _benchmark;
   const Timer& _timer;
   int _sample_count;
   BenchScale _scale;
@@ -215,13 +216,13 @@ std::uint64_t next_bench_iterations(const BenchScale& scale,
   return iterations * growth;
 }
 
-void run_bench_pass(BenchBody body, const CurrentRun& run) {
-  take_checked_sample(body, run.host.timer(), 1);
+void run_bench_pass(const Benchmark& benchmark, const CurrentRun& run) {
+  take_checked_sample(benchmark, run.host.timer(), 1);
 }
 
-void measure_bench(BenchBody body, const CurrentRun& run,
+void measure_bench(const Benchmark& benchmark, const CurrentRun& run,
                    std::uint64_t max_iterations) {
-  Measurement(body, run, max_iterations).run();
+  Measurement(benchmark, run, max_iterations).run();
 }
 
 }  // namespace sueve::detail

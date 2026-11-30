@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstdint>
+#include <source_location>
 #include <string>
 #include <utility>
 #include <vector>
@@ -67,6 +68,9 @@ struct BenchOutcome {
 // this class. Only one run at a time.
 class BenchRun {
  public:
+  static constexpr std::source_location LOCATION =
+      std::source_location::current();
+
   static BenchOutcome run(sueve::detail::BenchBody body,
                           const BenchSetup& setup = {}) {
     BenchHost host;
@@ -114,11 +118,13 @@ class BenchRun {
 
   static void run_case() {
     const sueve::detail::CurrentRun& current = *sueve::detail::current_run();
+    const sueve::detail::Benchmark benchmark{.body = call_body,
+                                             .location = LOCATION};
     const int reads_before = timer().reads();
     if (_setup.mode == BenchMode::PASS) {
-      sueve::detail::run_bench_pass(call_body, current);
+      sueve::detail::run_bench_pass(benchmark, current);
     } else {
-      sueve::detail::measure_bench(call_body, current, _setup.max_iterations);
+      sueve::detail::measure_bench(benchmark, current, _setup.max_iterations);
     }
     _outcome.timer_reads = timer().reads() - reads_before;
   }

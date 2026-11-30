@@ -1,5 +1,7 @@
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <source_location>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -9,6 +11,7 @@
 #include "core/sueve_core_runner.hpp"
 #include "sueve/sueve_bench.hpp"
 #include "sueve/sueve_core_events.hpp"
+#include "sueve/sueve_core_registry.hpp"
 #include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_core_test_case.hpp"
 #include "sueve/sueve_unit_test.hpp"
@@ -45,11 +48,16 @@ void one_ms(BenchState& bench) {
   calls.push_back(iterations);
 }
 
-TestResult run(const RunConfig& config) {
-  constexpr TestCase benchmark{
-      .kind = sueve::Kind::BENCH, .suite = "Bench", .name = "Case", .run = [] {
-        sueve::detail::run_benchmark(&one_ms);
-      }};
+void run_one_ms() {
+  sueve::detail::run_benchmark(&one_ms, std::source_location::current());
+}
+
+TestResult run(const RunConfig& config, sueve::RunFn body = run_one_ms) {
+  const TestCase benchmark{.kind = sueve::Kind::BENCH,
+                           .suite = "Bench",
+                           .name = "Case",
+                           .location = std::source_location::current(),
+                           .run = body};
   BenchHost host;
   sueve_test::ResultRecorder recorder;
   const std::array<sueve::Reporter*, 1> reporters{&recorder};
@@ -82,9 +90,49 @@ TEST(RunBenchmarkTest, OutsideARunItIsOnePass) {
   calls.clear();
   {
     const sueve::detail::RunScope scope(sueve::detail::EarlierFailures::KEEP);
-    sueve::detail::run_benchmark(&one_ms);
+    run_one_ms();
   }
   EXPECT_EQ(calls, std::vector{1});
+}
+
+enum class BadLoop : std::uint8_t { NONE, MISSING, LEFT };
+
+BadLoop bad_loop = BadLoop::NONE;
+
+constexpr std::uint_least32_t BENCHMARK_LINE = __LINE__ + 1;
+BENCHMARK(BenchRunLocation, HasABadLoopOnRequest) {
+  if (bad_loop == BadLoop::MISSING) {
+    return;
+  }
+  while (bench.keep_running()) {
+    if (bad_loop == BadLoop::LEFT) {
+      break;
+    }
+  }
+}
+
+// The test case that calls it has another location.
+void run_benchmark_of_this_file() {
+  for (const TestCase& test_case : sueve::registered_tests()) {
+    if (test_case.suite == "BenchRunLocation") {
+      test_case.run();
+    }
+  }
+}
+
+TEST(RunBenchmarkTest, AFailureHasTheLocationOfTheBenchmark) {
+  for (const BadLoop loop : {BadLoop::MISSING, BadLoop::LEFT}) {
+    for (const bool measures : {false, true}) {
+      bad_loop = loop;
+      const TestResult result =
+          run({.bench = measures}, run_benchmark_of_this_file);
+      bad_loop = BadLoop::NONE;
+      ASSERT_EQ(result.failures.size(), 1U);
+      EXPECT_EQ(result.failures[0].file,
+                std::source_location::current().file_name());
+      EXPECT_EQ(result.failures[0].line, BENCHMARK_LINE);
+    }
+  }
 }
 
 }  // namespace
