@@ -86,7 +86,7 @@ You cannot remove the console reporter. To send its text to a different place, w
 | `on_iteration_end` | At the end of each repeat, with the results of that repeat |
 | `on_run_end` | One time, with the results of the last repeat and the exit code. A failure in this event can still change the result of `run_all()` to 1 |
 | `on_warning` | There are no test cases. In a run, also when the filter matches nothing |
-| `on_error` | The filter is incorrect, or there is a registration error |
+| `on_error` | The filter is incorrect, there is a registration error, or sueve cannot write the results file |
 
 ```mermaid
 sequenceDiagram
@@ -107,7 +107,13 @@ sequenceDiagram
     Run->>Reporter: on_iteration_end
   end
   Run->>Reporter: on_run_end
+  opt the results file cannot be written after the run
+    Run->>Reporter: on_error
+  end
 ```
+
+When sueve cannot write the results file after the run, it sends `on_error` after `on_run_end`.
+It can then also send `on_run_level_failure`. `run_all()` returns 1 when the exit code of `on_run_end` was 0.
 
 A run that stops early sends no `on_run_start` and no `on_run_end`.
 It sends `on_warning` or `on_error`. It can also send `on_run_level_failure`.
@@ -197,7 +203,7 @@ engine log:
 | `Timer::now_ns()` | None: you write it | Give a time in nanoseconds that never goes down |
 | `Host::output()`, `Host::timer()` | None: you write them | Return the same object each time |
 | `Host::default_location_style()` | `LocationStyle::GCC` | Select the style for `LocationStyle::AUTO` |
-| `Host::file_system()` | `nullptr` | Return the same object each time, or `nullptr`. `run_all()` does not use it yet |
+| `Host::file_system()` | `nullptr` | Return the same object each time, or `nullptr`. `run_all()` uses it to write the results file. With `results_path` and `nullptr`, the exit code is 2 |
 | `FileSystem::read()` | None: you write it | Return all bytes of a file. Return `std::nullopt` for an error |
 | `FileSystem::write()` | None: you write it | Replace a file. Return `false` for an error |
 
