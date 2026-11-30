@@ -48,8 +48,8 @@ class SUEVE_API Source {
     }
   }
 
-  // The value is finite. A bound that is NaN or infinite is a fatal failure and
-  // gives 0.
+  // The value is finite, and a generated zero is always +0.0. A bound that is
+  // NaN or infinite is a fatal failure and gives 0.
   template <detail::source_real T>
   T real(
       T low, T high,

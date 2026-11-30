@@ -87,7 +87,7 @@ RealSteps steps_of_range(double low, double high) {
 // The same seed must give the same value in each build that calculates with
 // double. A compiler can join a multiplication and an addition when the
 // processor can, also across statements, and volatile stops that. fma() is not
-// exact in all libraries. Another rounding mode can give a value after `end`.
+// exact in all libraries.
 double value_at_step(double simplest, double end, std::int64_t step,
                      std::int64_t steps) {
   if (step == steps) {
@@ -131,6 +131,7 @@ double draw_real(ChoiceStream& choices, double low, double high) {
   const double value = step > 0
                            ? value_at_step(simplest, high, step, steps.above)
                            : value_at_step(simplest, low, -step, steps.below);
+  // Another rounding mode can give a value after the bound of its side.
   return placed_in_range(value, low, high);
 }
 
