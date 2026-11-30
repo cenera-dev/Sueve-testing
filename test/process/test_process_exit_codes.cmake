@@ -8,6 +8,8 @@ check_process(no_tests PROBE sueve_process_no_tests EXIT 3
   CONTAINS "No tests registered.")
 check_process(duplicate PROBE sueve_process_duplicate EXIT 2
   CONTAINS "'ProcessTest.Duplicate'" LACKS "[ RUN      ]")
+check_process(equal_test_and_benchmark PROBE sueve_process_equal_benchmark EXIT 2
+  CONTAINS "'ProcessTest.Passes' is registered more than once" LACKS "[ RUN      ]")
 check_process(own_main PROBE sueve_process_own_main EXIT 0
   CONTAINS "leftover\nNote: filter = ProcessTest.*\n[==========] Running 2 tests"
   ARGUMENTS leftover --filter=ProcessTest.*)

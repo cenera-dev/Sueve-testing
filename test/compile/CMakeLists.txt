@@ -2,6 +2,7 @@ include("${PROJECT_SOURCE_DIR}/cmake/sueve_compile_cases.cmake")
 
 sueve_add_compile_cases(
     test_compile_assertions.cpp
+    test_compile_benchmark.cpp
     test_compile_compare.cpp
     test_compile_export.cpp
     test_compile_static_checks.cpp
@@ -17,6 +18,14 @@ sueve_add_library_test_executable(sueve_equal_names_two test_compile_assertions.
 target_sources(sueve_equal_names_two PRIVATE $<TARGET_OBJECTS:sueve_test_compile_assertions>)
 sueve_expect_build_failure(sueve_equal_names_two
     "EqualNames_Linked_SueveTest::sueve_detail_body" "two equal test names")
+
+sueve_add_library_test_executable(sueve_equal_benchmarks_one test_compile_benchmark.cpp)
+sueve_add_library_test_executable(sueve_equal_benchmarks_two test_compile_benchmark.cpp)
+target_sources(sueve_equal_benchmarks_two PRIVATE
+    $<TARGET_OBJECTS:sueve_test_compile_benchmark>)
+sueve_expect_build_failure(sueve_equal_benchmarks_two
+    "EqualBenchmarks_Linked_SueveTest::sueve_detail_benchmark_body"
+    "two equal benchmark names")
 
 sueve_list_test_files(test_compile_permissive.cpp)
 sueve_add_normal_compile_target(sueve_test_compile_permissive test_compile_permissive.cpp)
@@ -41,6 +50,11 @@ if(WIN32)
         "#endif"
         "TEST(Windows, ERROR) { EXPECT_EQ(1, 1)\; }"
         "static_assert(sizeof(Windows_ERROR_SueveTest) > 0)\;"
+        "#ifndef DELETE"
+        "#error \"this check needs the DELETE macro of windows.h\""
+        "#endif"
+        "BENCHMARK(Windows, DELETE) { EXPECT_EQ(1, 1)\; }"
+        "static_assert(sizeof(Windows_DELETE_SueveTest) > 0)\;"
         "")
     list(JOIN windows_code "\n" windows_text)
     file(CONFIGURE OUTPUT "${windows_source}" CONTENT "${windows_text}" @ONLY)

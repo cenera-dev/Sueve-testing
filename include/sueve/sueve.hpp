@@ -1,6 +1,7 @@
 #ifndef SUEVE_HPP
 #define SUEVE_HPP
 
+#include "sueve/sueve_bench.hpp"
 #include "sueve/sueve_core_context.hpp"
 #include "sueve/sueve_core_entry.hpp"
 #include "sueve/sueve_core_events.hpp"

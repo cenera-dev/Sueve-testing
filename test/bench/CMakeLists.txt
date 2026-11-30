@@ -1,8 +1,10 @@
 sueve_add_tests(
     PUBLIC
         test_bench_benchmark.cpp
+        test_bench_macro.cpp
     PRIVATE
         test_bench_measure.cpp
+        test_bench_run.cpp
         test_bench_statistics.cpp
     HEADERS
         test_bench_fake_run.hpp
