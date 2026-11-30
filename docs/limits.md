@@ -245,6 +245,7 @@ TEST(Nested, NoShadow) { EXPECT_NO_FATAL_FAILURE(check_sum()); }
 
 - The preprocessor replaces a short `EXPECT_*` or `ASSERT_*` name also when no `(` follows it.
 - Some headers define `FAIL` or `SUCCEED`, for example `odbcss.h`. With such a header after sueve, `FAIL()` can do nothing.
+- Other libraries define `BENCHMARK` too, for example Google Benchmark. One source cannot use both short names.
 
 Define `SUEVE_NO_SHORT_MACROS` in these cases. See [Configuration](configuration.md#macros-that-you-can-define).
 
