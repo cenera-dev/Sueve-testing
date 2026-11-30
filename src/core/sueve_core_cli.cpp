@@ -155,6 +155,10 @@ bool parse_location_style(std::string_view value, RunConfig& config) {
   return parse_choice(value, LOCATION_STYLE_CHOICES, config.location_style);
 }
 
+static_assert(MIN_REPEAT == 1 && MIN_BENCH_SAMPLES == 5 &&
+                  MIN_BENCH_TIME_MS == 1,
+              "the usage and the expected values have these numbers");
+
 constexpr std::array VALUE_FLAGS{
     ValueFlag{.name = "--filter",
               .placeholder = "PATTERN",
