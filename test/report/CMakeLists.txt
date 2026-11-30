@@ -1,5 +1,6 @@
 sueve_add_tests(
     PRIVATE
+        test_report_collector.cpp
         test_report_environment.cpp
         test_report_json_fixed_text.hpp
         test_report_json_reader.cpp
