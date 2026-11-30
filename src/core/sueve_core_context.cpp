@@ -347,6 +347,9 @@ bool has_failure() { return !current_failures(context_state()).empty(); }
 TestResult end_test_case() {
   ActiveTest finished = std::exchange(context_state().active, ActiveTest{});
   finished.result.status = final_status(finished);
+  if (finished.result.status != TestStatus::PASSED) {
+    finished.result.bench.reset();
+  }
   return std::move(finished.result);
 }
 

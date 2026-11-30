@@ -85,7 +85,8 @@ bool has_failure();
 TestResult end_test_case();
 
 // A later result replaces the earlier one. Outside a test case, each of them
-// keeps nothing and returns false.
+// keeps nothing and returns false. A test case that did not pass keeps no bench
+// result.
 bool attach_bench_result(BenchResult result);
 bool attach_property_result(PropertyResult result);
 

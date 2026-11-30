@@ -132,6 +132,26 @@ TEST(RunnerBenchTest, ABenchmarkWithoutAResultSendsNoResultEvent) {
             events_of_one({"fatal_failure planted"}, "FAILED", "1"));
 }
 
+TEST(RunnerBenchTest, AResultOfABenchmarkThatFailsLaterIsNotKept) {
+  EXPECT_EQ(run(one_benchmark([] {
+                  attach_result();
+                  fail();
+                }),
+                {.bench = true})
+                .events,
+            events_of_one({"fatal_failure planted"}, "FAILED", "1"));
+}
+
+TEST(RunnerBenchTest, AResultOfABenchmarkThatSkipsLaterIsNotKept) {
+  EXPECT_EQ(run(one_benchmark([] {
+                  attach_result();
+                  SKIP("planted");
+                }),
+                {.bench = true})
+                .events,
+            events_of_one({}, "SKIPPED", "0"));
+}
+
 constexpr const char* NDEBUG_EVENT =
     "warning A benchmark is built without NDEBUG: its times can be longer than "
     "in a release build.";
