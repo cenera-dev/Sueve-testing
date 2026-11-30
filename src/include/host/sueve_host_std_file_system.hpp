@@ -7,6 +7,7 @@
 
 namespace sueve::detail {
 
+inline constexpr std::size_t FILE_CHUNK_SIZE = std::size_t{64} * 1024;
 inline constexpr std::size_t MAX_FILE_SIZE = std::size_t{256} * 1024 * 1024;
 
 std::optional<std::string> read_file(const std::string& path,

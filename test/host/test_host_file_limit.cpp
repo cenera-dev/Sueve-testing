@@ -13,7 +13,7 @@ using sueve_test::TemporaryFile;
 static_assert(sueve::detail::MAX_FILE_SIZE == 268'435'456);
 
 TEST(FileLimitTest, OnlyAFileThatIsLargerThanTheMaximumIsAnError) {
-  constexpr std::size_t chunk_size = std::size_t{64} * 1024;
+  constexpr std::size_t chunk_size = sueve::detail::FILE_CHUNK_SIZE;
   const TemporaryFile file("limit.bin");
   for (const std::size_t size :
        {std::size_t{1}, std::size_t{1000}, chunk_size - 1, chunk_size,

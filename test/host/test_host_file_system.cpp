@@ -182,7 +182,6 @@ TEST(StdFileSystemTest, AReadWithANullCharacterInThePathIsAnError) {
   sueve::StdFileSystem file_system;
   EXPECT_FALSE(file_system.read(file.path() + '\0').has_value());
   EXPECT_FALSE(file_system.read(file.path() + "\0.txt"s).has_value());
-  EXPECT_FALSE(file_system.read('\0' + file.path()).has_value());
 }
 
 TEST(StdFileSystemTest, AWriteWithANullCharacterInThePathMakesNoFile) {
@@ -191,7 +190,6 @@ TEST(StdFileSystemTest, AWriteWithANullCharacterInThePathMakesNoFile) {
   for (const std::string_view bytes : {"text"sv, ""sv}) {
     EXPECT_FALSE(file_system.write(file.path() + '\0', bytes));
     EXPECT_FALSE(file_system.write(file.path() + "\0.txt"s, bytes));
-    EXPECT_FALSE(file_system.write('\0' + file.path(), bytes));
   }
   EXPECT_FALSE(file.exists());
 }

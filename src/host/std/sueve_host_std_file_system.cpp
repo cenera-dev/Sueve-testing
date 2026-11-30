@@ -15,8 +15,6 @@ namespace sueve {
 
 namespace {
 
-constexpr std::size_t CHUNK_SIZE = std::size_t{64} * 1024;
-
 // The global locale of the program could convert the bytes.
 template <typename Stream>
 void open_binary(Stream& stream, const std::string& path) {
@@ -40,7 +38,7 @@ std::streamoff end_position(std::ifstream& stream) {
 std::optional<std::string> read_chunks(std::ifstream& stream,
                                        std::size_t max_size) {
   std::string bytes;
-  std::string chunk(CHUNK_SIZE, '\0');
+  std::string chunk(detail::FILE_CHUNK_SIZE, '\0');
   while (stream.good()) {
     stream.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
     const auto count = static_cast<std::size_t>(stream.gcount());
