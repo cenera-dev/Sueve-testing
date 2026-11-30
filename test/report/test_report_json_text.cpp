@@ -30,7 +30,7 @@ concept has_number_text =
 
 static_assert(has_number_text<double>);
 static_assert(has_number_text<std::int64_t>);
-static_assert(!has_number_text<decltype(0.0L)>);
+static_assert(!has_number_text<float>);
 static_assert(!has_number_text<bool>);
 
 std::string string_text(std::string_view text) {
