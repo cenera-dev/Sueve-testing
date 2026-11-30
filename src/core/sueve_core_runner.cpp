@@ -432,6 +432,11 @@ std::string no_match_warning(std::string_view filter) {
   return concat("No tests matched the filter '", filter, "'.");
 }
 
+bool warn_about_no_match(const RunConfig& config, Reporters reporters) {
+  return notify_early_stop(reporters, &Reporter::on_warning,
+                           no_match_warning(config.filter));
+}
+
 std::string invalid_filter_error(std::string_view filter) {
   return concat("invalid value '", filter,
                 "' for the filter: expected a filter with at most one '-'");
@@ -490,8 +495,7 @@ int run_in_current_context(std::span<const TestCase> tests,
     return EXIT_CODE_PASSED;
   }
   if (plan.empty()) {
-    const bool failed = notify_early_stop(reporters, &Reporter::on_warning,
-                                          no_match_warning(config.filter));
+    const bool failed = warn_about_no_match(config, reporters);
     return failed ? EXIT_CODE_FAILED : EXIT_CODE_PASSED;
   }
   return Runner{config, effective_seed(plan, config), host, reporters}.run(
@@ -533,7 +537,10 @@ int stop_at_setup_errors(std::span<const TestCase> tests, const CurrentRun& run,
                          const std::vector<std::string>& errors) {
   return run_in_new_context(run.config, run.host, [&](const RunConfig& copy) {
     report_errors(reporters, errors);
-    stop_before_selection(tests, copy, reporters);
+    if (!stop_before_selection(tests, copy, reporters).has_value() &&
+        !copy.list_tests && plan_suites(tests, copy).empty()) {
+      warn_about_no_match(copy, reporters);
+    }
     return EXIT_CODE_USAGE_ERROR;
   });
 }

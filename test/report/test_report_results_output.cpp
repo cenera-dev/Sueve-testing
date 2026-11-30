@@ -57,6 +57,8 @@ constexpr const char* INVALID_FILTER_EVENT =
 constexpr const char* NO_TESTS_EVENT =
     "warning No tests registered. Check that the test sources are linked into "
     "this executable.";
+constexpr const char* NO_MATCH_EVENT =
+    "warning No tests matched the filter 'None.*'.";
 constexpr const char* NO_BENCHMARKS_EVENT = "warning No benchmarks registered.";
 
 void report(std::string_view message) {
@@ -146,6 +148,12 @@ bool contains(std::string_view text, std::string_view part) {
 std::string_view last_bytes(const Run& result) {
   return result.writes.empty() ? std::string_view{}
                                : result.writes.back().bytes;
+}
+
+std::string last_event(const Run& result, std::size_t from_end = 1) {
+  return from_end <= result.events.size()
+             ? result.events[result.events.size() - from_end]
+             : "no event";
 }
 
 // The expected part is written with single quotes.
@@ -320,13 +328,21 @@ TEST(ResultsOutputTest, ASetupErrorDoesNotHideTheFilterOrTheSelection) {
   expect_stop(run({}, with_empty_path()), {EMPTY_PATH_EVENT, NO_TESTS_EVENT});
   expect_stop(run(one_test(), with_empty_path({.bench = true})),
               {EMPTY_PATH_EVENT, NO_BENCHMARKS_EVENT});
+  expect_stop(run(one_test(), with_empty_path({.filter = "None.*"})),
+              {EMPTY_PATH_EVENT, NO_MATCH_EVENT});
+}
+
+TEST(ResultsOutputTest, AListWithASetupErrorHasNoWarningAboutTheMatch) {
+  expect_stop(run(one_test(),
+                  with_empty_path({.filter = "None.*", .list_tests = true})),
+              {EMPTY_PATH_EVENT});
 }
 
 TEST(ResultsOutputTest, AFileThatCannotBeCompletedChangesExitCodeZeroToOne) {
   const Run result = run_with_failing_write(one_test(), 2);
   EXPECT_EQ(result.exit_code, 1);
-  EXPECT_EQ(result.events.back(), FINISH_ERROR_EVENT);
-  EXPECT_TRUE(contains(result.events[result.events.size() - 2], "run_end 0"));
+  EXPECT_EQ(last_event(result), FINISH_ERROR_EVENT);
+  EXPECT_EQ(last_event(result, 2), "run_end 0");
   EXPECT_TRUE(result.console.ends_with("Do not use the file.\n"));
 }
 
@@ -343,7 +359,7 @@ TEST(ResultsOutputTest, ADiskThatIsFullAfterTheStartFileFailsTheRun) {
   host.files().set_disk_size(sueve::detail::incomplete_results_text().size());
   const Run result = run_on(host, one_test(), with_results());
   EXPECT_EQ(result.exit_code, 1);
-  EXPECT_EQ(result.events.back(), FINISH_ERROR_EVENT);
+  EXPECT_EQ(last_event(result), FINISH_ERROR_EVENT);
   EXPECT_EQ(result.writes.size(), 2U);
 }
 
@@ -462,10 +478,8 @@ TEST(ResultsOutputTest, AFailureDuringTheLastErrorIsARunLevelFailure) {
   nested_run = {};
   run(one_test(run_with_failing_reporter_and_finish), {});
   EXPECT_EQ(nested_run.exit_code, 1);
-  ASSERT_GE(nested_run.events.size(), 2U);
-  EXPECT_EQ(nested_run.events[nested_run.events.size() - 2],
-            FINISH_ERROR_EVENT);
-  EXPECT_EQ(nested_run.events.back(), "run_level_failure in on_error");
+  EXPECT_EQ(last_event(nested_run, 2), FINISH_ERROR_EVENT);
+  EXPECT_EQ(last_event(nested_run), "run_level_failure in on_error");
 }
 
 void register_property() {
