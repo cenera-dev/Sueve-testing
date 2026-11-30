@@ -41,6 +41,8 @@ void publish_address(const volatile void* address) {
   published_address = address;
 }
 
+const volatile void* last_published_address() { return published_address; }
+
 BenchSample take_bench_sample(BenchBody body, const Timer& timer,
                               std::uint64_t iterations) {
   BenchState state(timer, iterations);

@@ -21,6 +21,7 @@ using sueve::BenchState;
 using sueve::TestStatus;
 using sueve::detail::BenchBody;
 using sueve::detail::BenchScale;
+using sueve::detail::last_published_address;
 using sueve::detail::MAX_BENCH_ITERATIONS;
 using sueve::detail::next_bench_iterations;
 using sueve_test::BenchMode;
@@ -524,9 +525,9 @@ void never_loop_in_bad_call(BenchState& bench) {
   }
 }
 
-const std::string NOT_STARTED =
+constexpr const char* NOT_STARTED =
     "fatal The benchmark never called keep_running().";
-const std::string NOT_ENDED =
+constexpr const char* NOT_ENDED =
     "fatal The benchmark left the loop before keep_running() returned false.";
 
 TEST(BenchBodyFormTest, ABodyWithoutALoopFails) {
@@ -655,6 +656,18 @@ TEST(BenchStateTest, ALoopAfterTheEndDoesNotRunAndIsNotTimed) {
   const BenchOutcome measured = BenchRun::run(loop_again);
   EXPECT_EQ(payload_of(measured).samples_ns, Numbers(5, 10e6));
   EXPECT_EQ(measured.timer_reads, 2 * measured.calls);
+}
+
+const volatile void* address_after(const int& value) {
+  sueve::do_not_optimize(value);
+  return last_published_address();
+}
+
+TEST(DoNotOptimizeAddressTest, PublishesTheAddressOfTheValue) {
+  int variable = 1;
+  const int constant = 2;
+  EXPECT_TRUE(address_after(variable) == &variable);
+  EXPECT_TRUE(address_after(constant) == &constant);
 }
 
 }  // namespace

@@ -22,6 +22,9 @@ struct BenchSample {
 BenchSample take_bench_sample(BenchBody body, const Timer& timer,
                               std::uint64_t iterations);
 
+// The address of the last do_not_optimize() call.
+const volatile void* last_published_address();
+
 }  // namespace sueve::detail
 
 #endif  // SUEVE_BENCH_SAMPLE_HPP
