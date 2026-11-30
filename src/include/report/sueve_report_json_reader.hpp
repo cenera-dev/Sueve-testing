@@ -12,6 +12,7 @@ namespace sueve::detail {
 
 inline constexpr std::size_t MAX_JSON_DEPTH = 64;
 inline constexpr std::size_t MAX_JSON_SIZE = std::size_t{256} * 1024 * 1024;
+inline constexpr std::size_t MAX_JSON_VALUES = std::size_t{32} * 1024 * 1024;
 
 enum class JsonErrorKind : std::uint8_t {
   TOO_LARGE,
@@ -32,8 +33,10 @@ using JsonResult = std::variant<JsonDocument, JsonError>;
 
 // A surrogate without its pair is an invalid escape. An object with two equal
 // keys and a byte order mark are errors. A text that ends after \u or in a
-// character has an invalid escape or invalid UTF-8.
-[[nodiscard]] JsonResult read_json(std::string_view text);
+// character has an invalid escape or invalid UTF-8. The limit counts each value
+// of the text, also a container and what is in it, but no keys.
+[[nodiscard]] JsonResult read_json(std::string_view text,
+                                   std::size_t max_values = MAX_JSON_VALUES);
 
 }  // namespace sueve::detail
 

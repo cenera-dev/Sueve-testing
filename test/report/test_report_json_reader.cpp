@@ -8,6 +8,7 @@
 #include <utility>
 #include <variant>
 
+#include "host/sueve_host_std_file_system.hpp"
 #include "report/sueve_report_json_reader.hpp"
 #include "report/sueve_report_json_text.hpp"
 #include "report/sueve_report_json_value.hpp"
@@ -31,6 +32,8 @@ using sueve_test::with_double_quotes;
 
 static_assert(MAX_JSON_DEPTH == 64);
 static_assert(MAX_JSON_SIZE == 268435456);
+static_assert(MAX_JSON_SIZE == sueve::detail::MAX_FILE_SIZE);
+static_assert(sueve::detail::MAX_JSON_VALUES == 33554432);
 
 template <typename Document>
 concept has_root =
@@ -553,6 +556,30 @@ TEST(JsonReaderTest, ContainersSideBySideDoNotAddToTheDepth) {
   EXPECT_TRUE(is_read_and_used("[[]" + repeated(",[]", 200) + "]"));
   EXPECT_TRUE(is_read_and_used("[[]" + repeated(",{}", 200) + "]"));
   EXPECT_TRUE(is_read_and_used("[0" + repeated(",{\"a\":[1]}", 200) + "]"));
+}
+
+TEST(JsonReaderTest, EachValueCountsForTheMaximumNumber) {
+  const std::string text =
+      with_double_quotes("[null,true,1,'s',{'a':2,'b':[]}]");
+  EXPECT_TRUE(std::holds_alternative<JsonDocument>(read_json(text, 8)));
+  const JsonResult result = read_json(text, 7);
+  const auto* const error = std::get_if<JsonError>(&result);
+  ASSERT_NE(error, nullptr);
+  EXPECT_EQ(error->kind, JsonErrorKind::TOO_LARGE);
+  EXPECT_EQ(error->offset, text.find("[]"));
+}
+
+TEST(JsonReaderTest, EachKindOfValueCountsForTheMaximumNumber) {
+  for (const std::string_view text :
+       {"null", "true", "1", "\"s\"", "[]", "{}"}) {
+    EXPECT_TRUE(std::holds_alternative<JsonDocument>(read_json(text, 1)))
+        << text;
+    const JsonResult result = read_json(text, 0);
+    const auto* const error = std::get_if<JsonError>(&result);
+    ASSERT_NE(error, nullptr) << text;
+    EXPECT_EQ(error->kind, JsonErrorKind::TOO_LARGE) << text;
+    EXPECT_EQ(error->offset, 0U) << text;
+  }
 }
 
 TEST(JsonReaderTest, TextAboveTheMaximumSizeIsAnError) {

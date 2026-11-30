@@ -8,6 +8,7 @@
 #include <variant>
 #include <vector>
 
+#include "report/sueve_report_json_reader.hpp"
 #include "report/sueve_report_results.hpp"
 #include "report/sueve_report_results_reader.hpp"
 #include "report/sueve_report_results_text.hpp"
@@ -21,16 +22,21 @@ namespace {
 using sueve::BenchResult;
 using sueve::BenchVerdict;
 using sueve::Kind;
+using sueve::PropertyResult;
 using sueve::TestStatus;
 using sueve::detail::incomplete_results_text;
+using sueve::detail::JsonError;
+using sueve::detail::JsonErrorKind;
 using sueve::detail::read_results;
 using sueve::detail::RecordedBench;
 using sueve::detail::RecordedResults;
 using sueve::detail::results_text;
 using sueve::detail::ResultsError;
+using sueve::detail::ResultsErrorKind;
 using sueve::detail::ResultsReading;
 using sueve::detail::RunResults;
 using sueve::detail::StoredResult;
+using sueve::detail::StoredSkip;
 using sueve_test::ExactText;
 using sueve_test::with_double_quotes;
 
@@ -80,8 +86,8 @@ std::string replaced(std::string_view text, std::string_view old_part,
 
 std::string complete_text() { return with_results(RESULT); }
 
-RecordedResults recorded(std::string_view text) {
-  const ResultsReading reading = read_exact(text);
+RecordedResults recorded_bytes(std::string_view text) {
+  const ResultsReading reading = read_results(text);
   const auto* const results = std::get_if<RecordedResults>(&reading);
   if (results == nullptr) {
     ADD_FAILURE() << "not read: " << text;
@@ -90,16 +96,34 @@ RecordedResults recorded(std::string_view text) {
   return *results;
 }
 
-void expect_error(std::string_view text, ResultsError expected) {
+RecordedResults recorded(std::string_view text) {
+  const ExactText exact{with_double_quotes(std::string{text})};
+  return recorded_bytes(exact.view());
+}
+
+void expect_error(std::string_view text, ResultsErrorKind expected) {
   const ResultsReading reading = read_exact(text);
   const auto* const error = std::get_if<ResultsError>(&reading);
   ASSERT_NE(error, nullptr) << text;
-  EXPECT_EQ(*error, expected) << text;
+  EXPECT_EQ(error->kind, expected) << text;
+  EXPECT_FALSE(error->json.has_value()) << text;
+}
+
+void expect_invalid_json(std::string_view text, JsonErrorKind kind,
+                         std::size_t offset) {
+  const ResultsReading reading = read_exact(text);
+  const auto* const error = std::get_if<ResultsError>(&reading);
+  ASSERT_NE(error, nullptr) << text;
+  EXPECT_EQ(error->kind, ResultsErrorKind::INVALID_JSON) << text;
+  ASSERT_TRUE(error->json.has_value()) << text;
+  const JsonError json = error->json.value_or(JsonError{});
+  EXPECT_EQ(json.kind, kind) << text;
+  EXPECT_EQ(json.offset, offset) << text;
 }
 
 void expect_damaged(std::string_view old_part, std::string_view new_part) {
   expect_error(replaced(complete_text(), old_part, new_part),
-               ResultsError::DAMAGED);
+               ResultsErrorKind::DAMAGED);
 }
 
 void expect_needed(std::string_view field, std::string_view wrong_value,
@@ -136,8 +160,8 @@ BenchResult measured(double median) {
   return {.iterations = std::numeric_limits<std::uint64_t>::max(),
           .samples_ns = {1.5, 2.5},
           .median_ns = median,
-          .low_ns = 0.1,
-          .high_ns = 1.0 / 3.0,
+          .low_ns = median / 3,
+          .high_ns = median * 1.1,
           .min_ns = std::numeric_limits<double>::denorm_min(),
           .max_ns = std::numeric_limits<double>::max(),
           .baseline_median_ns = 11,
@@ -152,6 +176,11 @@ void expect_measured(const RecordedBench& bench, double median) {
   EXPECT_EQ(bench.high_ns, expected.high_ns);
   EXPECT_EQ(bench.min_ns, expected.min_ns);
   EXPECT_EQ(bench.max_ns, expected.max_ns);
+}
+
+RecordedResults read_again(std::vector<StoredResult> results) {
+  return recorded_bytes(
+      results_text({.iterations = {{.results = std::move(results)}}}));
 }
 
 TEST(ResultsReaderTest, TextOfTheWriterIsReadAgain) {
@@ -175,20 +204,72 @@ TEST(ResultsReaderTest, TextOfTheWriterIsReadAgain) {
                {.suite = "Suite", .name = "Unit"},
                bench_result("\xC3\xA9 \"\x01", TestStatus::PASSED,
                             measured(12345.678901234567))}}}};
-  const std::string text = results_text(written);
-  const ResultsReading reading = read_results(text);
-  const auto* const results = std::get_if<RecordedResults>(&reading);
-  ASSERT_NE(results, nullptr);
-  EXPECT_EQ(results->environment.compiler, "GNU \"13\"");
-  EXPECT_EQ(results->environment.pointer_bits, 64U);
-  EXPECT_EQ(results->environment.ndebug, std::optional{false});
-  EXPECT_TRUE(results->environment.exceptions);
-  ASSERT_EQ(results->benches.size(), 2U);
-  EXPECT_EQ(results->benches[0].suite, "Suite");
-  EXPECT_EQ(results->benches[0].name, "A");
-  expect_measured(results->benches[0], 2.25);
-  EXPECT_EQ(results->benches[1].name, "\xC3\xA9 \"\x01");
-  expect_measured(results->benches[1], 12345.678901234567);
+  const RecordedResults results = recorded_bytes(results_text(written));
+  EXPECT_EQ(results.environment.compiler, "GNU \"13\"");
+  EXPECT_EQ(results.environment.pointer_bits, 64U);
+  EXPECT_EQ(results.environment.ndebug, std::optional{false});
+  EXPECT_TRUE(results.environment.exceptions);
+  ASSERT_EQ(results.benches.size(), 2U);
+  EXPECT_EQ(results.benches[0].suite, "Suite");
+  EXPECT_EQ(results.benches[0].name, "A");
+  expect_measured(results.benches[0], 2.25);
+  EXPECT_EQ(results.benches[1].name, "\xC3\xA9 \"\x01");
+  expect_measured(results.benches[1], 12345.678901234567);
+}
+
+TEST(ResultsReaderTest, NumbersThatAreNotFiniteAreReadAgainWithoutAValue) {
+  constexpr double infinity = std::numeric_limits<double>::infinity();
+  constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+  const RecordedResults results =
+      read_again({bench_result("A", TestStatus::PASSED,
+                               BenchResult{.samples_ns = {nan, infinity},
+                                           .median_ns = nan,
+                                           .low_ns = -infinity,
+                                           .high_ns = infinity,
+                                           .min_ns = nan,
+                                           .max_ns = 5,
+                                           .baseline_median_ns = nan,
+                                           .change = infinity,
+                                           .verdict = BenchVerdict::SAME})});
+  EXPECT_FALSE(results.environment.ndebug.has_value());
+  ASSERT_EQ(results.benches.size(), 1U);
+  EXPECT_FALSE(results.benches[0].median_ns.has_value());
+  EXPECT_FALSE(results.benches[0].low_ns.has_value());
+  EXPECT_FALSE(results.benches[0].high_ns.has_value());
+  EXPECT_FALSE(results.benches[0].min_ns.has_value());
+  EXPECT_EQ(results.benches[0].max_ns, 5.0);
+}
+
+TEST(ResultsReaderTest, EachVerdictIsReadAgain) {
+  for (const BenchVerdict verdict :
+       {BenchVerdict::NONE, BenchVerdict::NEW, BenchVerdict::SAME,
+        BenchVerdict::FASTER, BenchVerdict::REGRESSION}) {
+    BenchResult bench = measured(2);
+    bench.verdict = verdict;
+    const RecordedResults results =
+        read_again({bench_result("A", TestStatus::PASSED, bench)});
+    ASSERT_EQ(results.benches.size(), 1U);
+    expect_measured(results.benches[0], 2);
+  }
+}
+
+TEST(ResultsReaderTest, PropertiesAndSkipsAreReadAgain) {
+  const StoredResult property{
+      .kind = Kind::PROPERTY,
+      .suite = "Suite",
+      .name = "Property",
+      .status = TestStatus::FAILED,
+      .property =
+          PropertyResult{.cases = 100,
+                         .seed = std::numeric_limits<std::uint64_t>::max(),
+                         .counterexample = {{.name = "a", .text = "\"1\""}}}};
+  StoredResult skipped =
+      bench_result("Skipped", TestStatus::SKIPPED, measured(1));
+  skipped.skip = StoredSkip{.reason = "why\n", .file = "f", .line = 3};
+  const RecordedResults results = read_again(
+      {property, skipped, bench_result("A", TestStatus::PASSED, measured(2))});
+  ASSERT_EQ(results.benches.size(), 1U);
+  EXPECT_EQ(results.benches[0].name, "A");
 }
 
 TEST(ResultsReaderTest, EachNumberHasItsField) {
@@ -204,15 +285,17 @@ TEST(ResultsReaderTest, EachNumberHasItsField) {
 }
 
 TEST(ResultsReaderTest, TextThatIsNotJsonIsAnError) {
-  expect_error("", ResultsError::NOT_JSON);
-  expect_error("PASSED", ResultsError::NOT_JSON);
-  expect_error(complete_text() + "x", ResultsError::NOT_JSON);
+  expect_invalid_json("", JsonErrorKind::UNEXPECTED_END, 0);
+  expect_invalid_json("PASSED", JsonErrorKind::UNEXPECTED_CHARACTER, 0);
+  const std::string text = complete_text();
+  expect_invalid_json(text + "x", JsonErrorKind::UNEXPECTED_CHARACTER,
+                      text.size());
 }
 
 TEST(ResultsReaderTest, EqualFieldsAreAnError) {
-  expect_error(replaced(complete_text(), STATE,
-                        "'state':'incomplete','state':'complete'"),
-               ResultsError::NOT_JSON);
+  const std::string text = replaced(complete_text(), STATE,
+                                    "'state':'incomplete','state':'complete'");
+  expect_invalid_json(text, JsonErrorKind::DUPLICATE_KEY, text.size());
 }
 
 TEST(ResultsReaderTest, OtherSchemaIsAnError) {
@@ -222,14 +305,14 @@ TEST(ResultsReaderTest, OtherSchemaIsAnError) {
         "'schema':'SUEVE-RESULTS/1'", "'schema':'other'", "'schema':1",
         "'schema':null", "'schema':['sueve-results/1']", "'schema_':''"}) {
     expect_error(replaced(complete_text(), SCHEMA, schema),
-                 ResultsError::OTHER_SCHEMA);
+                 ResultsErrorKind::OTHER_SCHEMA);
   }
 }
 
 TEST(ResultsReaderTest, JsonThatIsNotAnObjectHasAnotherSchema) {
   for (const std::string_view text :
        {"null", "1", "'sueve-results/1'", "[]", "{}", "['schema',1]"}) {
-    expect_error(text, ResultsError::OTHER_SCHEMA);
+    expect_error(text, ResultsErrorKind::OTHER_SCHEMA);
   }
 }
 
@@ -237,14 +320,14 @@ TEST(ResultsReaderTest, IncompleteResultsAreAnError) {
   const ResultsReading reading = read_results(incomplete_results_text());
   const auto* const error = std::get_if<ResultsError>(&reading);
   ASSERT_NE(error, nullptr);
-  EXPECT_EQ(*error, ResultsError::INCOMPLETE);
+  EXPECT_EQ(error->kind, ResultsErrorKind::INCOMPLETE);
   expect_error(replaced(complete_text(), STATE, "'state':'incomplete'"),
-               ResultsError::INCOMPLETE);
+               ResultsErrorKind::INCOMPLETE);
 }
 
 TEST(ResultsReaderTest, OtherSchemaComesBeforeTheState) {
   expect_error("{'schema':'sueve-results/2','state':'incomplete'}",
-               ResultsError::OTHER_SCHEMA);
+               ResultsErrorKind::OTHER_SCHEMA);
 }
 
 TEST(ResultsReaderTest, StateIsNeeded) {
@@ -328,15 +411,69 @@ TEST(ResultsReaderTest, PayloadIsAnObjectOrNull) {
 
 TEST(ResultsReaderTest, OnlyBenchmarksThatPassedAreEntries) {
   for (const std::string_view kind :
-       {"unit", "property", "chaos", "fuzz", "image", "Bench", ""}) {
+       {"unit", "property", "chaos", "fuzz", "image", "Bench", "new", ""}) {
     expect_names(replaced(complete_text(), "'kind':'bench'",
                           std::string{"'kind':'"}.append(kind).append("'")),
                  {});
   }
-  for (const std::string_view status : {"failed", "skipped", "Passed", ""}) {
+  for (const std::string_view status : {"failed", "skipped"}) {
     expect_names(replaced(complete_text(), "'status':'passed'",
                           std::string{"'status':'"}.append(status).append("'")),
                  {});
+  }
+}
+
+TEST(ResultsReaderTest, UnknownStatusIsAnErrorForEachKind) {
+  for (const std::string_view kind : {"bench", "unit", "new"}) {
+    const std::string text =
+        replaced(complete_text(), "'kind':'bench'",
+                 std::string{"'kind':'"}.append(kind).append("'"));
+    for (const std::string_view status :
+         {"Passed", "passed ", "pass", "FAILED", "Skipped", "new", ""}) {
+      expect_error(
+          replaced(text, "'status':'passed'",
+                   std::string{"'status':'"}.append(status).append("'")),
+          ResultsErrorKind::DAMAGED);
+    }
+  }
+}
+
+TEST(ResultsReaderTest, TimesInAWrongOrderAreAnError) {
+  expect_damaged("'min_ns':1", "'min_ns':2.5");
+  expect_damaged("'low_ns':2", "'low_ns':0.5");
+  expect_damaged("'low_ns':2", "'low_ns':3.5");
+  expect_damaged("'median_ns':3", "'median_ns':1.5");
+  expect_damaged("'median_ns':3", "'median_ns':4.5");
+  expect_damaged("'high_ns':4", "'high_ns':2.5");
+  expect_damaged("'high_ns':4", "'high_ns':5.5");
+  expect_damaged("'max_ns':5", "'max_ns':3.5");
+}
+
+TEST(ResultsReaderTest, NegativeTimesAreAnError) {
+  expect_damaged("'min_ns':1", "'min_ns':-1");
+  expect_damaged("'min_ns':1", "'min_ns':-4.9e-324");
+  expect_damaged(PAYLOAD,
+                 "'payload':{'median_ns':-3,'low_ns':-4,'high_ns':-2,"
+                 "'min_ns':-5,'max_ns':-1}");
+  expect_damaged(PAYLOAD,
+                 "'payload':{'median_ns':null,'low_ns':null,'high_ns':null,"
+                 "'min_ns':null,'max_ns':-1}");
+}
+
+TEST(ResultsReaderTest, EqualTimesAndZeroAreAccepted) {
+  for (const std::string_view time : {"0", "-0", "7"}) {
+    std::string result{RESULT};
+    for (const std::string_view number : {":3", ":2", ":4", ":1", ":5"}) {
+      result = replaced(result, number, std::string{":"}.append(time));
+    }
+    expect_names(with_results(result), {"S.N"});
+  }
+}
+
+TEST(ResultsReaderTest, NullTimeHasNoOrder) {
+  for (const std::string_view number : {":3", ":2", ":4", ":1", ":5"}) {
+    const std::string result = replaced(RESULT, number, ":null");
+    expect_names(with_results(result), {"S.N"});
   }
 }
 
@@ -351,18 +488,14 @@ TEST(ResultsReaderTest, EntriesKeepTheirOrder) {
 }
 
 TEST(ResultsReaderTest, NamesThatTheWriterMakesEqualAreRead) {
-  const ResultsReading reading = read_results(results_text(
-      {.iterations = {
-           {.results = {
-                bench_result("\xE8", TestStatus::PASSED, measured(1)),
-                bench_result("\xE9", TestStatus::PASSED, measured(2))}}}}));
-  const auto* const results = std::get_if<RecordedResults>(&reading);
-  ASSERT_NE(results, nullptr);
-  ASSERT_EQ(results->benches.size(), 2U);
-  EXPECT_EQ(results->benches[0].name, "\xEF\xBF\xBD");
-  EXPECT_EQ(results->benches[1].name, "\xEF\xBF\xBD");
-  expect_measured(results->benches[0], 1);
-  expect_measured(results->benches[1], 2);
+  const RecordedResults results =
+      read_again({bench_result("\xE8", TestStatus::PASSED, measured(1)),
+                  bench_result("\xE9", TestStatus::PASSED, measured(2))});
+  ASSERT_EQ(results.benches.size(), 2U);
+  EXPECT_EQ(results.benches[0].name, "\xEF\xBF\xBD");
+  EXPECT_EQ(results.benches[1].name, "\xEF\xBF\xBD");
+  expect_measured(results.benches[0], 1);
+  expect_measured(results.benches[1], 2);
 }
 
 TEST(ResultsReaderTest, ResultThatIsNoEntryCanHaveTheNameOfAnEntry) {
@@ -395,7 +528,7 @@ TEST(ResultsReaderTest, IterationsAreAListOfObjectsWithResults) {
        {"null", "{}", "1", "[null]", "[[]]", "[{}]", "[{'results':null}]",
         "[{'results':{}}]", "[{'results':[null]}]", "[{'results':[[]]}]",
         "[{'results':[{}]}]"}) {
-    expect_error(with_iterations(iterations), ResultsError::DAMAGED);
+    expect_error(with_iterations(iterations), ResultsErrorKind::DAMAGED);
   }
   expect_damaged("'iterations'", "'iteration'");
 }
@@ -426,7 +559,8 @@ TEST(ResultsReaderTest, OrderOfTheFieldsHasNoEffect) {
 TEST(ResultsReaderTest, EachPrefixOfATextIsAnError) {
   const std::string text = complete_text();
   for (std::size_t size = 0; size < text.size(); ++size) {
-    expect_error(text.substr(0, size), ResultsError::NOT_JSON);
+    expect_invalid_json(text.substr(0, size), JsonErrorKind::UNEXPECTED_END,
+                        size);
   }
 }
 

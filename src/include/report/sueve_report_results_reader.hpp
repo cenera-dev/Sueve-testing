@@ -8,6 +8,7 @@
 #include <variant>
 #include <vector>
 
+#include "report/sueve_report_json_reader.hpp"
 #include "report/sueve_report_results.hpp"
 
 namespace sueve::detail {
@@ -25,17 +26,24 @@ struct RecordedBench {
 
 // Only the benchmarks of the last iteration that passed and have a payload, in
 // the order of the file. The reader does not check the earlier iterations. Two
-// entries can have one name: the writer replaces bytes that are not UTF-8.
+// entries can have one name: the writer replaces bytes that are not UTF-8. The
+// times are in order and not negative, but a median can be zero.
 struct RecordedResults {
   BuildEnvironment environment;
   std::vector<RecordedBench> benches;
 };
 
-enum class ResultsError : std::uint8_t {
-  NOT_JSON,
+enum class ResultsErrorKind : std::uint8_t {
+  INVALID_JSON,
   OTHER_SCHEMA,
   INCOMPLETE,
   DAMAGED
+};
+
+// Only INVALID_JSON has the error of the JSON reader.
+struct ResultsError {
+  ResultsErrorKind kind = ResultsErrorKind::DAMAGED;
+  std::optional<JsonError> json = std::nullopt;
 };
 
 using ResultsReading = std::variant<RecordedResults, ResultsError>;

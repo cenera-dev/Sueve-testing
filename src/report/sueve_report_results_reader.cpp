@@ -17,6 +17,7 @@ namespace sueve::detail {
 namespace {
 
 constexpr std::string_view SCHEMA = "sueve-results/1";
+constexpr std::string_view PASSED = "passed";
 
 template <typename Source, typename T>
 bool store(const std::optional<Source>& source, T& target) {
@@ -77,6 +78,23 @@ bool read_payload(const JsonValue& payload, RecordedBench& bench) {
          read_field(payload, "max_ns", bench.max_ns);
 }
 
+bool has_possible_times(const RecordedBench& bench) {
+  double previous = 0;
+  for (const std::optional<double>& time :
+       {bench.min_ns, bench.low_ns, bench.median_ns, bench.high_ns,
+        bench.max_ns}) {
+    if (time.value_or(previous) < previous) {
+      return false;
+    }
+    previous = time.value_or(previous);
+  }
+  return true;
+}
+
+bool is_known_status(std::string_view status) {
+  return status == PASSED || status == "failed" || status == "skipped";
+}
+
 bool read_bench(const JsonValue& result, std::vector<RecordedBench>& benches) {
   const std::optional<JsonValue> payload = result.member("payload");
   if (!payload.has_value()) {
@@ -88,7 +106,7 @@ bool read_bench(const JsonValue& result, std::vector<RecordedBench>& benches) {
   RecordedBench bench;
   if (!read_field(result, "suite", bench.suite) ||
       !read_field(result, "name", bench.name) ||
-      !read_payload(*payload, bench)) {
+      !read_payload(*payload, bench) || !has_possible_times(bench)) {
     return false;
   }
   benches.push_back(std::move(bench));
@@ -99,10 +117,10 @@ bool read_result(const JsonValue& result, std::vector<RecordedBench>& benches) {
   std::string kind;
   std::string status;
   if (!read_field(result, "kind", kind) ||
-      !read_field(result, "status", status)) {
+      !read_field(result, "status", status) || !is_known_status(status)) {
     return false;
   }
-  return kind != "bench" || status != "passed" || read_bench(result, benches);
+  return kind != "bench" || status != PASSED || read_bench(result, benches);
 }
 
 bool read_iteration(const JsonValue& iteration,
@@ -130,20 +148,20 @@ ResultsReading read_complete(const JsonValue& root) {
   RecordedResults results;
   if (!read_environment(root, results.environment) ||
       !read_iterations(root, results.benches)) {
-    return ResultsError::DAMAGED;
+    return ResultsError{.kind = ResultsErrorKind::DAMAGED};
   }
   return results;
 }
 
 ResultsReading read_root(const JsonValue& root) {
   if (!has_text(root, "schema", SCHEMA)) {
-    return ResultsError::OTHER_SCHEMA;
+    return ResultsError{.kind = ResultsErrorKind::OTHER_SCHEMA};
   }
   if (has_text(root, "state", "incomplete")) {
-    return ResultsError::INCOMPLETE;
+    return ResultsError{.kind = ResultsErrorKind::INCOMPLETE};
   }
   if (!has_text(root, "state", "complete")) {
-    return ResultsError::DAMAGED;
+    return ResultsError{.kind = ResultsErrorKind::DAMAGED};
   }
   return read_complete(root);
 }
@@ -154,7 +172,8 @@ ResultsReading read_results(std::string_view text) {
   const JsonResult json = read_json(text);
   const auto* const document = std::get_if<JsonDocument>(&json);
   if (document == nullptr) {
-    return ResultsError::NOT_JSON;
+    return ResultsError{.kind = ResultsErrorKind::INVALID_JSON,
+                        .json = *std::get_if<JsonError>(&json)};
   }
   return read_root(document->root());
 }

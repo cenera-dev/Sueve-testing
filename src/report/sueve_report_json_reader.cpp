@@ -104,7 +104,8 @@ void append_utf8(std::string& text, char32_t code) {
 
 class JsonReader {
  public:
-  explicit JsonReader(std::string_view text) : _text(text) {
+  JsonReader(std::string_view text, std::size_t max_values)
+      : _text(text), _values_left(max_values) {
     _texts.reserve(text.size());
   }
 
@@ -148,6 +149,7 @@ class JsonReader {
   bool fail_unexpected();
 
   std::string_view _text;
+  std::size_t _values_left;
   std::size_t _position = 0;
   std::size_t _depth = 0;
   std::string _texts;
@@ -175,6 +177,10 @@ bool JsonReader::read_value() {
   if (at_end()) {
     return fail_unexpected();
   }
+  if (_values_left == 0) {
+    return fail(JsonErrorKind::TOO_LARGE);
+  }
+  --_values_left;
   switch (_text[_position]) {
     case '{':
       return read_container(JsonKind::OBJECT, '}');
@@ -332,16 +338,19 @@ bool JsonReader::read_literal(std::string_view word, JsonKind kind) {
 }
 
 bool JsonReader::keys_differ(std::size_t object) const {
-  std::vector<std::string_view> keys;
-  std::size_t index = object + 1;
-  while (index < _nodes[object].end) {
-    const JsonNode& key = _nodes[index];
-    keys.push_back(
-        std::string_view{_texts}.substr(key.text_begin, key.text_size));
-    index = _nodes[key.end].end;
+  const auto text_of = [this](std::uint32_t key) {
+    const JsonNode& node = _nodes[key];
+    return std::string_view{_texts}.substr(node.text_begin, node.text_size);
+  };
+  // An index needs a quarter of the memory of a text view.
+  std::vector<std::uint32_t> keys;
+  auto key = static_cast<std::uint32_t>(object + 1);
+  while (key < _nodes[object].end) {
+    keys.push_back(key);
+    key = _nodes[_nodes[key].end].end;
   }
-  std::ranges::sort(keys);
-  return std::ranges::adjacent_find(keys) == keys.end();
+  std::ranges::sort(keys, {}, text_of);
+  return std::ranges::adjacent_find(keys, {}, text_of) == keys.end();
 }
 
 std::optional<char32_t> JsonReader::take_code_unit() {
@@ -417,11 +426,11 @@ bool JsonReader::fail_unexpected() {
 
 }  // namespace
 
-JsonResult read_json(std::string_view text) {
+JsonResult read_json(std::string_view text, std::size_t max_values) {
   if (text.size() > MAX_JSON_SIZE) {
     return JsonError{.kind = JsonErrorKind::TOO_LARGE};
   }
-  return JsonReader{text}.read();
+  return JsonReader{text, max_values}.read();
 }
 
 }  // namespace sueve::detail
