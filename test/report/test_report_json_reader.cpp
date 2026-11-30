@@ -564,7 +564,7 @@ TEST(JsonReaderTest, TextAboveTheMaximumSizeIsAnError) {
   EXPECT_EQ(error->offset, 0U);
 }
 
-TEST(JsonReaderTest, TextOfTheMaximumSizeIsRead) {
+TEST(JsonReaderTest, TextOfTheMaximumSizeIsNotTooLarge) {
   const std::string text(MAX_JSON_SIZE, '[');
   const JsonResult result = read_json(text);
   const auto* const error = std::get_if<JsonError>(&result);

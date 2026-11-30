@@ -23,7 +23,9 @@ struct RecordedBench {
   std::optional<double> max_ns;
 };
 
-// Only the benchmarks of the last iteration that passed and have a payload.
+// Only the benchmarks of the last iteration that passed and have a payload, in
+// the order of the file. The reader does not check the earlier iterations. Two
+// entries can have one name: the writer replaces bytes that are not UTF-8.
 struct RecordedResults {
   BuildEnvironment environment;
   std::vector<RecordedBench> benches;

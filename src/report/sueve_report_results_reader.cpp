@@ -1,6 +1,5 @@
 #include "report/sueve_report_results_reader.hpp"
 
-#include <algorithm>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -106,24 +105,13 @@ bool read_result(const JsonValue& result, std::vector<RecordedBench>& benches) {
   return kind != "bench" || status != "passed" || read_bench(result, benches);
 }
 
-bool names_differ(const std::vector<RecordedBench>& benches) {
-  std::vector<std::pair<std::string_view, std::string_view>> names;
-  names.reserve(benches.size());
-  for (const RecordedBench& bench : benches) {
-    names.emplace_back(bench.suite, bench.name);
-  }
-  std::ranges::sort(names);
-  return std::ranges::adjacent_find(names) == names.end();
-}
-
 bool read_iteration(const JsonValue& iteration,
                     std::vector<RecordedBench>& benches) {
   const std::optional<JsonValue> results = iteration.member("results");
   return results.has_value() &&
          results->all_elements([&benches](const JsonValue& result) {
            return read_result(result, benches);
-         }) &&
-         names_differ(benches);
+         });
 }
 
 bool read_iterations(const JsonValue& root,

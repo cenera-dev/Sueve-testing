@@ -31,7 +31,8 @@ struct JsonError {
 using JsonResult = std::variant<JsonDocument, JsonError>;
 
 // A surrogate without its pair is an invalid escape. An object with two equal
-// keys and a byte order mark are errors.
+// keys and a byte order mark are errors. A text that ends after \u or in a
+// character has an invalid escape or invalid UTF-8.
 [[nodiscard]] JsonResult read_json(std::string_view text);
 
 }  // namespace sueve::detail

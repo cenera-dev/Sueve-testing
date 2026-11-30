@@ -102,7 +102,6 @@ void expect_damaged(std::string_view old_part, std::string_view new_part) {
                ResultsError::DAMAGED);
 }
 
-// A comma at the end of a removed field stays valid: another field follows.
 void expect_needed(std::string_view field, std::string_view wrong_value,
                    std::string_view value) {
   const std::string key = std::string{"'"}.append(field).append("':");
@@ -351,13 +350,19 @@ TEST(ResultsReaderTest, EntriesKeepTheirOrder) {
       {"S.N", "R.N", "S.M"});
 }
 
-TEST(ResultsReaderTest, TwoEntriesWithOneNameAreAnError) {
-  const std::string other = replaced(RESULT, "'N'", "'M'");
-  expect_error(
-      with_results(
-          std::string{RESULT}.append(",").append(other).append(",").append(
-              RESULT)),
-      ResultsError::DAMAGED);
+TEST(ResultsReaderTest, NamesThatTheWriterMakesEqualAreRead) {
+  const ResultsReading reading = read_results(results_text(
+      {.iterations = {
+           {.results = {
+                bench_result("\xE8", TestStatus::PASSED, measured(1)),
+                bench_result("\xE9", TestStatus::PASSED, measured(2))}}}}));
+  const auto* const results = std::get_if<RecordedResults>(&reading);
+  ASSERT_NE(results, nullptr);
+  ASSERT_EQ(results->benches.size(), 2U);
+  EXPECT_EQ(results->benches[0].name, "\xEF\xBF\xBD");
+  EXPECT_EQ(results->benches[1].name, "\xEF\xBF\xBD");
+  expect_measured(results->benches[0], 1);
+  expect_measured(results->benches[1], 2);
 }
 
 TEST(ResultsReaderTest, ResultThatIsNoEntryCanHaveTheNameOfAnEntry) {
