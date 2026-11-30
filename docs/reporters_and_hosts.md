@@ -196,6 +196,9 @@ engine log:
 | `Timer::now_ns()` | None: you write it | Give a time in nanoseconds that never goes down |
 | `Host::output()`, `Host::timer()` | None: you write them | Return the same object each time |
 | `Host::default_location_style()` | `LocationStyle::GCC` | Select the style for `LocationStyle::AUTO` |
+| `Host::file_system()` | `nullptr` | Give access to files. `run_all()` does not use it yet |
+| `FileSystem::read()` | None: you write it | Return all bytes of a file. Return `std::nullopt` for an error |
+| `FileSystem::write()` | None: you write it | Replace a file. Return `false` for an error |
 
 `sueve::default_host()` returns a `WindowsHost` on Windows, and a `StdHost` on other platforms.
 `run_all()` without a host uses it.
@@ -204,6 +207,35 @@ engine log:
 | --- | --- | --- | --- |
 | `StdHost` | `std::cout` | Off | `gcc` |
 | `WindowsHost` | `std::cout` | On in a console | `msvc` |
+
+Both hosts return a `StdFileSystem`. It does not change line ends and does not make folders.
+A path has the same encoding as `argv`. See [Limits](limits.md#files). Your own host can also return a `StdFileSystem`:
+
+```cpp
+#include "sueve/sueve.hpp"
+
+namespace {
+
+class FileHost : public sueve::Host {
+ public:
+  sueve::OutputSink& output() override { return _output; }
+  sueve::Timer& timer() override { return _timer; }
+  sueve::FileSystem* file_system() override { return &_file_system; }
+
+ private:
+  sueve::StdOutputSink _output;
+  sueve::StdTimer _timer;
+  sueve::StdFileSystem _file_system;
+};
+
+}  // namespace
+
+TEST(FileHost, GivesAccessToFiles) {
+  FileHost host;
+  ASSERT_NE(host.file_system(), nullptr);
+  EXPECT_FALSE(host.file_system()->read("missing.txt").has_value());
+}
+```
 
 ## Nested runs
 

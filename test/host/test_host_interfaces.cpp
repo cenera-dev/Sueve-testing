@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -30,6 +31,16 @@ class MinimalSink : public sueve::OutputSink {
 class MinimalTimer : public sueve::Timer {
  public:
   std::int64_t now_ns() const override { return 0; }
+};
+
+class MinimalFileSystem : public sueve::FileSystem {
+ public:
+  std::optional<std::string> read(const std::string& /*path*/) override {
+    return std::nullopt;
+  }
+  bool write(const std::string& /*path*/, std::string_view /*bytes*/) override {
+    return false;
+  }
 };
 
 class MinimalHost : public sueve::Host {
@@ -81,9 +92,16 @@ TEST(HostInterfacesTest, LocationStyleIsGccByDefault) {
   EXPECT_EQ(base.default_location_style(), sueve::LocationStyle::GCC);
 }
 
+TEST(HostInterfacesTest, HostHasNoFileSystemByDefault) {
+  MinimalHost host;
+  sueve::Host& base = host;
+  EXPECT_EQ(base.file_system(), nullptr);
+}
+
 TEST(HostInterfacesTest, InterfaceDestroysTheImplementation) {
   EXPECT_TRUE((interface_destroys<sueve::OutputSink, MinimalSink>()));
   EXPECT_TRUE((interface_destroys<sueve::Timer, MinimalTimer>()));
+  EXPECT_TRUE((interface_destroys<sueve::FileSystem, MinimalFileSystem>()));
   EXPECT_TRUE((interface_destroys<sueve::Host, MinimalHost>()));
 }
 

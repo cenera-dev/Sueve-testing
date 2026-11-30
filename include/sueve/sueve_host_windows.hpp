@@ -31,10 +31,12 @@ class WindowsHost : public Host {
   LocationStyle default_location_style() const override {
     return LocationStyle::MSVC;
   }
+  FileSystem* file_system() override { return &_file_system; }
 
  private:
   WindowsOutputSink _output;
   StdTimer _timer;
+  StdFileSystem _file_system;
 };
 
 }  // namespace sueve

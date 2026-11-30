@@ -5,6 +5,7 @@
 #include <string_view>
 #include <type_traits>
 
+#include "host/test_host_temporary_file.hpp"
 #include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_host.hpp"
 #include "sueve/sueve_host_std.hpp"
@@ -66,11 +67,18 @@ TEST(WindowsHostTest, TimerIsOneStdTimer) {
   expect_std_timer(host.timer());
 }
 
-TEST(WindowsHostTest, EachHostHasItsOwnSinkAndTimer) {
+TEST(WindowsHostTest, FileSystemIsOneStdFileSystem) {
+  sueve::WindowsHost host;
+  EXPECT_EQ(host.file_system(), host.file_system());
+  sueve_test::expect_std_file_system(host.file_system());
+}
+
+TEST(WindowsHostTest, EachHostHasItsOwnParts) {
   sueve::WindowsHost first;
   sueve::WindowsHost second;
   EXPECT_NE(&first.output(), &second.output());
   EXPECT_NE(&first.timer(), &second.timer());
+  EXPECT_NE(first.file_system(), second.file_system());
 }
 
 TEST(WindowsHostTest, LocationStyleIsMsvc) {

@@ -335,6 +335,18 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 - A reporter of a nested run can cause a failure during a failure event, `on_warning` or `on_error`. The outer context also receives it.
 - The outer context is the test case, the suite hook or the run that called the nested run.
 
+## Files
+
+These limits apply to `StdFileSystem`.
+
+- `write()` first removes the old bytes. After an error, the file can be empty or incomplete.
+- `read()` gives an error for a file that has fewer bytes than its end position, for example in `/sys`. A file that grows during the read gives the same error.
+- `read()` keeps all bytes in memory. It has no maximum size.
+- On Windows, `read()` can find an error in the middle of a pipe only as the end of the pipe. It then returns the first part.
+- On Windows, `setlocale()` with a UTF-8 locale changes the encoding of the paths. The encoding of `argv` stays the same.
+- On Windows, the tests of `StdFileSystem` need a build folder with only ASCII characters in its path.
+- On Windows, the errors of a partial read and of a write that fails in the close have no automatic test.
+
 ## Windows
 
 - sueve sets the code page of the console to UTF-8. At the end, it sets the previous code page again.

@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 
+#include "host/test_host_temporary_file.hpp"
 #include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_host.hpp"
 #include "sueve/sueve_host_std.hpp"
@@ -141,11 +142,18 @@ TEST(StdHostTest, TimerIsOneStdTimer) {
   expect_steady_clock(host.timer());
 }
 
-TEST(StdHostTest, EachHostHasItsOwnSinkAndTimer) {
+TEST(StdHostTest, FileSystemIsOneStdFileSystem) {
+  sueve::StdHost host;
+  EXPECT_EQ(host.file_system(), host.file_system());
+  sueve_test::expect_std_file_system(host.file_system());
+}
+
+TEST(StdHostTest, EachHostHasItsOwnParts) {
   sueve::StdHost first;
   sueve::StdHost second;
   EXPECT_NE(&first.output(), &second.output());
   EXPECT_NE(&first.timer(), &second.timer());
+  EXPECT_NE(first.file_system(), second.file_system());
 }
 
 TEST(StdHostTest, LocationStyleIsGcc) {
@@ -168,6 +176,10 @@ TEST(DefaultHostTest, FlushesCout) {
 
 TEST(DefaultHostTest, HasTheSteadyClock) {
   expect_steady_clock(sueve::default_host().timer());
+}
+
+TEST(DefaultHostTest, HasTheStdFileSystem) {
+  sueve_test::expect_std_file_system(sueve::default_host().file_system());
 }
 
 }  // namespace

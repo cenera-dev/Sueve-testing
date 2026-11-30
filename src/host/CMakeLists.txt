@@ -17,6 +17,7 @@ endif()
 sueve_add_module(sueve_host
     SOURCES
         std/sueve_host_std.cpp
+        std/sueve_host_std_file_system.cpp
         ${sueve_host_platform_sources}
     HEADERS
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_host.hpp

@@ -2,6 +2,8 @@
 #define SUEVE_HOST_HPP
 
 #include <cstdint>
+#include <optional>
+#include <string>
 #include <string_view>
 
 #include "sueve/sueve_core_export.hpp"
@@ -23,6 +25,13 @@ class SUEVE_API Timer {
   virtual std::int64_t now_ns() const = 0;
 };
 
+class SUEVE_API FileSystem {
+ public:
+  virtual ~FileSystem() = default;
+  virtual std::optional<std::string> read(const std::string& path) = 0;
+  virtual bool write(const std::string& path, std::string_view bytes) = 0;
+};
+
 class SUEVE_API Host {
  public:
   virtual ~Host() = default;
@@ -31,6 +40,7 @@ class SUEVE_API Host {
   virtual LocationStyle default_location_style() const {
     return LocationStyle::GCC;
   }
+  virtual FileSystem* file_system() { return nullptr; }
 };
 
 SUEVE_API Host& default_host();

@@ -2,6 +2,8 @@
 #define SUEVE_HOST_STD_HPP
 
 #include <cstdint>
+#include <optional>
+#include <string>
 #include <string_view>
 
 #include "sueve/sueve_core_export.hpp"
@@ -21,6 +23,12 @@ class SUEVE_API StdTimer : public Timer {
   std::int64_t now_ns() const override;
 };
 
+class SUEVE_API StdFileSystem : public FileSystem {
+ public:
+  std::optional<std::string> read(const std::string& path) override;
+  bool write(const std::string& path, std::string_view bytes) override;
+};
+
 class StdHost : public Host {
  public:
   OutputSink& output() override { return _output; }
@@ -28,10 +36,12 @@ class StdHost : public Host {
   LocationStyle default_location_style() const override {
     return LocationStyle::GCC;
   }
+  FileSystem* file_system() override { return &_file_system; }
 
  private:
   StdOutputSink _output;
   StdTimer _timer;
+  StdFileSystem _file_system;
 };
 
 }  // namespace sueve
