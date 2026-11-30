@@ -58,9 +58,10 @@ using detail::ActiveTest;
 using detail::ContextState;
 
 // The last state is the current one. A list keeps the address of the outer
-// state when a nested run adds its own.
+// state when a nested run adds its own. The list is never destroyed, because a
+// static object that is older than the list can use it in its destructor.
 std::list<ContextState>& context_states() {
-  static std::list<ContextState> states(1);
+  static auto& states = *new std::list<ContextState>(1);
   return states;
 }
 
@@ -237,8 +238,7 @@ std::size_t fatal_failure_count() {
 namespace detail {
 
 // The set is never destroyed, because a static object that is older than the
-// set can report a failure or read a name in its destructor. The destructor can
-// report only when the context is older than the object.
+// set can report a failure or read a name in its destructor.
 std::string_view kept_file_name(std::string_view name) {
   static auto& names = *new std::set<std::string, std::less<>>;
   const auto kept = names.find(name);
