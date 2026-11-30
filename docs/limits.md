@@ -305,10 +305,11 @@ These are failures during a failure event, and failures during `on_warning` or `
 | 0 | All passed, all skipped, a filter that matches nothing, `--help` or `--list-tests` |
 | 1 | A failed test case, or only a run-level failure. A run with a run-level failure can print no `FAILED` line |
 | 2 | An incorrect flag, variable or filter, a left argument, or a registration error |
-| 3 | No test cases, or with MSVC also `abort()` when the crash dialogs are off |
+| 3 | No test cases, no benchmarks with `--bench`, or with MSVC also `abort()` when the crash dialogs are off |
 
 - `--help` and `--list-tests` can return 0 after a failure before `main()`.
 - `--list-tests` still returns 2 for a registration error and 3 for no test cases.
+  With `--bench` and no benchmarks, it returns 0.
 - A crash gives the exit code of the operating system or of the runtime library. It can be equal to a code above.
 - In continuous integration, look for the line `[  PASSED  ]` with a number above 0 too.
 

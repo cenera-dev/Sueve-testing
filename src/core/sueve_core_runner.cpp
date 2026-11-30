@@ -38,6 +38,7 @@ constexpr std::int64_t NS_PER_MS = 1'000'000;
 constexpr std::string_view NO_TESTS_WARNING =
     "No tests registered. Check that the test sources are linked into this "
     "executable.";
+constexpr std::string_view NO_BENCHMARKS_WARNING = "No benchmarks registered.";
 constexpr std::string_view FAIL_FAST_REASON = "fail-fast";
 constexpr std::string_view SUITE_SET_UP_FAILED_MESSAGE =
     "Not run: set_up_test_suite() has a fatal failure.";
@@ -119,6 +120,10 @@ struct Suite {
 
 using Plan = std::vector<Suite>;
 
+bool selects_kind(const RunConfig& config, Kind kind) {
+  return !config.bench || kind == Kind::BENCH;
+}
+
 Plan plan_suites(std::span<const TestCase> tests, const RunConfig& config) {
   const Filter filter{config.filter};
   Plan plan;
@@ -130,7 +135,8 @@ Plan plan_suites(std::span<const TestCase> tests, const RunConfig& config) {
       plan.push_back(
           Suite{.name = test_case.suite, .hooks = test_case.suite_hooks});
     }
-    if (filter.selects(test_case.suite, test_case.name)) {
+    if (selects_kind(config, test_case.kind) &&
+        filter.selects(test_case.suite, test_case.name)) {
       plan[entry->second].tests.push_back(&test_case);
     }
   }
@@ -401,6 +407,20 @@ int stop_at_invalid_filter(const RunConfig& config, Reporters reporters) {
   return EXIT_CODE_USAGE_ERROR;
 }
 
+// Empty when the run has tests to select from. A list can be empty.
+std::string_view missing_tests_warning(std::span<const TestCase> tests,
+                                       const RunConfig& config) {
+  if (tests.empty()) {
+    return NO_TESTS_WARNING;
+  }
+  const bool has_tests =
+      std::ranges::any_of(tests, [&config](const TestCase& test_case) {
+        return selects_kind(config, test_case.kind);
+      });
+  return has_tests || config.list_tests ? std::string_view{}
+                                        : NO_BENCHMARKS_WARNING;
+}
+
 int run_in_current_context(std::span<const TestCase> tests,
                            const RunConfig& config, Host& host,
                            Reporters reporters) {
@@ -412,8 +432,9 @@ int run_in_current_context(std::span<const TestCase> tests,
     report_errors(reporters, errors);
     return EXIT_CODE_REGISTRATION_ERROR;
   }
-  if (tests.empty()) {
-    notify_early_stop(reporters, &Reporter::on_warning, NO_TESTS_WARNING);
+  if (const std::string_view warning = missing_tests_warning(tests, config);
+      !warning.empty()) {
+    notify_early_stop(reporters, &Reporter::on_warning, warning);
     return EXIT_CODE_NO_TESTS;
   }
   const Plan plan = plan_suites(tests, config);

@@ -32,6 +32,7 @@ constexpr const char* DUPLICATE_EVENT =
 constexpr const char* NO_TESTS_EVENT =
     "warning No tests registered. Check that the test sources are linked into "
     "this executable.";
+constexpr const char* NO_BENCHMARKS_EVENT = "warning No benchmarks registered.";
 constexpr const char* NO_MATCH_EVENT =
     "warning No tests matched the filter 'None.*'.";
 
@@ -369,6 +370,51 @@ TEST(RunnerStopsTest, NoTestsIsAWarningAndExitCodeThree) {
     EXPECT_EQ(result.events, Lines{NO_TESTS_EVENT});
     EXPECT_EQ(result.output, "");
   }
+}
+
+TestCase make_kind(sueve::Kind kind, std::string_view name) {
+  TestCase test_case = make_test("A", name);
+  test_case.kind = kind;
+  return test_case;
+}
+
+RunConfig with_bench(RunConfig config = {}) {
+  config.bench = true;
+  return config;
+}
+
+TEST(RunnerStopsTest, NoBenchmarkIsAWarningAndExitCodeThreeWithBench) {
+  const Tests tests{make_kind(sueve::Kind::UNIT, "1"),
+                    make_kind(sueve::Kind::PROPERTY, "2")};
+  const std::vector<Run> results{run(tests, with_bench()),
+                                 run(tests, with_bench(no_match()))};
+  for (const Run& result : results) {
+    EXPECT_EQ(result.exit_code, 3);
+    EXPECT_EQ(result.events, Lines{NO_BENCHMARKS_EVENT});
+    EXPECT_EQ(result.output, "");
+  }
+}
+
+TEST(RunnerStopsTest, TheOtherStopsComeBeforeNoBenchmark) {
+  EXPECT_EQ(run(one_test(), with_bench(invalid_filter())).events,
+            Lines{INVALID_FILTER_EVENT});
+  EXPECT_EQ(run(duplicate_tests(), with_bench()).events,
+            Lines{DUPLICATE_EVENT});
+  EXPECT_EQ(run({}, with_bench()).events, Lines{NO_TESTS_EVENT});
+}
+
+TEST(RunnerStopsTest, AListWithoutABenchmarkIsEmptyWithBench) {
+  const Run result = run(one_test(), listed(with_bench()));
+  EXPECT_EQ(result.exit_code, 0);
+  EXPECT_EQ(result.events, Lines{});
+  EXPECT_EQ(result.output, "");
+}
+
+TEST(RunnerStopsTest, ABenchmarkWithoutAMatchIsNoMatch) {
+  const Run result =
+      run({make_kind(sueve::Kind::BENCH, "1")}, with_bench(no_match()));
+  EXPECT_EQ(result.exit_code, 0);
+  EXPECT_EQ(result.events, Lines{NO_MATCH_EVENT});
 }
 
 TEST(RunnerStopsTest, NoMatchIsAWarningAndExitCodeZero) {

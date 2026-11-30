@@ -36,6 +36,8 @@ constexpr std::string_view USAGE =
     "  --location-style=STYLE   Set the location style: auto, msvc or gcc.\n"
     "  --fail-fast              Stop after the first failed test case.\n"
     "  --list-tests             Print the test case names and run nothing.\n"
+    "  --bench                  Measure the benchmarks and run no other test "
+    "cases.\n"
     "  --help                   Print this usage.\n"
     "\n"
     "Environment variables:\n"
@@ -175,6 +177,7 @@ constexpr std::array SWITCH_FLAGS{
     SwitchFlag{.name = "--shuffle", .member = &RunConfig::shuffle},
     SwitchFlag{.name = "--fail-fast", .member = &RunConfig::fail_fast},
     SwitchFlag{.name = "--list-tests", .member = &RunConfig::list_tests},
+    SwitchFlag{.name = "--bench", .member = &RunConfig::bench},
 };
 
 template <typename Flag, std::size_t Count>

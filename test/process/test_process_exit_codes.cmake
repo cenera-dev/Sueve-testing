@@ -42,6 +42,18 @@ check_process(help PROBE sueve_process_passing EXIT 0
 check_process(list PROBE sueve_process_passing EXIT 0
   CONTAINS "ProcessTest.Passes\n" LACKS "[" ARGUMENTS --list-tests)
 
+check_process(benchmark_as_a_test PROBE sueve_process_benchmark EXIT 0
+  CONTAINS "[  PASSED  ] 2 tests.\n" LACKS "BENCH ]")
+check_process(bench PROBE sueve_process_benchmark EXIT 0
+  CONTAINS "[  PASSED  ] 1 test.\n" LACKS "ProcessTest.Passes" ARGUMENTS --bench)
+check_process(bench_list PROBE sueve_process_benchmark EXIT 0
+  CONTAINS "ProcessTest.Measures\n" LACKS "ProcessTest.Passes"
+  ARGUMENTS --bench --list-tests)
+check_process(bench_with_value PROBE sueve_process_benchmark EXIT 2
+  CONTAINS "--bench takes no value" LACKS "[ RUN      ]" ARGUMENTS --bench=1)
+check_process(no_benchmarks PROBE sueve_process_passing EXIT 3
+  CONTAINS "No benchmarks registered." LACKS "[ RUN      ]" ARGUMENTS --bench)
+
 string(ASCII 27 escape)
 check_process(no_color_in_a_pipe PROBE sueve_process_passing EXIT 0
   CONTAINS "[  PASSED  ]" LACKS "${escape}")

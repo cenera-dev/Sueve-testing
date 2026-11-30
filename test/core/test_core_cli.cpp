@@ -172,11 +172,15 @@ TEST(CliTest, ListTestsSetsOnlyListTests) {
   expect_config(accepted_config({"--list-tests"}), {.list_tests = true});
 }
 
+TEST(CliTest, BenchSetsOnlyBench) {
+  expect_config(accepted_config({"--bench"}), {.bench = true});
+}
+
 TEST(CliTest, RepeatedSwitchStaysSet) {
   expect_config(
       accepted_config({"--shuffle", "--shuffle", "--fail-fast", "--fail-fast",
-                       "--list-tests", "--list-tests"}),
-      {.shuffle = true, .fail_fast = true, .list_tests = true});
+                       "--list-tests", "--list-tests", "--bench", "--bench"}),
+      {.shuffle = true, .fail_fast = true, .list_tests = true, .bench = true});
 }
 
 TEST(CliTest, LastValueOfAFlagWins) {
@@ -423,6 +427,7 @@ TEST(CliTest, SwitchFlagWithValueIsAnError) {
   EXPECT_EQ(usage_error({"--shuffle=1"}), "--shuffle takes no value");
   EXPECT_EQ(usage_error({"--fail-fast=1"}), "--fail-fast takes no value");
   EXPECT_EQ(usage_error({"--list-tests=1"}), "--list-tests takes no value");
+  EXPECT_EQ(usage_error({"--bench=1"}), "--bench takes no value");
   EXPECT_EQ(usage_error({"--help=1"}), "--help takes no value");
   EXPECT_EQ(usage_error({"--shuffle="}), "--shuffle takes no value");
   EXPECT_EQ(usage_error({"--fail-fast="}), "--fail-fast takes no value");
@@ -570,6 +575,7 @@ TEST(CliTest, UsageListsAllFlags) {
   EXPECT_TRUE(usage_lists("--shuffle"));
   EXPECT_TRUE(usage_lists("--fail-fast"));
   EXPECT_TRUE(usage_lists("--list-tests"));
+  EXPECT_TRUE(usage_lists("--bench"));
   EXPECT_TRUE(usage_lists("--help"));
 }
 
