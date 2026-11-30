@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -55,21 +56,34 @@ void expect_kept(std::string_view text) {
   EXPECT_EQ(string_text(text), quoted(text));
 }
 
-class GroupedNumbers final : public std::numpunct<char> {
+// Not a std::numpunct: libstdc++ needs RTTI to install one.
+class UserNumbers final : public std::num_put<char> {
  protected:
-  char do_decimal_point() const override { return ','; }
-  char do_thousands_sep() const override { return '.'; }
-  std::string do_grouping() const override { return "\3"; }
+  using std::num_put<char>::do_put;
+
+  iter_type do_put(iter_type out, std::ios_base& /*stream*/, char /*fill*/,
+                   decltype(0L) /*value*/) const override {
+    return write("<long>", out);
+  }
+  iter_type do_put(iter_type out, std::ios_base& /*stream*/, char /*fill*/,
+                   double /*value*/) const override {
+    return write("<double>", out);
+  }
+
+ private:
+  static iter_type write(std::string_view text, iter_type out) {
+    return std::ranges::copy(text, out).out;
+  }
 };
 
-class GroupedNumbersLocale {
+class UserLocale {
  public:
-  GroupedNumbersLocale()
+  UserLocale()
       : _previous(std::locale::global(
-            std::locale(std::locale::classic(), new GroupedNumbers))) {}
-  GroupedNumbersLocale(const GroupedNumbersLocale&) = delete;
-  GroupedNumbersLocale& operator=(const GroupedNumbersLocale&) = delete;
-  ~GroupedNumbersLocale() { std::locale::global(_previous); }
+            std::locale(std::locale::classic(), new UserNumbers))) {}
+  UserLocale(const UserLocale&) = delete;
+  UserLocale& operator=(const UserLocale&) = delete;
+  ~UserLocale() { std::locale::global(_previous); }
 
  private:
   std::locale _previous;
@@ -257,7 +271,7 @@ TEST(JsonTextTest, NumbersThatAreNotFiniteAreNull) {
 }
 
 TEST(JsonTextTest, TheGlobalLocaleHasNoEffect) {
-  const GroupedNumbersLocale locale;
+  const UserLocale locale;
   EXPECT_EQ(number_text(1234567.5), "1234567.5");
   EXPECT_EQ(integer_text(1234567), "1234567");
 }
