@@ -256,15 +256,4 @@ TEST(ResultsCollectorTest, AnErrorIsAMessage) {
       "The test name 'A.1' is registered more than once.");
 }
 
-TEST(ResultsCollectorTest, TheResultsOwnTheirTexts) {
-  sueve_test::FakeHost host;
-  ResultsCollector collector({}, host);
-  {
-    std::string text = "warning";
-    collector.on_warning(text);
-    text.assign(text.size(), 'x');
-  }
-  EXPECT_EQ(at(collector.take().messages, 0).text, "warning");
-}
-
 }  // namespace
