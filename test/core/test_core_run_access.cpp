@@ -408,26 +408,23 @@ class KeepingReporter final : public Reporter {
   std::vector<sueve::Failure> _failures;
 };
 
+std::vector<sueve::Failure> take_early_failures() {
+  KeepingReporter keeping;
+  const std::array<Reporter*, 1> reporters{&keeping};
+  const RunScope run(EarlierFailures::TAKE);
+  sueve::detail::send_run_level_failures(reporters);
+  return keeping.failures();
+}
+
 // Another file can report a failure before main() too. It must fail the run.
-class FailuresOfOtherFiles {
- public:
-  FailuresOfOtherFiles() {
-    const std::array<Reporter*, 1> reporters{&_keeping};
-    const RunScope run(EarlierFailures::TAKE);
-    sueve::detail::send_run_level_failures(reporters);
-  }
-  ~FailuresOfOtherFiles() {
-    sueve::detail::record_failures(_keeping.failures());
-  }
-  FailuresOfOtherFiles(const FailuresOfOtherFiles&) = delete;
-  FailuresOfOtherFiles& operator=(const FailuresOfOtherFiles&) = delete;
+template <typename Step>
+void keep_early_failures_around(Step step) {
+  const std::vector<sueve::Failure> failures = take_early_failures();
+  step();
+  sueve::detail::record_failures(failures);
+}
 
- private:
-  KeepingReporter _keeping;
-};
-
-Lines see_outside_runs() {
-  const FailuresOfOtherFiles failures_of_other_files;
+Lines lines_outside_runs() {
   std::vector<Seen> seen{look("before")};
   set_repeat_index(5);
   set_run_seed(5);
@@ -445,10 +442,29 @@ Lines see_outside_runs() {
   return lines_of(seen);
 }
 
+struct OutsideRuns {
+  Lines lines;
+  Lines given_back;
+};
+
+// The inner call keeps only the planted failure. The last step takes it, so
+// that it does not fail the run.
+OutsideRuns see_outside_runs() {
+  OutsideRuns seen;
+  keep_early_failures_around([&seen] {
+    sueve::report_failure(std::source_location{}, false, "planted");
+    keep_early_failures_around([&seen] { seen.lines = lines_outside_runs(); });
+    for (const sueve::Failure& failure : take_early_failures()) {
+      seen.given_back.push_back(failure.message);
+    }
+  });
+  return seen;
+}
+
 #ifdef SUEVE_HAS_EXCEPTIONS
 
-// The value of a default object fails the test.
-Lines see_outside_runs_at_start() noexcept {
+// The values of a default object fail the tests.
+OutsideRuns see_outside_runs_at_start() noexcept {
   try {
     return see_outside_runs();
   } catch (...) {
@@ -458,18 +474,22 @@ Lines see_outside_runs_at_start() noexcept {
 
 #else
 
-Lines see_outside_runs_at_start() noexcept { return see_outside_runs(); }
+OutsideRuns see_outside_runs_at_start() noexcept { return see_outside_runs(); }
 
 #endif
 
 // In a test, there is always a run. Only code before main() is in no run.
-const Lines OUTSIDE_RUNS = see_outside_runs_at_start();
+const OutsideRuns OUTSIDE_RUNS = see_outside_runs_at_start();
 
 TEST(RunAccessTest, OutsideARunThereIsNoCurrentRun) {
-  EXPECT_EQ(OUTSIDE_RUNS,
+  EXPECT_EQ(OUTSIDE_RUNS.lines,
             (Lines{"before no run", "set no run", "after run no run",
                    "after list no run", "after early stop no run", "body A.* 0",
                    "body A.* 1"}));
+}
+
+TEST(RunAccessTest, TheRunsBeforeMainGiveTheEarlyFailuresBack) {
+  EXPECT_EQ(OUTSIDE_RUNS.given_back, Lines{"planted"});
 }
 
 }  // namespace
