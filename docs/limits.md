@@ -349,7 +349,7 @@ These limits apply to `StdFileSystem`.
 - Only the tests on Linux read a file of 256 MiB. On other platforms, the tests use a smaller maximum. On Linux, one test reads a sparse file of 256 MiB, and in one test `read()` refuses a file with one more byte.
 - On Linux, these two tests need a build folder with sparse files. Without sparse files, each test writes 256 MiB. The test that reads the file needs up to 512 MiB of memory.
 - The tests of a file that grows or has no end position use a stream of the test. Only Linux also tests a real file without an end position.
-- Only this stream tests the count of the bytes after the first 64 KiB.
+- `read()` can refuse a file after it reads the first 64 KiB. Only the tests that replace the file with a stream cause this refusal.
 - `write()` has no maximum size. It can make a file that is too large for `read()`.
 - On Windows, the tests need a build folder that supports locked bytes and files that only one handle can open.
 - With MSVC, a read error in a pipe looks like its end. `read()` then returns the first part.
