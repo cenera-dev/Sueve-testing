@@ -1,8 +1,11 @@
 #ifndef SUEVE_PROPERTY_DRAW_HPP
 #define SUEVE_PROPERTY_DRAW_HPP
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <type_traits>
 
 #include "property/sueve_property_choices.hpp"
 
@@ -28,6 +31,15 @@ std::uint64_t draw_unsigned(ChoiceStream& choices, std::uint64_t low,
 double draw_real(ChoiceStream& choices, double low, double high);
 
 std::size_t draw_size(ChoiceStream& choices, std::size_t max);
+
+// By its bits, because fast math can ignore the sign.
+template <typename T>
+T without_sign_of_zero(T value) {
+  using Bits = std::conditional_t<sizeof(T) == sizeof(std::uint32_t),
+                                  std::uint32_t, std::uint64_t>;
+  constexpr Bits sign = ~(std::numeric_limits<Bits>::max() >> 1U);
+  return std::bit_cast<Bits>(value) == sign ? T{0} : value;
+}
 
 }  // namespace sueve::detail
 

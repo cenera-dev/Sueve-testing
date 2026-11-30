@@ -21,6 +21,7 @@ using sueve::detail::draw_real;
 using sueve::detail::draw_signed;
 using sueve::detail::draw_size;
 using sueve::detail::draw_unsigned;
+using sueve::detail::without_sign_of_zero;
 using sueve_test::engine_with;
 
 constexpr std::int64_t LOWEST = std::numeric_limits<std::int64_t>::min();
@@ -180,6 +181,20 @@ TEST(PropertyDrawTest, RealZeroHasNoSign) {
   expect_positive_zero(real_of(0, -0.0, -0.0));
   expect_positive_zero(real_of(0, -0.0, 0.0));
   expect_positive_zero(real_of(1, -TINY, 0.0));
+}
+
+template <typename T>
+void expect_only_negative_zero_changes() {
+  EXPECT_FALSE(std::signbit(without_sign_of_zero(-T{0})));
+  EXPECT_FALSE(std::signbit(without_sign_of_zero(T{0})));
+  constexpr T tiny = std::numeric_limits<T>::denorm_min();
+  EXPECT_EQ(without_sign_of_zero(-tiny), -tiny);
+  EXPECT_EQ(without_sign_of_zero(T{-2}), T{-2});
+}
+
+TEST(PropertyDrawTest, OnlyANegativeZeroLosesItsSign) {
+  expect_only_negative_zero_changes<float>();
+  expect_only_negative_zero_changes<double>();
 }
 
 TEST(PropertyDrawTest, RealReachesBothBounds) {

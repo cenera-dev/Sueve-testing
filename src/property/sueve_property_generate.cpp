@@ -3,9 +3,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <source_location>
-#include <type_traits>
 
 #include "property/sueve_property_choices.hpp"
 #include "property/sueve_property_draw.hpp"
@@ -20,15 +18,6 @@ namespace {
 bool is_finite(double value) {
   constexpr std::uint64_t exponent = 0x7ff0000000000000U;
   return (std::bit_cast<std::uint64_t>(value) & exponent) != exponent;
-}
-
-// By its bits: the value can be -0.0, and fast math can ignore the sign.
-template <typename T>
-T without_sign_of_zero(T value) {
-  using Bits = std::conditional_t<sizeof(T) == sizeof(std::uint32_t),
-                                  std::uint32_t, std::uint64_t>;
-  constexpr Bits sign = ~(std::numeric_limits<Bits>::max() >> 1U);
-  return std::bit_cast<Bits>(value) == sign ? T{0} : value;
 }
 
 template <typename T>
@@ -58,7 +47,7 @@ T real_in_range(detail::ChoiceStream& choices, T low, T high,
   if (!is_ordered(low, high, location)) {
     return low;
   }
-  return without_sign_of_zero(
+  return detail::without_sign_of_zero(
       static_cast<T>(detail::draw_real(choices, low, high)));
 }
 
