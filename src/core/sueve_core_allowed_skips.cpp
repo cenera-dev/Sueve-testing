@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 
+#include "core/sueve_core_text.hpp"
 #include "sueve/sueve_host.hpp"
 
 namespace sueve::detail {
@@ -14,20 +15,13 @@ namespace {
 
 constexpr char LINE_END = '\n';
 constexpr char COMMENT_START = '#';
-constexpr std::string_view BLANK_CHARACTERS = " \t\r";
 
 constexpr const char* NO_FILE_SYSTEM_ERROR =
     "The host has no file system for the file of allowed skips.";
 
 // Empty for a line without a name.
 std::string_view name_in(std::string_view line) {
-  line = line.substr(0, line.find(COMMENT_START));
-  const std::size_t first = line.find_first_not_of(BLANK_CHARACTERS);
-  if (first == std::string_view::npos) {
-    return {};
-  }
-  const std::size_t last = line.find_last_not_of(BLANK_CHARACTERS);
-  return line.substr(first, last - first + 1);
+  return trim_blanks(line.substr(0, line.find(COMMENT_START)));
 }
 
 }  // namespace

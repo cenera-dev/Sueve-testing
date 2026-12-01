@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "core/sueve_core_gate.hpp"
+#include "core/sueve_core_text.hpp"
 
 namespace sueve::detail {
 
@@ -122,10 +123,7 @@ std::string count_of(std::size_t count, Noun noun) {
 }
 
 std::string full_name(const TestCase& test_case) {
-  std::string name(test_case.suite);
-  name += '.';
-  name += test_case.name;
-  return name;
+  return detail::full_name(test_case.suite, test_case.name);
 }
 
 std::string in_parentheses(std::int64_t duration_ms, std::string_view suffix) {
@@ -200,7 +198,7 @@ std::string reason_line(const GateReason& reason) {
   std::string line = "gate: ";
   line += gate_reason_name(reason.kind);
   if (has_test_case(reason)) {
-    line += ": " + reason.suite + "." + reason.name;
+    line += ": " + detail::full_name(reason.suite, reason.name);
   }
   return line;
 }

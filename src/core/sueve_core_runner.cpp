@@ -307,9 +307,12 @@ class Runner {
   }
 
   void add_benchmarks_to_gate(const Plan& plan) const {
+    if (_gate == nullptr) {
+      return;
+    }
     for (const Suite& suite : plan) {
       for (const TestCase* test_case : suite.tests) {
-        if (_gate != nullptr && is_without_ndebug(test_case)) {
+        if (is_without_ndebug(test_case)) {
           _gate->add(GateReasonKind::BENCH_WITHOUT_NDEBUG, *test_case);
         }
       }

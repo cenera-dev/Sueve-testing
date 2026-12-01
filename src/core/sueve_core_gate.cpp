@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "core/sueve_core_allowed_skips.hpp"
+#include "core/sueve_core_text.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_test_case.hpp"
 
@@ -80,9 +81,8 @@ void Gate::judge_checks(const TestResult& result) {
 }
 
 void Gate::judge_skip(const TestCase& test_case) {
-  std::string full_name(test_case.suite);
-  full_name.append(".").append(test_case.name);
-  if (std::ranges::find(_allowed_skips, full_name) == _allowed_skips.end()) {
+  const std::string skipped = full_name(test_case.suite, test_case.name);
+  if (std::ranges::find(_allowed_skips, skipped) == _allowed_skips.end()) {
     add(GateReasonKind::SKIP_NOT_ALLOWED, test_case);
   }
 }

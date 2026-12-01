@@ -17,6 +17,7 @@
 #include "core/sueve_core_filter.hpp"
 #include "core/sueve_core_finite.hpp"
 #include "core/sueve_core_run_minimums.hpp"
+#include "core/sueve_core_text.hpp"
 #include "sueve/sueve_core_entry.hpp"
 #include "sueve/sueve_core_run_config.hpp"
 
@@ -104,17 +105,6 @@ bool parse_number(std::string_view text, Number& number) {
   const char* const last = first + text.size();
   const auto [end, error] = std::from_chars(first, last, number);
   return !text.empty() && error == std::errc{} && end == last;
-}
-
-constexpr std::string_view BLANK_CHARACTERS = " \t\r\n";
-
-std::string_view trim_blanks(std::string_view text) {
-  const std::size_t first = text.find_first_not_of(BLANK_CHARACTERS);
-  if (first == std::string_view::npos) {
-    return {};
-  }
-  const std::size_t last = text.find_last_not_of(BLANK_CHARACTERS);
-  return text.substr(first, last - first + 1);
 }
 
 bool parse_filter(std::string_view value, RunConfig& config) {
