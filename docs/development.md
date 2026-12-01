@@ -83,11 +83,11 @@ A note in this line is a limit of the result. Tell it to the reviewer:
 - Pierzu cannot read all code of a changed file, so it did not measure that code.
   One old finding of a file can hide new code of the same file.
 - clang-tidy does not see the code that belongs to an option of `cl`.
-- clang-tidy found warnings in files that did not change. They are not a failure. A changed file can be their cause.
+- clang-tidy found warnings in files that did not change. They are not a failure, but a template in a changed file can be their cause.
 
 Other limits of the gate:
 
-- When a changed header is inactive in a source, clang-tidy tries 8 other sources. Then the check fails.
+- When a changed header is inactive in its source, clang-tidy tries 8 other sources. If no source reads it, the check fails.
 - clang-tidy checks a source with the compile definitions of one of its targets.
 - A change of `.clang-format` or `.clang-tidy` does not check the files that did not change.
 
