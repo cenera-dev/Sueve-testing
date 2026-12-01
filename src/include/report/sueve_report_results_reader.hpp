@@ -29,7 +29,7 @@ struct RecordedBench {
 // Only the benchmarks of the last iteration that passed and have a payload, in
 // the order of the file. The reader does not check the earlier iterations. Two
 // entries can have one name: the writer replaces bytes that are not UTF-8. The
-// times are in order and not negative, but a median can be zero.
+// times are in order and not negative, and a median is not zero.
 struct RecordedResults {
   BuildEnvironment environment;
   std::vector<RecordedBench> benches;

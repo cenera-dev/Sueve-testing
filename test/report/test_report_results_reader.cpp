@@ -460,12 +460,33 @@ TEST(ResultsReaderTest, NegativeTimesAreAnError) {
                  "'min_ns':null,'max_ns':-1}");
 }
 
-TEST(ResultsReaderTest, EqualTimesAndZeroAreAccepted) {
-  for (const std::string_view time : {"0", "-0", "7"}) {
-    std::string result{RESULT};
-    for (const std::string_view number : {":3", ":2", ":4", ":1", ":5"}) {
-      result = replaced(result, number, std::string{":"}.append(time));
-    }
+TEST(ResultsReaderTest, EqualTimesAreAccepted) {
+  std::string result{RESULT};
+  for (const std::string_view number : {":3", ":2", ":4", ":1", ":5"}) {
+    result = replaced(result, number, ":7");
+  }
+  expect_names(with_results(result), {"S.N"});
+}
+
+TEST(ResultsReaderTest, MedianOfZeroIsAnError) {
+  for (const std::string_view zero : {"0", "-0", "0.0", "-0e5"}) {
+    std::string result = replaced(RESULT, ":1", ":0");
+    result = replaced(result, ":2", ":0");
+    result = replaced(result, ":3", std::string{":"}.append(zero));
+    expect_error(with_results(result), ResultsErrorKind::DAMAGED);
+  }
+}
+
+TEST(ResultsReaderTest, OtherTimesCanBeZero) {
+  for (const std::string_view zero : {":0", ":-0"}) {
+    std::string result = replaced(RESULT, ":1", zero);
+    expect_names(with_results(result), {"S.N"});
+    result = replaced(result, ":2", zero);
+    expect_names(with_results(result), {"S.N"});
+    result = replaced(result, ":3", ":4.9e-324");
+    expect_names(with_results(result), {"S.N"});
+    result = replaced(result, ":4.9e-324", ":null");
+    result = replaced(replaced(result, ":4", zero), ":5", zero);
     expect_names(with_results(result), {"S.N"});
   }
 }

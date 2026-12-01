@@ -88,7 +88,7 @@ bool has_possible_times(const RecordedBench& bench) {
     }
     previous = time.value_or(previous);
   }
-  return true;
+  return bench.median_ns != 0.0;
 }
 
 bool is_known_status(std::string_view status) {
