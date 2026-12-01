@@ -15,8 +15,13 @@ protected_files() {
     ':(top,icase)test/bootstrap/expected_smoke_output.txt'
 }
 
-WEAK_LINE='NOLINT|pragma[[:space:]]+warning|diagnostic[[:space:]]+ignored'
-WEAK_LINE="$WEAK_LINE"'|_CRT_SECURE_NO|[/-]wd[0-9]|-Wno-|[^[:alnum:]][/-]W[0-3]([^[:alnum:]]|$)'
+# These variables change what git compares.
+unset GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS GIT_ICASE_PATHSPECS
+export GIT_NO_REPLACE_OBJECTS=1
+
+WEAK_LINE='NOLINT|[Pp]ragma[^[:alnum:]]+warning|diagnostic[[:space:]]+ignored|system_header'
+WEAK_LINE="$WEAK_LINE"'|_CRT_SECURE_NO|[/-]wd[0-9]|-Wno-|[/-]external:'
+WEAK_LINE="$WEAK_LINE"'|[^[:alnum:]][/-](W[0-3]|w)([^[:alnum:]]|$)'
 WEAK_LINE="$WEAK_LINE"'|SKIP[[:space:]]*\('
 
 # Prints what the user must accept between two commits or trees. Nothing: no reason.
@@ -24,7 +29,7 @@ changes_for_the_user() {
   files=$(protected_files git diff-tree -r --name-only --no-renames "$1" "$2") || return 1
   diff=$(git diff-tree -r -p -U0 --text --no-renames --no-color --no-ext-diff --no-textconv \
     --output-indicator-new='>' "$1" "$2" -- ':(top)' ':(top,exclude,icase)*.md') || return 1
-  lines=$(printf '%s\n' "$diff" | LC_ALL=C grep -aE "^>.*($WEAK_LINE)")
+  lines=$(printf '%s\n' "$diff" | LC_ALL=C grep -a '^>' | LC_ALL=C grep -aE "$WEAK_LINE")
   [ $? -le 1 ] || return 1
   [ -z "$files" ] || printf 'protected files:\n%s\n' "$(first_lines "$files")"
   [ -z "$lines" ] || printf 'lines that can weaken a check:\n%s\n' "$(first_lines "$lines")"

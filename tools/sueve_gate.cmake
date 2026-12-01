@@ -103,6 +103,7 @@ set(summary "")
 
 run_check(tree sueve_gate_tree)
 commit_of(HEAD first_commit)
+remove_record("${MODE}" "${first_commit}")
 set(first_tree "${last_line}")
 run_check(main sueve_gate_main)
 run_check(build sueve_gate_build)

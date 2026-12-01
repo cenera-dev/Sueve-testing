@@ -40,12 +40,17 @@ if(NOT DEFINED MODE)
   set(MODE full)
 endif()
 commit_of(HEAD commit)
+remove_record("${MODE}" "${commit}")
 file(APPEND "${GATE_ROOT}/../runs" "${MODE}\n")
 if(EXISTS "${GATE_ROOT}/../gate_slow")
   execute_process(COMMAND sleep 6)
 endif()
 if(EXISTS "${GATE_ROOT}/../gate_moves_head")
   execute_process(COMMAND git commit -q --no-verify --allow-empty -m moved WORKING_DIRECTORY "${GATE_ROOT}")
+endif()
+if(EXISTS "${GATE_ROOT}/../gate_lies")
+  message("sueve gate: PASSED (fast)")
+  cmake_language(EXIT 1)
 endif()
 if(EXISTS "${GATE_ROOT}/../gate_stops")
   cmake_language(EXIT 0)
@@ -65,7 +70,7 @@ END
   echo one >f.cpp
   g add .
   g commit -q -m base
-  g worktree add -q "$wt" -b work/a main
+  g worktree add -q "$wt" -b work/a main || exit 2
 }
 
 install_hooks() { (cd "$main" && sh tools/hooks/sueve_hooks.sh install) >/dev/null || exit 2; }
@@ -141,6 +146,7 @@ commit_forms() {
   form 'missing cmake' blocked blocked stage 'PATH=/usr/bin:/mingw64/bin env -u "ProgramFiles(x86)" git commit -q -m x'
   form 'cmake not in PATH' blocked moved stage 'PATH=/usr/bin:/mingw64/bin git commit -q -m x'
   form 'gate stops early with exit code 0' blocked blocked stage 'touch ../gate_stops; g commit -q -m x'
+  form 'gate with its last line and exit code 1' blocked blocked stage 'touch ../gate_lies; g commit -q -m x'
   form 'commit in main' blocked blocked : 'cd ../main; stage; g commit -q -m x'
   form 'first commit of an orphan branch' blocked blocked 'g switch -q --orphan o; stage' 'g commit -q -m x'
   form 'rebase --exec commit --amend' blocked moved two_branches 'GIT_SEQUENCE_EDITOR=true g rebase -q -i --exec "git commit -q --amend --allow-empty -m e" other; git rebase --abort 2>/dev/null; git log -1 --format=%s'
@@ -220,6 +226,14 @@ rules() {
   line_rule 'int x;  // NOLINT' blocked
   line_rule '#pragma warning(disable : 4100)' blocked
   line_rule '# pragma   GCC diagnostic ignored "-Wx"' blocked
+  form 'protected change with GIT_LITERAL_PATHSPECS' blocked blocked 'echo 1 >tools/n.txt; g add .' 'GIT_LITERAL_PATHSPECS=1 git commit -q -m x'
+  line_rule '__pragma(warning(disable : 1))' blocked
+  line_rule '_Pragma("warning(disable : 1)")' blocked
+  line_rule '#pragma GCC system_header' blocked
+  line_rule '/W0' blocked CMakeLists.txt
+  line_rule 'target_compile_options(a -w)' blocked CMakeLists.txt
+  line_rule 'target_compile_options(a /external:W0)' blocked CMakeLists.txt
+  line_rule '#define _CRT_SECURE_NO_WARNINGS' blocked
   line_rule 'target_compile_options(a /wd4100)' blocked CMakeLists.txt
   line_rule 'target_compile_options(a -Wno-unused)' blocked CMakeLists.txt
   line_rule 'target_compile_options(a /W0)' blocked CMakeLists.txt
@@ -232,6 +246,8 @@ rules() {
   rule 'NOLINT in a file with a name with spaces' work/a 'echo "// NOLINT" >"a b.cpp"; g add .' blocked
   rule 'NOLINT in a binary file' work/a 'printf "a\0 // NOLINT\n" >b.cpp; g add .' blocked
   rule 'NOLINT that is staged and not on disk' work/a 'echo "// NOLINT" >>f.cpp; g add .; echo one >f.cpp' blocked
+  form 'plain merge of main with a protected change' blocked moved 'commit_file a.txt a; cd "$main"; commit_file tools/n.txt n' 'g merge -q --no-edit main'
+  form 'protected change during a rebase of review/x' blocked moved 'g switch -q -c review/x; commit_file b.txt b' 'GIT_SEQUENCE_EDITOR=true g rebase -q -i --no-ff --exec "echo n >tools/n.txt; git add .; git commit -q --amend --no-edit" main || { g reset -q --hard; g rebase --abort; }'
   rule 'merge of main with a protected change' work/a 'commit_file a.txt a; cd "$main"; commit_file tools/n.txt n; cd "$wt"; g merge -q --no-commit --no-ff main' passed
 }
 
@@ -270,6 +286,8 @@ main_forms() {
   main_form 'merge --no-ff' blocked blocked 'g merge -q --no-ff --no-edit work/a'
   main_form 'update-ref' blocked moved 'g update-ref refs/heads/main $new'
   main_form 'update-ref of MAIN' blocked moved 'g update-ref refs/heads/MAIN $new'
+  main_form 'update-ref of refs/Heads/main' blocked moved 'g update-ref refs/Heads/main $new'
+  main_form 'update-ref of REFS/heads/main' blocked moved 'g update-ref REFS/heads/main $new'
   main_form 'update-ref from the worktree' blocked moved 'g -C "$wt" update-ref refs/heads/main $new'
   main_form 'branch -f' blocked moved 'g switch -q -c side; g branch -f main $new'
   main_form 'reset --hard' blocked moved 'g reset -q --hard $new'
@@ -302,6 +320,23 @@ main_forms() {
   main_form 'OPEN: symbolic-ref of main' moved moved 'g symbolic-ref refs/heads/main refs/heads/work/a'
   main_form 'OPEN: -c core.hooksPath' moved moved 'g -c core.hooksPath=/dev/null merge -q --ff-only work/a'
   main_form 'OPEN: the hook is gone' moved moved 'rm .git/hooks/reference-transaction; g merge -q --ff-only work/a'
+}
+
+single_cases() {
+  wanted single || return 0
+  make_repository
+  install_hooks
+  touch "$base/gate_passes"
+  (cd "$wt" && g commit -q --allow-empty -m x 2>/dev/null)
+  report 'single: no stamp after a commit' '' "$(ls "$main/.git/worktrees/wt" | grep stamp)"
+  cd "$main"
+  old=$(git rev-parse HEAD)
+  g update-ref refs/heads/main "$old" 2>/dev/null
+  report 'single: the same value without a record' 0 $?
+  g -c core.hooksPath=/dev/null commit -q --allow-empty -m later
+  mkdir -p .git/sueve-gate && echo "$old" >".git/sueve-gate/$old"
+  g reset -q --hard "$old" 2>/dev/null
+  report 'single: an old commit of main with a record' 128 $?
 }
 
 accept_forms() { # a protected change with a record
@@ -362,10 +397,14 @@ record_forms() {
   record_form 'file that is skipped' none 'g update-index --skip-worktree f.txt; echo 1 >>f.txt'
   record_form 'detached HEAD' none 'g switch -q --detach'
   record_form 'HEAD moves during the gate' none 'touch ../gate_moves_head'
+  record_form 'a full run that fails after a pass' none 'run_gate "$wt"; rm ../gate_passes'
+  record_form 'a fast run that fails after a pass' written 'run_gate "$wt"; rm ../gate_passes' fast
   wanted 'record: pass of a commit' || return 0
   make_repository
   install_hooks
   touch "$base/gate_passes"
+  (cd "$main" && g commit -q --allow-empty -m m) >/dev/null 2>&1
+  report 'record: commit in main does not start the gate' '' "$(cat "$base/runs" 2>/dev/null)"
   (cd "$wt" && stage && g commit -q -m n) 2>/dev/null
   report 'record: pass of a commit hook writes none' '' "$(ls "$main/.git/sueve-gate" 2>/dev/null)"
 }
@@ -464,6 +503,8 @@ installer() {
   git config core.hooksPath x
   install_step 'check with core.hooksPath' 1 "$script check"
   install_step 'install with core.hooksPath' 1 "$script install"
+  git config core.hooksPath ''
+  install_step 'check with an empty core.hooksPath' 1 "$script check"
   git config --unset core.hooksPath
   git checkout -q tools
   rm $h/reference-transaction
@@ -483,6 +524,7 @@ uncovered_forms
 kill_forms
 rules
 main_forms
+single_cases
 accept_forms
 record_forms
 working_day

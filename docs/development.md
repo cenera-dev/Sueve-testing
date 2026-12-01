@@ -158,6 +158,7 @@ flowchart LR
 
 A full pass with `CONFIG=Debug` writes a record for `HEAD` in the folder `.git/sueve-gate`.
 It writes no record when a file is not committed, when `HEAD` is detached, or when `HEAD` moved.
+A new full run first removes the record of its commit.
 The line `record:` in the output gives the result. An amended or rebased commit needs a new full pass.
 
 ### Install the hooks
@@ -172,6 +173,19 @@ sh tools/hooks/sueve_hooks.sh uninstall
 
 `install` does not replace a hook of another tool. `check` compares the installed hooks with `main`.
 Run `install` again after each change of a hook on `main`.
+
+The guard is a `PreToolUse` hook of Claude Code in `.claude/settings.json`, for the tools `Bash` and `PowerShell`:
+
+```json
+{
+  "type": "command",
+  "command": "perl \"$CLAUDE_PROJECT_DIR/tools/hooks/sueve_claude_guard.pl\"",
+  "timeout": 30,
+  "onFailure": "block"
+}
+```
+
+The guard does nothing in a clone without the installed hooks.
 
 ### Work with the hooks
 
@@ -191,11 +205,13 @@ The hook of `main` refuses these changes, also with a record:
 The branch `review/<name>` is for these changes. On other branches, `pre-commit` refuses them early.
 The hook of `main` does not use the branch name, because each agent can make a branch.
 
-The user reads the change. Then the user accepts one commit. This is only for the user, and not for an agent:
+The user reads the change. Then the user accepts one commit. This is only for the user, and not for an agent.
+Get the hash one time. Use this hash in each command, because the branch can move:
 
 ```sh
-git diff main review/tools-example
-SUEVE_USER_ACCEPTS=$(git rev-parse review/tools-example) git merge --ff-only review/tools-example
+commit=$(git rev-parse review/tools-example)
+git diff main $commit
+SUEVE_USER_ACCEPTS=$commit git merge --ff-only $commit
 ```
 
 The value is the hash of the commit, with 7 characters or more. For another commit, the variable has no effect.

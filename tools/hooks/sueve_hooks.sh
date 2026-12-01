@@ -24,7 +24,8 @@ require_no_foreign_hook() {
 }
 
 require_default_folder() {
-  [ -z "$(git config core.hooksPath)" ] ||
+  git config --get core.hooksPath >/dev/null
+  [ $? -eq 1 ] ||
     fail "core.hooksPath is set: git does not use $folder" "$(git config --show-origin --get-all core.hooksPath)"
 }
 

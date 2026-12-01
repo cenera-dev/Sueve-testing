@@ -48,7 +48,7 @@ require_is_packed() {
 
 while read -r old new ref; do
   case $ref in
-    refs/heads/[Mm][Aa][Ii][Nn])
+    [Rr][Ee][Ff][Ss]/[Hh][Ee][Aa][Dd][Ss]/[Mm][Aa][Ii][Nn])
       case $new in
         *[!0]*) require_may_become_main "$new" ;;
         *) require_is_packed "$old" ;;
