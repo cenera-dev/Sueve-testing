@@ -240,6 +240,26 @@ std::size_t elements_of(const Bush& bush) {
   return count;
 }
 
+// One type for each level, so that an error cannot overflow the stack.
+template <std::size_t Levels>
+struct Thicket {
+  std::size_t descendants = 0;
+};
+
+template <std::size_t Levels>
+Thicket<Levels> generate(std::type_identity<Thicket<Levels>> /*type*/,
+                         Source& source) {
+  Thicket<Levels> thicket;
+  if constexpr (Levels > 0) {
+    using Child = std::optional<Thicket<Levels - 1>>;
+    for (int branch = 0; branch < 16; ++branch) {
+      const auto child = generate(std::type_identity<Child>{}, source);
+      thicket.descendants += child.has_value() ? 1 + child->descendants : 0;
+    }
+  }
+  return thicket;
+}
+
 template <typename T>
 T from_choices(const Choices& given) {
   ChoiceStream choices(given);
@@ -460,6 +480,10 @@ TEST(PropertyArbitraryTest, LengthIsHalvedAtEachDepth) {
   EXPECT_EQ(generated_below<70>(source), 0U);
 }
 
+std::size_t elements_of(const std::optional<bool>& value) {
+  return value.has_value() ? 1 : 0;
+}
+
 template <typename T>
 std::size_t elements_of(const std::vector<T>& values) {
   std::size_t count = values.size();
@@ -502,6 +526,62 @@ TEST(PropertyArbitraryTest, EachSourceHasItsOwnVectorElements) {
   EXPECT_EQ(elements_of(generated<Large>(first)), 10'000U);
   Source second(choices);
   EXPECT_EQ(elements_of(generated<std::vector<bool>>(second)), 32U);
+}
+
+TEST(PropertyArbitraryTest, NestedOptionalCountsAsAnElement) {
+  using Values = std::vector<std::vector<std::optional<bool>>>;
+  ChoiceStream choices(Choices(100'000, LARGEST));
+  Source source(choices);
+  std::size_t count = 0;
+  for (int argument = 0; argument < 9; ++argument) {
+    EXPECT_EQ(elements_of(generated<Values>(source)), 32U + 512U + 512U);
+  }
+  for (int argument = 0; argument < 3; ++argument) {
+    count += elements_of(generated<Values>(source));
+  }
+  EXPECT_EQ(count, 10'000U - (9U * 1056U));
+}
+
+TEST(PropertyArbitraryTest, EmptyNestedOptionalDoesNotCount) {
+  using Nested = std::optional<std::optional<bool>>;
+  Choices given;
+  for (int draw = 0; draw < 12'000; ++draw) {
+    given.insert(given.end(), {1, 0});
+  }
+  given.insert(given.end(), 100, LARGEST);
+  ChoiceStream choices(given);
+  Source source(choices);
+  for (int draw = 0; draw < 12'000; ++draw) {
+    generated<Nested>(source);
+  }
+  EXPECT_EQ(generated<std::vector<bool>>(source).size(), 32U);
+}
+
+TEST(PropertyArbitraryTest, OuterOptionalDoesNotCount) {
+  ChoiceStream choices(Choices(30'000, LARGEST));
+  Source source(choices);
+  std::size_t values = 0;
+  for (int draw = 0; draw < 12'000; ++draw) {
+    values += elements_of(generated<std::optional<bool>>(source));
+  }
+  EXPECT_EQ(values, 12'000U);
+  EXPECT_EQ(generated<std::vector<bool>>(source).size(), 32U);
+}
+
+TEST(PropertyArbitraryTest, NestedOptionalIsEmptyAtTheLimit) {
+  using Nested = std::optional<std::optional<bool>>;
+  ChoiceStream choices(Choices(100'000, LARGEST));
+  Source source(choices);
+  EXPECT_EQ(elements_of(generated<Large>(source)), 10'000U);
+  const std::size_t recorded = choices.recorded().size();
+  EXPECT_EQ(generated<Nested>(source), Nested{std::in_place});
+  EXPECT_EQ(choices.recorded().size(), recorded + 2);
+  EXPECT_EQ(choices.recorded().back(), 0U);
+}
+
+TEST(PropertyArbitraryTest, TypeWithManyOptionalsOfItselfEnds) {
+  const Choices all(200'000, LARGEST);
+  EXPECT_EQ(from_choices<Thicket<8>>(all).descendants, 10'016U);
 }
 
 TEST(PropertyArbitraryTest, TypeWithFourVectorsOfItselfEnds) {

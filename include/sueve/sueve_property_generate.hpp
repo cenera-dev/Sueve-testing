@@ -82,7 +82,7 @@ class SUEVE_API Source {
 
   detail::ChoiceStream& _choices;
   std::size_t _depth = 0;
-  std::size_t _vector_elements = 0;
+  std::size_t _elements = 0;
 };
 
 namespace detail::adl {
@@ -226,10 +226,11 @@ inline bool has_next_element(Source& source, std::size_t length,
 }
 
 inline constexpr std::size_t MAX_DEPTH = 6;
-inline constexpr std::size_t MAX_VECTOR_ELEMENTS = 10'000;
+inline constexpr std::size_t MAX_ELEMENTS = 10'000;
 
 // Vectors and optionals in others get shorter, and a Source gives a limited
-// number of vector elements, or a type that contains itself could never end.
+// number of elements, or a type that contains itself could never end. The
+// elements are those of vectors and the values of nested optionals.
 class NestingScope {
  public:
   explicit NestingScope(Source& source)
@@ -241,21 +242,28 @@ class NestingScope {
   NestingScope& operator=(const NestingScope&) = delete;
 
   bool has_next_element(std::size_t length) const {
-    const bool is_full = _source._vector_elements == MAX_VECTOR_ELEMENTS;
-    const std::size_t max = is_full ? length : max_length();
-    const bool result = detail::has_next_element(_source, length, max);
-    if (result) {
-      ++_source._vector_elements;
-    }
-    return result;
+    const std::size_t max = is_full() ? length : max_length();
+    return counted(detail::has_next_element(_source, length, max));
   }
 
   bool has_value() const {
-    const std::size_t max = _depth < MAX_DEPTH ? 1 : 0;
-    return _source.size(max) != 0;
+    if (_depth == 0) {
+      return _source.boolean();
+    }
+    const std::size_t max = _depth < MAX_DEPTH && !is_full() ? 1 : 0;
+    return counted(_source.size(max) != 0);
   }
 
  private:
+  bool is_full() const { return _source._elements == MAX_ELEMENTS; }
+
+  bool counted(bool exists) const {
+    if (exists) {
+      ++_source._elements;
+    }
+    return exists;
+  }
+
   std::size_t max_length() const {
     return _depth < MAX_DEPTH ? MAX_GENERATED_LENGTH >> _depth : 0;
   }
