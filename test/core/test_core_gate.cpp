@@ -145,6 +145,17 @@ TEST(GateTest, OneReasonOfATestCaseIsKeptOneTime) {
             (Lines{"no_checks S.N", "no_tests_ran .", "skip_not_allowed S.N"}));
 }
 
+TEST(GateTest, OnlyACompleteGateWithoutReasonsPasses) {
+  Gate gate({});
+  EXPECT_FALSE(gate.result().passed);
+  gate.complete();
+  EXPECT_TRUE(gate.result().passed);
+  EXPECT_EQ(gate.result().reasons.size(), 0U);
+  gate.add(GateReasonKind::NO_TESTS_RAN);
+  EXPECT_FALSE(gate.result().passed);
+  EXPECT_EQ(gate.result().reasons.size(), 1U);
+}
+
 TEST(GateTest, AReasonOwnsItsNames) {
   std::string suite = "Suite";
   std::string name = "Name";

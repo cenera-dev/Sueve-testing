@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "core/sueve_core_gate.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_test_case.hpp"
 
@@ -85,6 +86,7 @@ struct RunResults {
   RunSettings run;
   std::vector<RunMessage> messages;
   std::vector<StoredFailure> run_level_failures;
+  std::optional<GateResult> gate;
   std::vector<IterationResults> iterations;
 };
 

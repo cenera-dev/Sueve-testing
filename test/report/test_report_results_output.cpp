@@ -6,6 +6,7 @@
 #include <source_location>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -537,6 +538,77 @@ TEST(ResultsOutputTest, TheRunSeesTheTestsThatTheFileSystemRegisters) {
   const Run result = run_on(host, {}, with_results({.seed = 7}));
   EXPECT_EQ(result.exit_code, 0);
   EXPECT_TRUE(result.console.starts_with("Note: seed = 7\n")) << result.console;
+}
+
+void check_one() { EXPECT_EQ(1, 1); }
+
+void skip() { sueve::report_skip(std::source_location::current(), "reason"); }
+
+RunConfig strict_with_results(RunConfig config = {}) {
+  config.strict = true;
+  return with_results(std::move(config));
+}
+
+TEST(GateOfTheFileTest, ARunThatIsNotStrictHasNoGate) {
+  expect_json(last_bytes(run(one_test(), with_results())), "'gate':null,");
+}
+
+TEST(GateOfTheFileTest, AGateThatPassedHasNoReasons) {
+  const Run result = run(one_test(check_one), strict_with_results());
+  expect_complete_file(result, "0");
+  expect_json(last_bytes(result),
+              "'gate':{'strict':true,'passed':true,'reasons':[]},");
+}
+
+TEST(GateOfTheFileTest, AGateThatFailedHasItsReasons) {
+  const Run result = run({make_test("A", "1", check_one),
+                          make_test("A", "2", pass), make_test("A", "3", skip)},
+                         strict_with_results());
+  expect_complete_file(result, "1");
+  expect_json(last_bytes(result),
+              "'gate':{'strict':true,'passed':false,'reasons':["
+              "{'reason':'no_checks','suite':'A','name':'2'},"
+              "{'reason':'skip_not_allowed','suite':'A','name':'3'}]},");
+}
+
+TEST(GateOfTheFileTest, AFailedTestAloneDoesNotFailTheGate) {
+  const Run result = run(one_test(fail), strict_with_results());
+  expect_complete_file(result, "1");
+  expect_json(last_bytes(result),
+              "'gate':{'strict':true,'passed':true,'reasons':[]},");
+}
+
+TEST(GateOfTheFileTest, ANoMatchIsAReasonWithoutNames) {
+  const Run result =
+      run(one_test(check_one), strict_with_results({.filter = "None.*"}));
+  expect_complete_file(result, "1");
+  expect_json(last_bytes(result),
+              "'gate':{'strict':true,'passed':false,'reasons':["
+              "{'reason':'no_match','suite':'','name':''}]},");
+}
+
+TEST(GateOfTheFileTest, TheGateOfAnEarlyStopDidNotPass) {
+  const std::string gate =
+      "'gate':{'strict':true,'passed':false,'reasons':[]},";
+  const Run no_tests = run({}, strict_with_results());
+  expect_complete_file(no_tests, "3");
+  expect_json(last_bytes(no_tests), gate);
+  const Run duplicate = run(duplicate_tests(), strict_with_results());
+  expect_complete_file(duplicate, "2");
+  expect_json(last_bytes(duplicate), gate);
+  const Run setup_error =
+      run(one_test(), strict_with_results({.allowed_skips_path = "none"}));
+  expect_complete_file(setup_error, "2");
+  expect_json(last_bytes(setup_error), gate);
+}
+
+TEST(GateOfTheFileTest, TheFileHasTheChecksOfTheTest) {
+  const auto checks = [] {
+    EXPECT_EQ(1, 1);
+    SUCCEED();
+  };
+  expect_json(last_bytes(run(one_test(checks), with_results())),
+              "'artifacts':[],'checks':2,'succeeds':1,'payload':null");
 }
 
 TEST(NdebugOfTest, IsEmptyWithoutABenchmark) {

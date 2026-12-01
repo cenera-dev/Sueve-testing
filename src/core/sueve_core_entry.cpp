@@ -237,6 +237,10 @@ std::unique_ptr<detail::Gate> make_gate(RunSetup& setup,
              : nullptr;
 }
 
+std::optional<detail::GateResult> result_of(const detail::Gate* gate) {
+  return gate != nullptr ? std::optional(gate->result()) : std::nullopt;
+}
+
 }  // namespace
 
 InitStatus init(int& argc, char** argv, ExtraArgs extra) {
@@ -293,7 +297,9 @@ int run_and_write_results(const RunConfig& config, Host& host,
                 {.baseline = baseline.get(), .gate = gate.get()})
           : stop_at_setup_errors(tests, {.config = raised, .host = host},
                                  reporters, setup.errors);
-  const std::optional<std::string> error = results.finish(exit_code);
+  const std::optional<GateResult> gate_result = result_of(gate.get());
+  const std::optional<std::string> error =
+      results.finish(exit_code, gate_result);
   const bool failed =
       results.collector() != nullptr &&
       report_after_run({.config = raised, .host = host}, reporters, error);

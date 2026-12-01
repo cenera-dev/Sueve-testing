@@ -8,6 +8,7 @@
 #include <variant>
 #include <vector>
 
+#include "core/sueve_core_gate.hpp"
 #include "report/sueve_report_json_reader.hpp"
 #include "report/sueve_report_results.hpp"
 #include "report/sueve_report_results_reader.hpp"
@@ -24,6 +25,7 @@ using sueve::BenchVerdict;
 using sueve::Kind;
 using sueve::PropertyResult;
 using sueve::TestStatus;
+using sueve::detail::GateResult;
 using sueve::detail::incomplete_results_text;
 using sueve::detail::JsonError;
 using sueve::detail::JsonErrorKind;
@@ -193,6 +195,7 @@ TEST(ResultsReaderTest, TextOfTheWriterIsReadAgain) {
       .run = {.filter = "*", .bench = true},
       .messages = {{.text = "w"}},
       .run_level_failures = {{.message = "r"}},
+      .gate = GateResult{.reasons = {{.suite = "S", .name = "N"}}},
       .iterations = {
           {.number = 1,
            .results = {bench_result("Old", TestStatus::PASSED, measured(1))}},
@@ -215,6 +218,38 @@ TEST(ResultsReaderTest, TextOfTheWriterIsReadAgain) {
   expect_measured(results.benches[0], 2.25);
   EXPECT_EQ(results.benches[1].name, "\xC3\xA9 \"\x01");
   expect_measured(results.benches[1], 12345.678901234567);
+}
+
+// The bytes of a complete file. The writer before the strict mode wrote no
+// checks and no gate.
+std::string written_file(std::string_view checks, std::string_view gate) {
+  return std::string{
+      "{'schema':'sueve-results/1','state':'complete','exit_code':0,"
+      "'environment':{'compiler':'X 1','pointer_bits':64,'ndebug':true,"
+      "'exceptions':true},'run':{'filter':'*','repeat':1,'shuffle':false,"
+      "'seed':'0','bench':true},'messages':[],'run_level_failures':[],"}
+      .append(gate)
+      .append(
+          "'iterations':[{'number':1,'duration_ns':5,'results':[{'kind':"
+          "'bench','suite':'S','name':'N','status':'passed','file':'f.cpp',"
+          "'line':7,'duration_ns':4,'failures':[],'skip':null,'artifacts':[],")
+      .append(checks)
+      .append(
+          "'payload':{'iterations':1,'median_ns':3,'low_ns':2,'high_ns':4,"
+          "'min_ns':1,'max_ns':5,'samples_ns':[3],'baseline':null}}]}]}");
+}
+
+TEST(ResultsReaderTest, AFileFromBeforeTheStrictModeIsRead) {
+  expect_names(written_file("", ""), {"S.N"});
+}
+
+TEST(ResultsReaderTest, TheChecksAndTheGateDoNotChangeWhatIsRead) {
+  const std::string_view checks = "'checks':3,'succeeds':1,";
+  expect_names(written_file(checks, "'gate':null,"), {"S.N"});
+  expect_names(written_file(checks,
+                            "'gate':{'strict':true,'passed':false,'reasons':["
+                            "{'reason':'no_checks','suite':'S','name':'N'}]},"),
+               {"S.N"});
 }
 
 TEST(ResultsReaderTest, NumbersThatAreNotFiniteAreReadAgainWithoutAValue) {

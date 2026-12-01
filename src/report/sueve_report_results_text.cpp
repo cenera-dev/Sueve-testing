@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/sueve_core_gate.hpp"
 #include "report/sueve_report_json_text.hpp"
 #include "report/sueve_report_results.hpp"
 #include "sueve/sueve_core_events.hpp"
@@ -210,6 +211,26 @@ void write_message(JsonText& json, const RunMessage& message) {
   json.end_object();
 }
 
+void write_reason(JsonText& json, const GateReason& reason) {
+  json.begin_object();
+  json.key("reason").string(gate_reason_name(reason.kind));
+  json.key("suite").string(reason.suite);
+  json.key("name").string(reason.name);
+  json.end_object();
+}
+
+void write_gate(JsonText& json, const std::optional<GateResult>& gate) {
+  if (!gate.has_value()) {
+    json.null();
+    return;
+  }
+  json.begin_object();
+  json.key("strict").boolean(true);
+  json.key("passed").boolean(gate->passed);
+  write_list(json.key("reasons"), gate->reasons, write_reason);
+  json.end_object();
+}
+
 void write_header(JsonText& json, std::string_view state) {
   json.key("schema").string(SCHEMA);
   json.key("state").string(state);
@@ -227,6 +248,7 @@ std::string results_text(const RunResults& results) {
   write_list(json.key("messages"), results.messages, write_message);
   write_list(json.key("run_level_failures"), results.run_level_failures,
              write_failure);
+  write_gate(json.key("gate"), results.gate);
   write_list(json.key("iterations"), results.iterations, write_iteration);
   json.end_object();
   return std::move(json).take();

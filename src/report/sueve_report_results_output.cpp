@@ -4,6 +4,7 @@
 #include <span>
 #include <string>
 
+#include "core/sueve_core_gate.hpp"
 #include "core/sueve_core_ndebug.hpp"
 #include "report/sueve_report_environment.hpp"
 #include "report/sueve_report_results.hpp"
@@ -83,12 +84,14 @@ void ResultsOutput::set_tests(std::span<const TestCase> tests) {
   }
 }
 
-std::optional<std::string> ResultsOutput::finish(int exit_code) {
+std::optional<std::string> ResultsOutput::finish(
+    int exit_code, const std::optional<GateResult>& gate) {
   if (!_collector.has_value() || _started_on == nullptr) {
     return std::nullopt;
   }
   RunResults results = _collector->take();
   results.exit_code = exit_code;
+  results.gate = gate;
   results.environment = build_environment(_ndebug);
   if (_started_on->write(_path, results_text(results))) {
     return std::nullopt;

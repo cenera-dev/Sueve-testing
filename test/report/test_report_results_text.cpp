@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/sueve_core_gate.hpp"
 #include "report/sueve_report_json_text.hpp"
 #include "report/sueve_report_results.hpp"
 #include "report/sueve_report_results_text.hpp"
@@ -26,6 +27,8 @@ using sueve::TestCase;
 using sueve::TestResult;
 using sueve::TestStatus;
 using sueve::detail::BuildEnvironment;
+using sueve::detail::GateReasonKind;
+using sueve::detail::GateResult;
 using sueve::detail::incomplete_results_text;
 using sueve::detail::JsonText;
 using sueve::detail::MessageLevel;
@@ -53,6 +56,7 @@ constexpr std::string_view NO_RUN =
     "'bench':false},";
 constexpr std::string_view NO_MESSAGES = "'messages':[],";
 constexpr std::string_view NO_RUN_LEVEL_FAILURES = "'run_level_failures':[],";
+constexpr std::string_view NO_GATE = "'gate':null,";
 constexpr std::string_view NO_ITERATIONS = "'iterations':[]}";
 
 constexpr std::string_view UNIT_BEFORE_STATUS =
@@ -89,13 +93,14 @@ struct Expected {
   std::string_view run = NO_RUN;
   std::string_view messages = NO_MESSAGES;
   std::string_view run_level_failures = NO_RUN_LEVEL_FAILURES;
+  std::string_view gate = NO_GATE;
   std::string_view iterations = NO_ITERATIONS;
 };
 
 std::string text_of(const Expected& expected) {
   return joined({SCHEMA_AND_STATE, expected.exit_code, expected.environment,
                  expected.run, expected.messages, expected.run_level_failures,
-                 expected.iterations});
+                 expected.gate, expected.iterations});
 }
 
 std::string text_of_results(std::vector<StoredResult> results) {
@@ -245,6 +250,25 @@ TEST(ResultsTextTest, RunLevelFailuresHaveTheFormOfFailures) {
                "'message':'n'}],"}));
 }
 
+TEST(ResultsTextTest, APassedGateHasNoReasons) {
+  EXPECT_EQ(
+      results_text(RunResults{.gate = GateResult{.passed = true}}),
+      text_of({.gate = "'gate':{'strict':true,'passed':true,'reasons':[]},"}));
+}
+
+TEST(ResultsTextTest, AFailedGateHasItsReasonsInOrder) {
+  const GateResult gate{.reasons = {{.kind = GateReasonKind::SKIP_NOT_ALLOWED,
+                                     .suite = "S",
+                                     .name = "\"N\""},
+                                    {.kind = GateReasonKind::NO_MATCH}}};
+  EXPECT_EQ(
+      results_text(RunResults{.gate = gate}),
+      text_of({.gate = "'gate':{'strict':true,'passed':false,'reasons':["
+                       "{'reason':'skip_not_allowed','suite':'S','name':"
+                       "'\\'N\\''},{'reason':'no_match','suite':'','name':''}"
+                       "]},"}));
+}
+
 TEST(ResultsTextTest, IterationsHaveTheirNumberAndDuration) {
   const RunResults results{
       .iterations = {{.number = 1, .duration_ns = 5},
@@ -271,7 +295,7 @@ TEST(ResultsTextTest, ResultHasTheLocationOfItsTestCase) {
       .suite = "Suite", .name = "Name", .location = location};
   const std::string before_results =
       joined({SCHEMA_AND_STATE, NO_EXIT_CODE, NO_ENVIRONMENT, NO_RUN,
-              NO_MESSAGES, NO_RUN_LEVEL_FAILURES,
+              NO_MESSAGES, NO_RUN_LEVEL_FAILURES, NO_GATE,
               "'iterations':[{'number':1,'duration_ns':0,'results':["});
   EXPECT_EQ(text_of_results(std::vector{TestResult{.test_case = &test_case}}),
             before_results +

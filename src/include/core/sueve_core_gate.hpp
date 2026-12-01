@@ -35,6 +35,11 @@ struct GateReason {
   auto operator<=>(const GateReason&) const = default;
 };
 
+struct GateResult {
+  bool passed = false;
+  std::vector<GateReason> reasons;
+};
+
 // The reasons why a strict run fails, in the order of the run. A reason that
 // occurs again, for example in the next repeat, is kept one time.
 class Gate {
@@ -48,7 +53,12 @@ class Gate {
   // stopped did not start.
   void judge(const TestResult& result);
 
+  // Call it after the last repeat. A run that stops before it proves nothing,
+  // so its gate does not pass.
+  void complete();
+
   [[nodiscard]] const std::vector<GateReason>& reasons() const;
+  [[nodiscard]] GateResult result() const;
 
  private:
   void add_reason(const GateReason& reason);
@@ -58,6 +68,7 @@ class Gate {
   AllowedSkips _allowed_skips;
   std::vector<GateReason> _reasons;
   std::set<GateReason> _known;
+  bool _complete = false;
 };
 
 }  // namespace sueve::detail

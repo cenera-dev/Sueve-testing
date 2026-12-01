@@ -53,7 +53,13 @@ void Gate::judge(const TestResult& result) {
   }
 }
 
+void Gate::complete() { _complete = true; }
+
 const std::vector<GateReason>& Gate::reasons() const { return _reasons; }
+
+GateResult Gate::result() const {
+  return {.passed = _complete && _reasons.empty(), .reasons = _reasons};
+}
 
 void Gate::add_reason(const GateReason& reason) {
   if (_known.insert(reason).second) {

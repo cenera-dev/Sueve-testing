@@ -278,6 +278,9 @@ class Runner {
     for (int index = 0; index < info.repeat && !_fail_fast_stopped; ++index) {
       summary = run_iteration(plan, index, info);
     }
+    if (_gate != nullptr) {
+      _gate->complete();
+    }
     report_run_level_failures();
     summary.exit_code = exit_code();
     notify(_reporters, &Reporter::on_run_end, summary);

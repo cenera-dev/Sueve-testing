@@ -6,6 +6,7 @@
 #include <span>
 #include <string>
 
+#include "core/sueve_core_gate.hpp"
 #include "report/sueve_report_collector.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_run_config.hpp"
@@ -33,9 +34,10 @@ class ResultsOutput {
   Reporter* collector();
 
   // Each of them writes the file and gives the text of its error. finish()
-  // writes nothing when start() did not write.
+  // writes nothing when start() did not write. Only a strict run has a gate.
   [[nodiscard]] std::optional<std::string> start();
-  [[nodiscard]] std::optional<std::string> finish(int exit_code);
+  [[nodiscard]] std::optional<std::string> finish(
+      int exit_code, const std::optional<GateResult>& gate);
 
   // Call it before the run: a test can unload the module that has the names.
   void set_tests(std::span<const TestCase> tests);
