@@ -84,6 +84,18 @@ TEST(ReporterTest, OneOverrideLeavesTheOtherEventsEmpty) {
   EXPECT_EQ(reporter.text(), "warning text");
 }
 
+TEST(RunSummaryTest, TheDurationInNanosecondsIsTheLastMember) {
+  const sueve::RunSummary empty;
+  EXPECT_EQ(empty.duration_ns, 0);
+  const sueve::RunSummary summary{
+      .duration_ms = 1, .exit_code = 2, .duration_ns = 3};
+  const auto& [test_count, suite_count, passed, failed, skipped, sixth, seventh,
+               eighth] = summary;
+  EXPECT_EQ(sixth, 1);
+  EXPECT_EQ(seventh, 2);
+  EXPECT_EQ(eighth, 3);
+}
+
 TEST(TestResultTest, TheNewMembersAreEmptyByDefault) {
   const sueve::TestResult result;
   EXPECT_EQ(result.duration_ns, 0);

@@ -96,6 +96,7 @@ struct RunSummary {
   std::vector<const TestCase*> skipped;
   std::int64_t duration_ms = 0;
   int exit_code = 0;
+  std::int64_t duration_ns = 0;
 };
 
 class Reporter {

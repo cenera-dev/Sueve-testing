@@ -279,14 +279,15 @@ class Runner {
   }
 
   RunSummary take_iteration_summary(const RunInfo& info,
-                                    std::int64_t duration_ms) {
+                                    std::int64_t duration_ns) {
     return RunSummary{.test_count = info.test_count,
                       .suite_count = info.suite_count,
                       .passed = _tally.passed,
                       .failed = std::move(_tally.failed),
                       .skipped = std::move(_tally.skipped),
-                      .duration_ms = duration_ms,
-                      .exit_code = exit_code()};
+                      .duration_ms = duration_ns / NS_PER_MS,
+                      .exit_code = exit_code(),
+                      .duration_ns = duration_ns};
   }
 
   RunSummary run_iteration(const Plan& plan, int index, const RunInfo& info) {
@@ -299,7 +300,7 @@ class Runner {
       run_suite(suite);
     }
     report_run_level_failures();
-    RunSummary summary = take_iteration_summary(info, elapsed_ms(start_ns));
+    RunSummary summary = take_iteration_summary(info, now_ns() - start_ns);
     notify(_reporters, &Reporter::on_iteration_end, iteration, summary);
     return summary;
   }

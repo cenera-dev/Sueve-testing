@@ -13,6 +13,7 @@
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_core_test_case.hpp"
+#include "sueve/sueve_host.hpp"
 #include "sueve/sueve_unit.hpp"
 
 namespace {
@@ -525,6 +526,56 @@ TEST(RunnerOrderTest, EachIterationMeasuresItsOwnDuration) {
   EXPECT_EQ(data.iteration_summaries[0].duration_ms, 19);
   EXPECT_EQ(data.iteration_summaries[1].duration_ms, 19);
   EXPECT_EQ(data.run_summary.duration_ms, 19);
+}
+
+void take_almost_two_ms_in_repeat() {
+  if (++body_count == 1) {
+    take_almost_two_ms();
+  } else {
+    take_one_ns();
+  }
+}
+
+TEST(RunnerOrderTest, IterationDurationsAlsoHaveTheNanoseconds) {
+  const RunData data =
+      run({make_test("A", "1", take_almost_two_ms_in_repeat)}, {.repeat = 2})
+          .data;
+  ASSERT_EQ(data.iteration_summaries.size(), 2U);
+  EXPECT_EQ(data.iteration_summaries[0].duration_ns, (2 * NS_PER_MS) - 1);
+  EXPECT_EQ(data.iteration_summaries[0].duration_ms, 1);
+  EXPECT_EQ(data.iteration_summaries[1].duration_ns, 1);
+  EXPECT_EQ(data.iteration_summaries[1].duration_ms, 0);
+  EXPECT_EQ(data.run_summary.duration_ns, 1);
+}
+
+// The time of a second measurement would differ by 1 ms.
+class TickingTimer final : public sueve::Timer {
+ public:
+  std::int64_t now_ns() const override { return _now_ns += NS_PER_MS; }
+
+ private:
+  mutable std::int64_t _now_ns = 0;
+};
+
+class TickingHost final : public sueve::Host {
+ public:
+  sueve::OutputSink& output() override { return _sink; }
+  sueve::Timer& timer() override { return _timer; }
+
+ private:
+  sueve_test::FakeSink _sink;
+  TickingTimer _timer;
+};
+
+TEST(RunnerOrderTest, TheIterationDurationIsMeasuredOneTime) {
+  TickingHost host;
+  DataRecorder recorder;
+  const std::array<sueve::Reporter*, 1> reporters{&recorder};
+  sueve::detail::run_tests(std::vector{make_test("A", "1")}, {}, host,
+                           reporters);
+  const sueve::RunSummary& summary = recorder.data().run_summary;
+  EXPECT_GT(summary.duration_ms, 0);
+  EXPECT_EQ(summary.duration_ns, summary.duration_ms * NS_PER_MS);
 }
 
 }  // namespace
