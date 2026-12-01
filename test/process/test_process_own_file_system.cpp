@@ -11,6 +11,7 @@
 namespace {
 
 std::string_view failing_call;
+std::string_view refused_write;
 
 void report_if_failing(std::string_view call) {
   EXPECT_NE(call, failing_call) << "in " << call;
@@ -27,8 +28,10 @@ class PrintingFileSystem final : public sueve::FileSystem {
     const std::string line = path + ": " + std::string(bytes);
     std::puts(line.c_str());
     ++_write_count;
-    report_if_failing(_write_count == 1 ? "first_write" : "second_write");
-    return true;
+    const std::string_view call =
+        _write_count == 1 ? "first_write" : "second_write";
+    report_if_failing(call);
+    return call != refused_write;
   }
 
  private:
@@ -66,7 +69,9 @@ TEST(ProcessNestedTest, StartsANestedRun) {
             0);
 }
 
-int run_with_own_file_system(const char* call_that_fails) {
+int run_with_own_file_system(const char* call_that_fails,
+                             const char* write_that_is_refused) {
   failing_call = call_that_fails;
+  refused_write = write_that_is_refused;
   return sueve::run_all({.results_path = "results.json"}, own_host());
 }
