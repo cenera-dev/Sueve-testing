@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -222,6 +223,31 @@ TEST(StrictConsoleTest, AFailureOfTheSinkIsARunLevelFailureOfItsRun) {
   EXPECT_TRUE(
       events_of_the_nested_run[1].starts_with("run_level_failure Value of"))
       << events_of_the_nested_run[1];
+}
+
+class FailingReporter final : public sueve::Reporter {
+ public:
+  void on_run_level_failure(const sueve::Failure& /*failure*/) override {
+    ADD_FAILURE() << "in the reporter";
+  }
+};
+
+TEST(StrictConsoleTest, AFailureOfAReporterAfterTheGateReachesTheOuterTest) {
+  MemoryHost host;
+  sueve_test::EventRecorder recorder;
+  const std::vector<sueve::Reporter*> reporters{&recorder};
+  const std::vector<TestCase> tests = one_test([] {
+    CheckingHost nested_host(false);
+    FailingReporter reporter;
+    const std::vector<sueve::Reporter*> nested_reporters{&reporter};
+    sueve::run_all({.filter = "None.*", .strict = true}, nested_host,
+                   nested_reporters);
+  });
+  const int exit_code = sueve::detail::run_tests(tests, {}, host, reporters);
+  EXPECT_EQ(exit_code, 1);
+  EXPECT_EQ(
+      std::ranges::count(recorder.events(), "failure Failed\nin the reporter"),
+      1);
 }
 
 bool in_nested_run = false;

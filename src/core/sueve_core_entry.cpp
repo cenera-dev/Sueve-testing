@@ -241,18 +241,6 @@ std::optional<detail::GateResult> result_of(const detail::Gate* gate) {
   return gate != nullptr ? std::optional(gate->result()) : std::nullopt;
 }
 
-// The scope keeps the checks and the failures of the sink away from the test
-// case that called a nested run.
-void print_gate(const detail::CurrentRun& run,
-                std::span<Reporter* const> reporters,
-                detail::ConsoleReporter& console,
-                const detail::GateResult& gate) {
-  const detail::CurrentRunScope scope(detail::EarlierFailures::TAKE, run.config,
-                                      run.host);
-  console.write_gate(gate);
-  detail::send_run_level_failures(reporters);
-}
-
 }  // namespace
 
 InitStatus init(int& argc, char** argv, ExtraArgs extra) {
@@ -310,7 +298,7 @@ int run_and_write_results(const RunConfig& config, Host& host,
           : stop_at_setup_errors(tests, {.config = raised, .host = host},
                                  reporters, setup.errors);
   const std::optional<GateResult> gate_result = result_of(gate.get());
-  if (gate_result.has_value()) {
+  if (gate_result.has_value() && !gate_result->passed) {
     print_gate({.config = raised, .host = host}, reporters, console,
                *gate_result);
   }

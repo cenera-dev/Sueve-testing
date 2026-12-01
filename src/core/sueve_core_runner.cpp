@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "bench/sueve_bench_baseline.hpp"
+#include "core/sueve_core_console_reporter.hpp"
 #include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_exceptions.hpp"
 #include "core/sueve_core_filter.hpp"
@@ -629,6 +630,15 @@ int stop_at_setup_errors(std::span<const TestCase> tests, const CurrentRun& run,
       warn_about_no_match(copy, reporters);
     }
     return EXIT_CODE_USAGE_ERROR;
+  });
+}
+
+void print_gate(const CurrentRun& run, std::span<Reporter* const> reporters,
+                ConsoleReporter& console, const GateResult& failed_gate) {
+  run_in_new_context(run.config, run.host, [&](const RunConfig& /*copy*/) {
+    console.write_gate(failed_gate);
+    send_run_level_failures(reporters);
+    return EXIT_CODE_FAILED;
   });
 }
 

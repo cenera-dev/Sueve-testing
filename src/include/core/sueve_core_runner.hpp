@@ -17,7 +17,9 @@ namespace sueve::detail {
 bool selects_property(std::span<const TestCase> tests, const RunConfig& config);
 
 class Baseline;
+class ConsoleReporter;
 class Gate;
+struct GateResult;
 
 // Each of them can be null. Only a strict run has a gate.
 struct RunExtras {
@@ -39,6 +41,12 @@ int run_tests_with_extras(std::span<const TestCase> tests,
 int stop_at_setup_errors(std::span<const TestCase> tests, const CurrentRun& run,
                          std::span<Reporter* const> reporters,
                          const std::vector<std::string>& errors);
+
+// The context of a run keeps the checks and the failures of the sink away from
+// the test case that called a nested run. The failures do not change the exit
+// code: a failed gate already did.
+void print_gate(const CurrentRun& run, std::span<Reporter* const> reporters,
+                ConsoleReporter& console, const GateResult& failed_gate);
 
 // Sends the failures and the error that came after the end of a run. True when
 // there was one of them. Do not call it inside another run: the outer context
