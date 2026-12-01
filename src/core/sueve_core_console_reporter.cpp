@@ -75,6 +75,8 @@ constexpr Noun TEST_NOUN = {.singular = "test", .plural = "tests"};
 constexpr Noun SUITE_NOUN = {.singular = "test suite", .plural = "test suites"};
 constexpr Noun FAILED_TEST_NOUN = {.singular = "FAILED TEST",
                                    .plural = "FAILED TESTS"};
+constexpr Noun REGRESSION_NOUN = {.singular = "BENCHMARK REGRESSION",
+                                  .plural = "BENCHMARK REGRESSIONS"};
 
 constexpr std::string_view UNKNOWN_FILE = "unknown file";
 constexpr std::string_view MATCH_ALL_FILTER = "*";
@@ -134,9 +136,9 @@ std::string tests_from_suites(std::size_t test_count, std::size_t suite_count) {
   return tests_from(test_count, count_of(suite_count, SUITE_NOUN));
 }
 
-std::string failed_test_count(std::size_t count) {
+std::string end_count_of(std::size_t count, Noun noun) {
   constexpr std::size_t gtest_count_width = 2;
-  std::string text = count_of(count, FAILED_TEST_NOUN);
+  std::string text = count_of(count, noun);
   const std::size_t digits = std::to_string(count).size();
   if (digits < gtest_count_width) {
     text.insert(0, gtest_count_width - digits, ' ');
@@ -198,6 +200,7 @@ void ConsoleReporter::on_run_start(const RunInfo& info) {
 }
 
 void ConsoleReporter::on_iteration_start(int iteration, const RunInfo& info) {
+  _regression_count = 0;
   if (iteration > 1) {
     write("\nRepeating all tests (iteration ");
     write(std::to_string(iteration));
@@ -233,6 +236,7 @@ void ConsoleReporter::on_bench_result(const TestCase& test_case,
   write_tagged_line(Tag::BENCH,
                     full_name(test_case) + ": " + bench_text(result));
   if (result.verdict == BenchVerdict::REGRESSION) {
+    ++_regression_count;
     write_tagged_line(Tag::REGRESSION,
                       full_name(test_case) + ": " + regression_text(result));
   }
@@ -266,8 +270,12 @@ void ConsoleReporter::on_iteration_end([[maybe_unused]] int iteration,
   write_test_list(Tag::SKIPPED, summary.skipped);
   write_test_list(Tag::FAILED, summary.failed);
   if (!summary.failed.empty()) {
-    write("\n");
-    write_colored_line(Color::RED, failed_test_count(summary.failed.size()));
+    write_end_line(Color::RED,
+                   end_count_of(summary.failed.size(), FAILED_TEST_NOUN));
+  }
+  if (_regression_count > 0) {
+    write_end_line(Color::YELLOW,
+                   end_count_of(_regression_count, REGRESSION_NOUN));
   }
   _sink->flush();
 }
@@ -343,6 +351,11 @@ void ConsoleReporter::write_skip(const TestResult& result) {
   write_location(result.skip_file, result.skip_line);
   write(": Skipped\n");
   write_line(result.skip_reason);
+}
+
+void ConsoleReporter::write_end_line(Color color, std::string_view text) {
+  write("\n");
+  write_colored_line(color, text);
 }
 
 void ConsoleReporter::write_test_list(

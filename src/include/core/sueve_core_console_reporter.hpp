@@ -1,6 +1,7 @@
 #ifndef SUEVE_CORE_CONSOLE_REPORTER_HPP
 #define SUEVE_CORE_CONSOLE_REPORTER_HPP
 
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 #include <vector>
@@ -59,11 +60,13 @@ class ConsoleReporter final : public Reporter {
   void write_skip(const TestResult& result);
   void write_test_list(ConsoleTag tag,
                        const std::vector<const TestCase*>& test_cases);
+  void write_end_line(ConsoleColor color, std::string_view text);
 
   OutputSink* _sink;
   bool _color;
   LocationStyle _style;
   SeedNote _seed_note;
+  std::size_t _regression_count = 0;
 };
 
 }  // namespace sueve::detail

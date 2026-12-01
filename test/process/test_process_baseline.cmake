@@ -51,7 +51,11 @@ check_baseline(regression "${fast_baseline}" EXIT 0
   LACKS "The baseline has a different")
 check_baseline(regression_shows_the_baseline "${fast_baseline}" EXIT 0
   CONTAINS "% (baseline median 1e-09 ns)\n[       OK ] ProcessTest.Measures")
+check_baseline(regression_at_the_end "${fast_baseline}" EXIT 0
+  CONTAINS "[  PASSED  ] 1 test.\n\n 1 BENCHMARK REGRESSION\n")
 check_baseline(faster "${slow_baseline}" EXIT 0
+  CONTAINS "[  PASSED  ] 1 test.\n" LACKS "REGRESSION")
+check_baseline(faster_has_no_line "${slow_baseline}" EXIT 0
   CONTAINS "[  PASSED  ] 1 test.\n" LACKS "regression")
 check_baseline(baseline_of_another_build "${other_baseline}" EXIT 0
   CONTAINS "The baseline has a different compiler, pointer size or NDEBUG. The benchmarks are not compared.\n[==========]"
@@ -75,7 +79,8 @@ check_process(threshold_without_bench PROBE sueve_process_benchmark EXIT 2
   ARGUMENTS --bench-threshold=5)
 
 check_baseline(fail_on_regression "${fast_baseline}" EXIT 1
-  CONTAINS "[  PASSED  ] 1 test.\n" LACKS "FAILED" ARGUMENTS --fail-on-regression)
+  CONTAINS "[  PASSED  ] 1 test.\n\n 1 BENCHMARK REGRESSION\n" LACKS "FAILED"
+  ARGUMENTS --fail-on-regression)
 check_baseline(fail_on_regression_and_repeat "${fast_baseline}" EXIT 1
   CONTAINS "(iteration 2)" ARGUMENTS --fail-on-regression --repeat=2)
 check_baseline(fail_on_regression_without_a_regression "${slow_baseline}" EXIT 0

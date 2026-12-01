@@ -670,6 +670,47 @@ TEST(ConsoleBenchTest, TheTagOfARegressionIsYellow) {
   EXPECT_TRUE(console.has_flushed_text());
 }
 
+std::string end_text_with_regressions(int count, const RunSummary& summary) {
+  Console console(true);
+  console.reporter().on_iteration_start(1, {});
+  for (int index = 0; index < count; ++index) {
+    console.reporter().on_bench_result(ADD, regression(0.5));
+  }
+  const std::size_t before = console.text().size();
+  console.reporter().on_iteration_end(1, summary);
+  return console.text().substr(before);
+}
+
+TEST(ConsoleSummaryTest, RegressionsHaveAYellowLineAtTheEnd) {
+  EXPECT_TRUE(end_text_with_regressions(1, {}).ends_with(
+      " 0 tests.\n\n\x1b[33m 1 BENCHMARK REGRESSION\x1b[0m\n"));
+  EXPECT_TRUE(end_text_with_regressions(2, {}).ends_with(
+      " 0 tests.\n\n\x1b[33m 2 BENCHMARK REGRESSIONS\x1b[0m\n"));
+  EXPECT_TRUE(end_text_with_regressions(10, {}).ends_with(
+      " 0 tests.\n\n\x1b[33m10 BENCHMARK REGRESSIONS\x1b[0m\n"));
+  EXPECT_TRUE(end_text_with_regressions(0, {}).ends_with(" 0 tests.\n"));
+}
+
+TEST(ConsoleSummaryTest, TheLineOfTheRegressionsFollowsTheFailedTests) {
+  EXPECT_TRUE(
+      end_text_with_regressions(1, summary_with_failures(1))
+          .ends_with(
+              "\n\n\x1b[31m 1 FAILED TEST\x1b[0m\n\n\x1b[33m 1 BENCHMARK "
+              "REGRESSION\x1b[0m\n"));
+}
+
+TEST(ConsoleSummaryTest, EachRepeatCountsItsOwnRegressions) {
+  Console console(false);
+  console.reporter().on_iteration_start(1, {});
+  console.reporter().on_bench_result(ADD, regression(0.5));
+  console.reporter().on_iteration_end(1, {});
+  EXPECT_TRUE(console.text().ends_with("\n\n 1 BENCHMARK REGRESSION\n"));
+  console.reporter().on_iteration_start(2, {});
+  console.reporter().on_iteration_end(2, {});
+  EXPECT_TRUE(console.text().ends_with(" 0 tests.\n"));
+  EXPECT_TRUE(console.has_flushed_text());
+}
+
 TEST(ConsoleSummaryTest, WithOnlyPassedTestsHasNoOtherBlock) {
   EXPECT_EQ(iteration_end_text({.test_count = 0, .suite_count = 0}),
             "[==========] 0 tests from 0 test suites ran. (0 ms total)\n"
