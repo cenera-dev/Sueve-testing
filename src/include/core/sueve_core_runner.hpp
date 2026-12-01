@@ -35,7 +35,8 @@ int stop_at_setup_errors(std::span<const TestCase> tests, const CurrentRun& run,
                          const std::vector<std::string>& errors);
 
 // Sends the failures and the error that came after the end of a run. True when
-// there was one of them.
+// there was one of them. Do not call it inside another run: the outer context
+// would not get the failures that a reporter causes in these events.
 bool report_after_run(const CurrentRun& run,
                       std::span<Reporter* const> reporters,
                       const std::optional<std::string>& error);
