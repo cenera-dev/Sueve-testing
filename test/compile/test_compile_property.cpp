@@ -142,7 +142,7 @@ SUEVE_PROPERTY(Parameters, ThatCannotMove, Pinned) { SUEVE_SUCCEED(); }
 SUEVE_PROPERTY(Parameters, DefaultArgument, int value = 1) { SUEVE_SUCCEED(); }
 #endif
 
-// COMPILE_ERROR VARIADIC: no matching || no overloaded function
+// COMPILE_ERROR VARIADIC: no matching || invalid conversion
 #ifdef VARIADIC
 SUEVE_PROPERTY(Parameters, Variadic, int value, ...) { SUEVE_SUCCEED(); }
 #endif
