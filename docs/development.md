@@ -39,6 +39,49 @@ The executables are in the folder `bin` of the build folder. Visual Studio adds 
 | `sueve_smoke` | Test cases that pass, fail and skip. A script compares the output |
 | `sueve_process_*` | Small programs. A script checks their exit codes and their output. `sueve_process_failing_objects` uses the object files |
 
+## Gate
+
+The gate is one command for all checks of a change. Run it before each commit, in the top folder of your worktree:
+
+```sh
+cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -P tools/sueve_gate.cmake
+```
+
+The gate does these checks in this order. It stops at the first check that fails.
+
+```mermaid
+flowchart LR
+  tree["tree, main"] --> build["build"]
+  build --> names["names"]
+  names --> static["clang-format, clang-tidy"]
+  static --> scripts["test_count, smoke, process, compile"]
+  scripts --> pierzu["pierzu"]
+```
+
+| Check | What it checks |
+| --- | --- |
+| `arguments` | The build folder, the configuration and the current folder. No other gate runs in this worktree |
+| `tree` | The same files, `HEAD` and base at the start and at the end |
+| `main` | The branch `main` exists. The gate makes a copy of the base to compare with |
+| `build` | A fresh configuration and a clean build, with no warning |
+| `names` | File names and header guards |
+| `clang-format` | The format of each C++ file that differs from the base |
+| `clang-tidy` | No warning in these files. A header needs a `.cpp` file that includes it |
+| `test_count`, `smoke`, `process`, `compile` | The check scripts below |
+| `pierzu` | A score of 90 or more, and no warning that the base does not have |
+
+The base is the newest commit of `main` that your branch has. Rebase before you merge, and run the gate again.
+
+The gate finds the tools. A tool that it cannot find is a failure.
+The last line is `sueve gate: PASSED` or `sueve gate: FAILED (<check>)`. The exit code is 0 only when all checks passed.
+After a failure, the gate prints 40 lines of the check or fewer.
+After a pass, one line gives the number of files or checks of each check.
+
+The gate needs Windows, `git` and `pierzu`. It also needs Visual Studio 2026 with its Clang tools.
+You can also pass `-DCONFIG=Release`. The other variants are not part of the gate.
+
+Do not change a file while the gate runs. The check `tree` finds the change and fails.
+
 ## Check scripts
 
 Each script builds sueve first, except the name check. A script that finds a problem prints it and returns an error.
