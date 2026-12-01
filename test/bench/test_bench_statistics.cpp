@@ -22,6 +22,7 @@ using Numbers = std::vector<double>;
 constexpr double DOUBLE_INFINITY = std::numeric_limits<double>::infinity();
 constexpr double NOT_A_NUMBER = std::numeric_limits<double>::quiet_NaN();
 constexpr double LARGEST = std::numeric_limits<double>::max();
+constexpr double SMALLEST = std::numeric_limits<double>::denorm_min();
 
 struct IntervalCase {
   std::size_t count;
@@ -118,6 +119,19 @@ TEST(StatisticsTest, AnEvenCountHasTheMeanOfTheTwoMiddleSamplesAsMedian) {
 
 TEST(StatisticsTest, TheMedianOfLargeSamplesDoesNotOverflow) {
   EXPECT_EQ(statistics_of({LARGEST, LARGEST}).median_ns, LARGEST);
+}
+
+TEST(StatisticsTest, TheMedianOfFarSamplesIsRoundedOneTime) {
+  constexpr double two_to_52 = 4503599627370496;
+  EXPECT_EQ(statistics_of({1, (2 * two_to_52) + 2}).median_ns, two_to_52 + 2);
+}
+
+TEST(StatisticsTest, TheMedianOfOppositeLargeSamplesDoesNotOverflow) {
+  EXPECT_EQ(statistics_of({-LARGEST, LARGEST}).median_ns, 0.0);
+}
+
+TEST(StatisticsTest, TheMedianOfTheSmallestSamplesDoesNotUnderflow) {
+  EXPECT_EQ(statistics_of({SMALLEST, SMALLEST}).median_ns, SMALLEST);
 }
 
 TEST(StatisticsTest, OneSampleIsEachStatistic) {
