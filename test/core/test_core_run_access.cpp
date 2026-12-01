@@ -294,6 +294,8 @@ constexpr std::array ONE_TEST_WITHOUT_RUN{TestCase{.suite = "A", .name = "1"}};
 
 constexpr std::array ONE_PROPERTY{TestCase{
     .kind = Kind::PROPERTY, .suite = "A", .name = "1", .run = see_body}};
+constexpr std::array ONE_PROPERTY_WITHOUT_RUN{
+    TestCase{.kind = Kind::PROPERTY, .suite = "A", .name = "1"}};
 
 constexpr std::string_view NO_MATCH =
     "warning: No tests matched the filter 'None.*'.";
@@ -328,6 +330,15 @@ TEST(RunAccessTest, AnEarlyStopHasNoRandomSeed) {
   EXPECT_EQ(seed_lines_of_stop(ONE_TEST_WITHOUT_RUN, {.shuffle = true}),
             seed_lines(REGISTRATION_ERROR, 0));
   EXPECT_EQ(seed_lines_of_stop({}, {.shuffle = true}), seed_lines(NO_TESTS, 0));
+}
+
+TEST(RunAccessTest, AnEarlyStopWithAPropertyHasNoRandomSeed) {
+  EXPECT_EQ(seed_lines_of_stop(ONE_PROPERTY, {.filter = "None.*"}),
+            seed_lines(NO_MATCH, 0));
+  EXPECT_EQ(seed_lines_of_stop(ONE_PROPERTY, {.filter = "a-b-c"}),
+            seed_lines(INVALID_FILTER, 0));
+  EXPECT_EQ(seed_lines_of_stop(ONE_PROPERTY_WITHOUT_RUN, {}),
+            seed_lines(REGISTRATION_ERROR, 0));
 }
 
 TEST(RunAccessTest, AListHasTheSeedOfTheConfig) {
