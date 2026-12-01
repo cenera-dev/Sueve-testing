@@ -1,14 +1,20 @@
 sueve_add_module(sueve_property
     SOURCES
+        sueve_property_case.cpp
         sueve_property_choices.cpp
         sueve_property_draw.cpp
         sueve_property_generate.cpp
+        sueve_property_message.cpp
         sueve_property_parameters.cpp
+        sueve_property_run.cpp
         sueve_property_seed.cpp
     HEADERS
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_property_generate.hpp
+        ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_property_property.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/property/sueve_property_case.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/property/sueve_property_choices.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/property/sueve_property_draw.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/property/sueve_property_message.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/property/sueve_property_parameters.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/property/sueve_property_real.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/property/sueve_property_seed.hpp)
