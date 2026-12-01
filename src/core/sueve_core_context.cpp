@@ -263,6 +263,17 @@ std::string_view kept_file_name(std::string_view name) {
   return kept != names.end() ? *kept : *names.emplace(name).first;
 }
 
+void record_check(CheckKind kind) {
+  ContextState& state = context_state();
+  if (state.active.trial != nullptr || state.sending_failure) {
+    return;
+  }
+  ++state.active.result.checks;
+  if (kind == CheckKind::DECLARED) {
+    ++state.active.result.succeeds;
+  }
+}
+
 std::size_t recorded_fatal_failures() {
   return context_state().recorded_fatal_failures;
 }

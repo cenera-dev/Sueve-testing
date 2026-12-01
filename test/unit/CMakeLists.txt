@@ -5,6 +5,7 @@ sueve_add_tests(
         test_unit_compare_messages.cpp
         test_unit_test.cpp
     PRIVATE
+        test_unit_check_count.cpp
         test_unit_lifecycle.cpp
     HEADERS
         test_unit_expanded_text.hpp

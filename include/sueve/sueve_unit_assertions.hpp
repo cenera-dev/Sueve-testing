@@ -7,7 +7,7 @@
 
 #define SUEVE_DETAIL_CHECK(check_expr, on_failure, fatal)                   \
   if (const ::sueve::detail::CheckResult sueve_detail_check = (check_expr); \
-      sueve_detail_check.passed)                                            \
+      ::sueve::detail::count_and_test(sueve_detail_check))                  \
     ;                                                                       \
   else                                                                      \
     on_failure ::sueve::detail::FailureBuilder(                             \
@@ -99,7 +99,7 @@
   SUEVE_DETAIL_ASSERT(                           \
       ::sueve::detail::check_no_fatal_failure(#statement, [&] { statement; }))
 
-#define SUEVE_SUCCEED() SUEVE_DETAIL_EXPECT(::sueve::detail::passed_check())
+#define SUEVE_SUCCEED() SUEVE_DETAIL_EXPECT(::sueve::detail::declared_check())
 #define SUEVE_ADD_FAILURE() SUEVE_DETAIL_EXPECT(::sueve::detail::failed_check())
 #define SUEVE_FAIL() SUEVE_DETAIL_ASSERT(::sueve::detail::failed_check())
 #define SUEVE_SKIP(reason)                                               \

@@ -102,6 +102,8 @@ TEST(TestResultTest, TheNewMembersAreEmptyByDefault) {
   EXPECT_FALSE(result.bench.has_value());
   EXPECT_FALSE(result.property.has_value());
   EXPECT_TRUE(result.artifacts.empty());
+  EXPECT_EQ(result.checks, 0U);
+  EXPECT_EQ(result.succeeds, 0U);
 }
 
 TEST(TestResultTest, TheNewMembersFollowTheOldOnesInOrder) {
@@ -110,11 +112,16 @@ TEST(TestResultTest, TheNewMembersFollowTheOldOnesInOrder) {
       .duration_ns = 2,
       .bench = sueve::BenchResult{.iterations = 3},
       .property = sueve::PropertyResult{.cases = 4},
-      .artifacts = {{.path = "path", .label = "label"}}};
+      .artifacts = {{.path = "path", .label = "label"}},
+      .checks = 5,
+      .succeeds = 6};
   const auto& [test_case, status, failures, skip_reason, skip_file, skip_line,
-               seventh, eighth, ninth, tenth, eleventh] = result;
+               seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth] =
+      result;
   EXPECT_EQ(seventh, 1);
   EXPECT_EQ(eighth, 2);
+  EXPECT_EQ(twelfth, 5U);
+  EXPECT_EQ(thirteenth, 6U);
   static_assert(
       std::is_same_v<decltype(ninth), const std::optional<sueve::BenchResult>>);
   static_assert(std::is_same_v<decltype(tenth),

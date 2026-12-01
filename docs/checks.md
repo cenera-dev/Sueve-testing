@@ -60,7 +60,7 @@ These macros have no prefix:
 
 | Macro | Effect |
 | --- | --- |
-| `SUCCEED()` | Nothing. It shows your intent |
+| `SUCCEED()` | It only counts as a check. It shows your intent |
 | `ADD_FAILURE()` | A failure. The function continues |
 | `FAIL()` | A fatal failure. The function returns |
 | `SKIP(reason)` | The test case is skipped. The function returns |

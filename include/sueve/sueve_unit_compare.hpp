@@ -26,10 +26,19 @@ namespace sueve::detail {
 struct CheckResult {
   bool passed = false;
   std::string message;
+  CheckKind kind = CheckKind::TESTED;
 };
 
 inline CheckResult passed_check() { return {.passed = true, .message = {}}; }
 inline CheckResult failed_check() { return {.message = "Failed"}; }
+inline CheckResult declared_check() {
+  return {.passed = true, .message = {}, .kind = CheckKind::DECLARED};
+}
+
+inline bool count_and_test(const CheckResult& check) {
+  record_check(check.kind);
+  return check.passed;
+}
 
 enum class Comparison : std::uint8_t { EQ, NE, LT, LE, GT, GE };
 

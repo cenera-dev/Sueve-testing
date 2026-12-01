@@ -2,6 +2,7 @@
 #define SUEVE_CORE_CONTEXT_HPP
 
 #include <cstddef>
+#include <cstdint>
 #include <source_location>
 #include <string>
 
@@ -17,6 +18,13 @@ SUEVE_API bool has_fatal_failure();
 SUEVE_API std::size_t fatal_failure_count();
 
 namespace detail {
+
+// DECLARED is a SUCCEED(), which tests nothing.
+enum class CheckKind : std::uint8_t { TESTED, DECLARED };
+
+// Counts a check for the active test case. A check in a trial or in a failure
+// event does not count.
+SUEVE_API void record_check(CheckKind kind);
 
 // Unlike fatal_failure_count(), it also counts the run-level failures and never
 // goes down in one context.

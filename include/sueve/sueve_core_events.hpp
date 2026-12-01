@@ -80,6 +80,8 @@ struct TestResult {
   std::optional<BenchResult> bench;
   std::optional<PropertyResult> property;
   std::vector<Artifact> artifacts;
+  std::size_t checks = 0;
+  std::size_t succeeds = 0;
 };
 
 struct SuiteResult {
