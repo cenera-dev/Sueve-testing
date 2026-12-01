@@ -308,6 +308,16 @@ No automatic test of sueve uses fast math. Manual checks with MSVC and GCC found
 Around a run that is not nested, it also does not see two groups of failures of a reporter.
 These are failures during a failure event, and failures during `on_warning` or `on_error`.
 
+### Failures that a property drops
+
+A property does not report some fatal failures, but `NO_FATAL_FAILURE` counts them. They are of two types:
+
+- The failures of a value printer.
+- The failures after an `ASSUME` with a false condition or after a `SKIP()`.
+
+A test can call the run function of a property directly in `EXPECT_NO_FATAL_FAILURE`.
+That check can then fail, although the property passes. Let the runner call the property.
+
 ## Value printing
 
 - sueve finds `print_to()` by argument-dependent lookup. Put it in the namespace of the type.
