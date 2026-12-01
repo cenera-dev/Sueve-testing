@@ -170,6 +170,8 @@ void write_result(JsonText& json, const StoredResult& result) {
   write_list(json.key("failures"), result.failures, write_failure);
   write_skip(json.key("skip"), result.skip);
   write_list(json.key("artifacts"), result.artifacts, write_artifact);
+  json.key("checks").integer(result.checks);
+  json.key("succeeds").integer(result.succeeds);
   write_payload(json.key("payload"), result);
   json.end_object();
 }

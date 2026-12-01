@@ -50,6 +50,8 @@ StoredResult stored_result(const TestResult& result) {
           .failures = stored_failures(result.failures),
           .skip = stored_skip(result),
           .artifacts = result.artifacts,
+          .checks = result.checks,
+          .succeeds = result.succeeds,
           .bench = result.bench,
           .property = result.property};
 }

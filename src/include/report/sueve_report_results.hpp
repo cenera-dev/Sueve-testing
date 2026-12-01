@@ -62,6 +62,8 @@ struct StoredResult {
   std::vector<StoredFailure> failures;
   std::optional<StoredSkip> skip;
   std::vector<Artifact> artifacts;
+  std::size_t checks = 0;
+  std::size_t succeeds = 0;
   std::optional<BenchResult> bench;
   std::optional<PropertyResult> property;
 };

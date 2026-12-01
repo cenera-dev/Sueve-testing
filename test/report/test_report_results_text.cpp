@@ -63,7 +63,9 @@ constexpr std::string_view NO_LOCATION_AND_DURATION =
 constexpr std::string_view NO_FAILURES = "'failures':[],";
 constexpr std::string_view NO_SKIP = "'skip':null,";
 constexpr std::string_view NO_ARTIFACTS = "'artifacts':[],";
-constexpr std::string_view NO_PAYLOAD = "'payload':null}";
+constexpr std::string_view NO_CHECKS = "'checks':0,'succeeds':0,";
+constexpr std::string_view NO_CHECKS_AND_PAYLOAD =
+    "'checks':0,'succeeds':0,'payload':null}";
 
 constexpr std::string_view EMPTY_BENCH_PAYLOAD =
     "{'iterations':0,'median_ns':0,'low_ns':0,'high_ns':0,'min_ns':0,"
@@ -148,7 +150,7 @@ void expect_payload(const NamedKind& kind, TestResult result,
   expect_result(result,
                 joined({"{'kind':'", kind.name, "','suite':'S','name':'N',",
                         PASSED, NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
-                        NO_ARTIFACTS, "'payload':", payload, "}"}));
+                        NO_ARTIFACTS, NO_CHECKS, "'payload':", payload, "}"}));
 }
 
 void expect_baseline(BenchVerdict verdict, std::string_view baseline) {
@@ -278,13 +280,14 @@ TEST(ResultsTextTest, ResultHasTheLocationOfItsTestCase) {
                 json_string(location.file_name()) +
                 joined({",'line':", std::to_string(location.line()),
                         ",'duration_ns':0,", NO_FAILURES, NO_SKIP, NO_ARTIFACTS,
-                        NO_PAYLOAD, "]}]}"}));
+                        NO_CHECKS_AND_PAYLOAD, "]}]}"}));
 }
 
 TEST(ResultsTextTest, ResultHasItsDurationInNanoseconds) {
-  expect_unit_result({.duration_ms = 9, .duration_ns = 1234567890123},
-                     {PASSED, "'file':'','line':0,'duration_ns':1234567890123,",
-                      NO_FAILURES, NO_SKIP, NO_ARTIFACTS, NO_PAYLOAD});
+  expect_unit_result(
+      {.duration_ms = 9, .duration_ns = 1234567890123},
+      {PASSED, "'file':'','line':0,'duration_ns':1234567890123,", NO_FAILURES,
+       NO_SKIP, NO_ARTIFACTS, NO_CHECKS_AND_PAYLOAD});
 }
 
 TEST(ResultsTextTest, FailedResultHasItsFailuresInOrder) {
@@ -298,7 +301,7 @@ TEST(ResultsTextTest, FailedResultHasItsFailuresInOrder) {
       {"'status':'failed',", NO_LOCATION_AND_DURATION,
        "'failures':[{'file':'C:\\\\a.cpp','line':12,'fatal':false,",
        "'message':'one'},{'file':'b.cpp','line':4294967295,'fatal':true,",
-       "'message':'two'}],", NO_SKIP, NO_ARTIFACTS, NO_PAYLOAD});
+       "'message':'two'}],", NO_SKIP, NO_ARTIFACTS, NO_CHECKS_AND_PAYLOAD});
 }
 
 TEST(ResultsTextTest, SkippedResultHasItsReasonAndLocation) {
@@ -309,20 +312,21 @@ TEST(ResultsTextTest, SkippedResultHasItsReasonAndLocation) {
        .skip_line = 8},
       {"'status':'skipped',", NO_LOCATION_AND_DURATION, NO_FAILURES,
        "'skip':{'reason':'why','file':'s.cpp','line':8},", NO_ARTIFACTS,
-       NO_PAYLOAD});
+       NO_CHECKS_AND_PAYLOAD});
 }
 
 TEST(ResultsTextTest, SkipWithoutAReasonIsNotNull) {
-  expect_unit_result(
-      {.status = TestStatus::SKIPPED},
-      {"'status':'skipped',", NO_LOCATION_AND_DURATION, NO_FAILURES,
-       "'skip':{'reason':'','file':'','line':0},", NO_ARTIFACTS, NO_PAYLOAD});
+  expect_unit_result({.status = TestStatus::SKIPPED},
+                     {"'status':'skipped',", NO_LOCATION_AND_DURATION,
+                      NO_FAILURES, "'skip':{'reason':'','file':'','line':0},",
+                      NO_ARTIFACTS, NO_CHECKS_AND_PAYLOAD});
 }
 
 TEST(ResultsTextTest, SkipOfAFailedResultIsNull) {
-  expect_unit_result({.status = TestStatus::FAILED, .skip_reason = "why"},
-                     {"'status':'failed',", NO_LOCATION_AND_DURATION,
-                      NO_FAILURES, NO_SKIP, NO_ARTIFACTS, NO_PAYLOAD});
+  expect_unit_result(
+      {.status = TestStatus::FAILED, .skip_reason = "why"},
+      {"'status':'failed',", NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
+       NO_ARTIFACTS, NO_CHECKS_AND_PAYLOAD});
 }
 
 TEST(ResultsTextTest, StoredResultsOwnTheirTexts) {
@@ -361,7 +365,13 @@ TEST(ResultsTextTest, ArtifactsHavePathAndLabelInOrder) {
                      {.path = "p2", .label = "l2"}}},
       {PASSED, NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
        "'artifacts':[{'path':'p1','label':'l1'},{'path':'p2','label':'l2'}],",
-       NO_PAYLOAD});
+       NO_CHECKS_AND_PAYLOAD});
+}
+
+TEST(ResultsTextTest, ResultHasItsChecksBeforeThePayload) {
+  expect_unit_result({.checks = 7, .succeeds = 2},
+                     {PASSED, NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
+                      NO_ARTIFACTS, "'checks':7,'succeeds':2,'payload':null}"});
 }
 
 TEST(ResultsTextTest, BenchPayloadHasEachFieldInOrder) {
@@ -450,7 +460,7 @@ TEST(ResultsTextTest, ResultsOfAnIterationKeepTheirOrder) {
   const TestCase second{.suite = "S", .name = "B"};
   const std::string after_name =
       joined({PASSED, NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
-              NO_ARTIFACTS, NO_PAYLOAD});
+              NO_ARTIFACTS, NO_CHECKS_AND_PAYLOAD});
   EXPECT_EQ(text_of_results(std::vector{TestResult{.test_case = &first},
                                         TestResult{.test_case = &second}}),
             expected_results(joined(
