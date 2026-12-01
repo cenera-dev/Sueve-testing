@@ -338,8 +338,8 @@ These are failures during a failure event, and failures during `on_warning` or `
 | Code | Causes that you cannot separate by the code |
 | --- | --- |
 | 0 | All passed, all skipped, a filter that matches nothing, `--help` or `--list-tests` |
-| 1 | A failed test case, only a run-level failure, only a regression with `--fail-on-regression`, or only a results file that sueve cannot write after the run. A run without a failed test case can print no `FAILED` line |
-| 2 | An incorrect flag, variable or filter, a left argument, a registration error, a results file that sueve cannot write before the run, or a baseline file that sueve cannot use |
+| 1 | A failed test case, only a run-level failure, or only a regression with `--fail-on-regression`. Also only a results file that sueve cannot write after the run. A run without a failed test case can print no `FAILED` line |
+| 2 | An incorrect flag, variable or filter, a left argument, or a registration error. Also a results file that sueve cannot write before the run, or a baseline that sueve cannot use |
 | 3 | No test cases, no benchmarks with `--bench`, or with MSVC also `abort()` when the crash dialogs are off |
 
 - `--help` and `--list-tests` can return 0 after a failure before `main()`.
@@ -398,6 +398,8 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 ## Baseline
 
 - sueve compares the compiler, the pointer size and `NDEBUG` with the baseline. It does not compare the machine.
+  When one of them is different, sueve gives one warning and compares nothing.
+  With `--fail-on-regression`, no test case then runs and the exit code is 2. A compiler update can thus stop the check.
 - A benchmark that the baseline does not have is `NEW`. It does not fail the run, also with `--fail-on-regression`.
   A new name of a benchmark thus removes its comparison.
 - A filter that matches nothing gives the exit code 0, also with `--fail-on-regression`.
@@ -405,6 +407,8 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 - A benchmark that did not pass, has no measurement or has a number that is not finite, is not in the baseline.
 - Two benchmarks with one name in the file are not compared. Names with bytes that are not UTF-8 can become equal.
 - A change that is equal to the threshold is not a regression. Intervals that touch overlap.
+  The rounding of `double` can move such a change above the threshold. An example is 0.3 ns to 0.33 ns with 10 percent.
+- A `bench_threshold` that is infinite or NaN stops each run, also a run that compares nothing.
 - With a threshold of 100 percent or more, no benchmark is `FASTER`.
 - A benchmark with a minimum above 0 is slower than a baseline with the minimum 0.
 - The largest change is `1e300`. A larger change has this value.
