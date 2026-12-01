@@ -152,30 +152,25 @@ struct RunSetup {
   detail::AllowedSkips allowed_skips;
 };
 
-void read_baseline(const std::string& path, Host& host, RunSetup& setup) {
-  detail::BaselineReading reading = detail::read_baseline(path, host);
-  if (auto* const recorded = std::get_if<detail::RecordedResults>(&reading)) {
-    setup.recorded = std::move(*recorded);
+// The reading is the contents of a file or the text of an error.
+template <typename Contents, typename Target>
+void store(std::variant<Contents, std::string> reading, Target& target,
+           std::vector<std::string>& errors) {
+  if (auto* const contents = std::get_if<Contents>(&reading)) {
+    target = std::move(*contents);
   } else {
-    setup.errors.push_back(*std::get_if<std::string>(&reading));
-  }
-}
-
-void read_allowed_skips(const std::string& path, Host& host, RunSetup& setup) {
-  detail::AllowedSkipsReading reading = detail::read_allowed_skips(path, host);
-  if (auto* const names = std::get_if<detail::AllowedSkips>(&reading)) {
-    setup.allowed_skips = std::move(*names);
-  } else {
-    setup.errors.push_back(*std::get_if<std::string>(&reading));
+    errors.push_back(*std::get_if<std::string>(&reading));
   }
 }
 
 void read_files(const RunConfig& config, Host& host, RunSetup& setup) {
   if (config.baseline_path.has_value()) {
-    read_baseline(*config.baseline_path, host, setup);
+    store(detail::read_baseline(*config.baseline_path, host), setup.recorded,
+          setup.errors);
   }
   if (config.allowed_skips_path.has_value()) {
-    read_allowed_skips(*config.allowed_skips_path, host, setup);
+    store(detail::read_allowed_skips(*config.allowed_skips_path, host),
+          setup.allowed_skips, setup.errors);
   }
 }
 
