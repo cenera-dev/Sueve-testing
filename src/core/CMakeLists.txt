@@ -28,6 +28,7 @@ sueve_add_module(sueve_core
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_entry_impl.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_exceptions.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_filter.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_finite.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_ndebug.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_registry_impl.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_run_minimums.hpp

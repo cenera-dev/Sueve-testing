@@ -1,13 +1,12 @@
 #include "bench/sueve_bench_statistics.hpp"
 
 #include <algorithm>
-#include <bit>
 #include <compare>
 #include <cstddef>
-#include <cstdint>
 #include <numeric>
 #include <vector>
 
+#include "core/sueve_core_finite.hpp"
 #include "sueve/sueve_core_events.hpp"
 
 namespace sueve::detail {
@@ -50,12 +49,6 @@ double complete_sum(LowerHalf half) {
     half.add_next();
   }
   return half.sum();
-}
-
-// Fast math lets the compiler remove std::isfinite(), so only the bits tell.
-bool is_finite(const double& value) {
-  constexpr std::uint64_t exponent_mask = 0x7FF0'0000'0000'0000;
-  return (std::bit_cast<std::uint64_t>(value) & exponent_mask) != exponent_mask;
 }
 
 // With operator<, the order of 0.0 and -0.0 depends on the library.

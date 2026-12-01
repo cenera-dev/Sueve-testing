@@ -54,7 +54,7 @@ class JsonText {
   void literal(std::string_view text);
   void separate();
   void append_quoted(std::string_view text);
-  void append_character(std::string_view sequence);
+  void append_character(char character);
   void append_escape(char character);
 
   std::string _text;

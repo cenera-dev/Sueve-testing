@@ -9,7 +9,6 @@ namespace sueve::detail {
 
 namespace {
 
-constexpr std::string_view REPLACEMENT_CHARACTER = "\xEF\xBF\xBD";
 constexpr std::string_view HEX_DIGITS = "0123456789abcdef";
 constexpr unsigned HEX_BASE = 16;
 constexpr unsigned char FIRST_PRINTABLE = 0x20;
@@ -72,25 +71,21 @@ void JsonText::separate() {
 
 void JsonText::append_quoted(std::string_view text) {
   _text += '"';
-  while (!text.empty()) {
-    const Utf8Sequence sequence = first_utf8_sequence(text);
-    append_character(sequence.valid ? text.substr(0, sequence.size)
-                                    : REPLACEMENT_CHARACTER);
-    text.remove_prefix(sequence.size);
+  for (const char character : valid_utf8(text)) {
+    append_character(character);
   }
   _text += '"';
 }
 
-void JsonText::append_character(std::string_view sequence) {
-  const char first = sequence.front();
-  if (is_control(first)) {
-    append_escape(first);
+void JsonText::append_character(char character) {
+  if (is_control(character)) {
+    append_escape(character);
     return;
   }
-  if (first == '"' || first == '\\') {
+  if (character == '"' || character == '\\') {
     _text += '\\';
   }
-  _text += sequence;
+  _text += character;
 }
 
 void JsonText::append_escape(char character) {

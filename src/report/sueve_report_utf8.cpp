@@ -3,11 +3,14 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <string>
 #include <string_view>
 
 namespace sueve::detail {
 
 namespace {
+
+constexpr std::string_view REPLACEMENT_CHARACTER = "\xEF\xBF\xBD";
 
 struct ByteRange {
   unsigned char low = 0;
@@ -74,6 +77,17 @@ Utf8Sequence first_utf8_sequence(std::string_view text) {
   const Utf8Form form = form_of(text.front());
   const std::size_t size = matching_bytes(text, form);
   return {.size = size, .valid = size == form.size};
+}
+
+std::string valid_utf8(std::string_view text) {
+  std::string valid;
+  while (!text.empty()) {
+    const Utf8Sequence sequence = first_utf8_sequence(text);
+    valid +=
+        sequence.valid ? text.substr(0, sequence.size) : REPLACEMENT_CHARACTER;
+    text.remove_prefix(sequence.size);
+  }
+  return valid;
 }
 
 }  // namespace sueve::detail
