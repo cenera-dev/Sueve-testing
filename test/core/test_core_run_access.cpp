@@ -334,8 +334,13 @@ TEST(RunAccessTest, AnEarlyStopHasNoRandomSeed) {
   EXPECT_EQ(seed_lines_of_stop(ONE_TEST_WITHOUT_RUN, {.shuffle = true}),
             seed_lines(REGISTRATION_ERROR, 0));
   EXPECT_EQ(seed_lines_of_stop({}, {.shuffle = true}), seed_lines(NO_TESTS, 0));
+  EXPECT_EQ(seed_lines_of_stop(ONE_TEST, {.shuffle = true, .bench = true}),
+            seed_lines(NO_BENCHMARKS, 0));
 }
 
+// NO_MATCH and NO_BENCHMARKS select no property, so only a seed for the tests
+// that are not selected can fail them here. The test above has the seed for the
+// selected tests.
 TEST(RunAccessTest, AnEarlyStopWithAPropertyHasNoRandomSeed) {
   EXPECT_EQ(seed_lines_of_stop(ONE_PROPERTY, {.filter = "None.*"}),
             seed_lines(NO_MATCH, 0));
