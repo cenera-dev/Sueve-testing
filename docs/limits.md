@@ -385,13 +385,14 @@ That check can then fail, although the property passes. Let the runner call the 
 - A nested run calls some functions of its host before its own context starts. Their checks count for the outer test case.
   They are `Host::file_system()`, `FileSystem::read()`, `Host::output()`, `OutputSink::supports_color()` and `Host::default_location_style()`.
 - A gate that passed does not mean that the run passed: a failed test case is not a reason.
-- A run that stops before its test cases has a gate that failed, also without a reason. Its exit code stays 2 or 3.
+- A run that stops early with the exit code 2 or 3 keeps that code. Its gate fails without a reason.
 - No flag and no environment variable makes `--strict` the default. Put it in each call.
 - A name with a `#`, a line end, or blanks at its start or end cannot be in the file of allowed skips. Only a direct `register_test()` can make such a name.
 - A direct `register_test()` can use a dot in a name. Then two test cases can have one full name, and one line allows the skips of both.
 - The file has no byte order mark. With one, the first name does not match, and its skip fails the gate.
 - Equal paths of the file of allowed skips and of the results are an error. sueve compares only the text of the paths.
   With two different texts for one file, the results replace the list.
+  Equal paths are also an error for a list and for a nested run, although they write no results file.
 - A list checks the path and `strict`, but does not read the file. A nested run reads it.
 - A nested run with `strict` has its own gate. The gate changes only its exit code.
 - When sueve cannot read the file, an executable without test cases has the exit code 2, not 3.
