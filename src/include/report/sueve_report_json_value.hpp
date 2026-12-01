@@ -34,13 +34,11 @@ struct JsonNode {
   std::uint32_t end = 0;
 };
 
+class JsonReader;
 class JsonValue;
 
 class JsonDocument {
  public:
-  JsonDocument(std::string texts, std::vector<JsonNode> nodes)
-      : _texts(std::move(texts)), _nodes(std::move(nodes)) {}
-
   // A value and its texts must not outlive the document, also not a move of it.
   [[nodiscard]] JsonValue root() const&;
   JsonValue root() const&& = delete;
@@ -54,15 +52,17 @@ class JsonDocument {
   }
 
  private:
+  friend class JsonReader;
+
+  JsonDocument(std::string texts, std::vector<JsonNode> nodes)
+      : _texts(std::move(texts)), _nodes(std::move(nodes)) {}
+
   std::string _texts;
   std::vector<JsonNode> _nodes;
 };
 
 class JsonValue {
  public:
-  JsonValue(const JsonDocument& document, std::size_t index)
-      : _document(&document), _index(index) {}
-
   [[nodiscard]] JsonKind kind() const { return node().kind; }
 
   // Each function gives nullopt when the value has another kind.
@@ -105,6 +105,11 @@ class JsonValue {
   }
 
  private:
+  friend class JsonDocument;
+
+  JsonValue(const JsonDocument& document, std::size_t index)
+      : _document(&document), _index(index) {}
+
   [[nodiscard]] const JsonNode& node() const { return _document->node(_index); }
   [[nodiscard]] std::string_view text() const {
     return _document->text_of(node());

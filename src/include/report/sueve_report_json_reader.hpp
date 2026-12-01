@@ -34,7 +34,8 @@ using JsonResult = std::variant<JsonDocument, JsonError>;
 // A surrogate without its pair is an invalid escape. An object with two equal
 // keys and a byte order mark are errors. A text that ends after \u or in a
 // character has an invalid escape or invalid UTF-8. The limit counts each value
-// of the text, also a container and what is in it, but no keys.
+// and each key, also a container and what is in it. The offset of the first one
+// above the limit is after its text, and for a container after its bracket.
 [[nodiscard]] JsonResult read_json(std::string_view text,
                                    std::size_t max_values = MAX_JSON_VALUES);
 

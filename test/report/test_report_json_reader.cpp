@@ -5,8 +5,10 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "host/sueve_host_std_file_system.hpp"
 #include "report/sueve_report_json_reader.hpp"
@@ -42,6 +44,11 @@ concept has_root =
 static_assert(has_root<const JsonDocument&>);
 static_assert(!has_root<JsonDocument>);
 
+static_assert(!std::is_constructible_v<JsonDocument, std::string,
+                                       std::vector<sueve::detail::JsonNode>>);
+static_assert(
+    !std::is_constructible_v<JsonValue, const JsonDocument&, std::size_t>);
+
 constexpr std::string_view SMALL_TEXT =
     " { 'a' : [ null , true , false , -1.5e+3 , 0 ] , 'b' : { } , "
     "'c' : '\\n\\u00e9\\ud83d\\ude00\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80' }";
@@ -51,13 +58,17 @@ JsonResult read_exact(std::string_view text) {
   return read_json(exact.view());
 }
 
-void expect_error(std::string_view text, JsonErrorKind kind,
-                  std::size_t offset) {
-  const JsonResult result = read_exact(text);
+void expect_error_in(const JsonResult& result, std::string_view text,
+                     JsonErrorKind kind, std::size_t offset) {
   const auto* const error = std::get_if<JsonError>(&result);
   ASSERT_NE(error, nullptr) << text;
   EXPECT_EQ(error->kind, kind) << text;
   EXPECT_EQ(error->offset, offset) << text;
+}
+
+void expect_error(std::string_view text, JsonErrorKind kind,
+                  std::size_t offset) {
+  expect_error_in(read_exact(text), text, kind, offset);
 }
 
 void expect_duplicate_key(std::string_view text, std::size_t offset) {
@@ -120,6 +131,19 @@ void expect_string(std::string_view quoted, std::string_view expected) {
   const auto* const document = std::get_if<JsonDocument>(&result);
   ASSERT_NE(document, nullptr) << quoted;
   EXPECT_EQ(document->root().string(), expected) << quoted;
+}
+
+void expect_read_up_to(std::string_view quoted, std::size_t max_values) {
+  const std::string text = with_double_quotes(std::string{quoted});
+  EXPECT_TRUE(std::holds_alternative<JsonDocument>(read_json(text, max_values)))
+      << text;
+}
+
+void expect_above_limit(std::string_view quoted, std::size_t max_values,
+                        std::string_view read_part) {
+  const std::string text = with_double_quotes(std::string{quoted});
+  expect_error_in(read_json(text, max_values), text, JsonErrorKind::TOO_LARGE,
+                  read_part.size());
 }
 
 template <typename T>
@@ -559,27 +583,43 @@ TEST(JsonReaderTest, ContainersSideBySideDoNotAddToTheDepth) {
 }
 
 TEST(JsonReaderTest, EachValueCountsForTheMaximumNumber) {
-  const std::string text =
-      with_double_quotes("[null,true,1,'s',{'a':2,'b':[]}]");
-  EXPECT_TRUE(std::holds_alternative<JsonDocument>(read_json(text, 8)));
-  const JsonResult result = read_json(text, 7);
-  const auto* const error = std::get_if<JsonError>(&result);
-  ASSERT_NE(error, nullptr);
-  EXPECT_EQ(error->kind, JsonErrorKind::TOO_LARGE);
-  EXPECT_EQ(error->offset, text.find("[]"));
+  expect_read_up_to("[null,true,1,'s',[],{},[[2]]]", 10);
+  expect_above_limit("[null,true,1,'s',[],{},[[2]]]", 9,
+                     "[null,true,1,'s',[],{},[[2");
 }
 
 TEST(JsonReaderTest, EachKindOfValueCountsForTheMaximumNumber) {
-  for (const std::string_view text :
-       {"null", "true", "1", "\"s\"", "[]", "{}"}) {
-    EXPECT_TRUE(std::holds_alternative<JsonDocument>(read_json(text, 1)))
-        << text;
-    const JsonResult result = read_json(text, 0);
-    const auto* const error = std::get_if<JsonError>(&result);
-    ASSERT_NE(error, nullptr) << text;
-    EXPECT_EQ(error->kind, JsonErrorKind::TOO_LARGE) << text;
-    EXPECT_EQ(error->offset, 0U) << text;
+  for (const std::string_view text : {"null", "true", "1", "'s'"}) {
+    expect_read_up_to(text, 1);
+    expect_above_limit(text, 0, text);
   }
+  expect_read_up_to("[]", 1);
+  expect_above_limit("[]", 0, "[");
+  expect_read_up_to("{}", 1);
+  expect_above_limit("{}", 0, "{");
+}
+
+TEST(JsonReaderTest, EachKeyCountsForTheMaximumNumber) {
+  constexpr std::string_view text = "{'a':{'b':{'c':{}}}}";
+  expect_read_up_to(text, 7);
+  expect_above_limit(text, 6, "{'a':{'b':{'c':{");
+  expect_above_limit(text, 5, "{'a':{'b':{'c'");
+  expect_above_limit(text, 1, "{'a'");
+}
+
+TEST(JsonReaderTest, KeyAndItsValueCountForTheMaximumNumber) {
+  constexpr std::string_view text = "{'a':1,'b':null,'c':'s'}";
+  expect_read_up_to(text, 7);
+  expect_above_limit(text, 6, "{'a':1,'b':null,'c':'s'");
+  expect_above_limit(text, 5, "{'a':1,'b':null,'c'");
+  expect_above_limit(text, 4, "{'a':1,'b':null");
+  expect_above_limit(text, 3, "{'a':1,'b'");
+  expect_above_limit(text, 2, "{'a':1");
+}
+
+TEST(JsonReaderTest, WrongTextAtTheMaximumNumberIsNotTooLarge) {
+  expect_error_in(read_json("[1,]", 2), "[1,]",
+                  JsonErrorKind::UNEXPECTED_CHARACTER, 3);
 }
 
 TEST(JsonReaderTest, TextAboveTheMaximumSizeIsAnError) {

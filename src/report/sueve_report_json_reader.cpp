@@ -102,10 +102,12 @@ void append_utf8(std::string& text, char32_t code) {
   }
 }
 
+}  // namespace
+
 class JsonReader {
  public:
   JsonReader(std::string_view text, std::size_t max_values)
-      : _text(text), _values_left(max_values) {
+      : _text(text), _max_nodes(max_values) {
     _texts.reserve(text.size());
   }
 
@@ -143,13 +145,13 @@ class JsonReader {
   bool take_exponent();
   void skip_spaces();
 
-  bool add_text(JsonKind kind, std::string_view text);
-  bool add_node(JsonKind kind, std::size_t text_begin);
+  [[nodiscard]] bool add_text(JsonKind kind, std::string_view text);
+  [[nodiscard]] bool add_node(JsonKind kind, std::size_t text_begin);
   bool fail(JsonErrorKind kind);
   bool fail_unexpected();
 
   std::string_view _text;
-  std::size_t _values_left;
+  std::size_t _max_nodes;
   std::size_t _position = 0;
   std::size_t _depth = 0;
   std::string _texts;
@@ -177,10 +179,6 @@ bool JsonReader::read_value() {
   if (at_end()) {
     return fail_unexpected();
   }
-  if (_values_left == 0) {
-    return fail(JsonErrorKind::TOO_LARGE);
-  }
-  --_values_left;
   switch (_text[_position]) {
     case '{':
       return read_container(JsonKind::OBJECT, '}');
@@ -206,7 +204,9 @@ bool JsonReader::read_container(JsonKind kind, char close) {
   ++_depth;
   ++_position;
   const std::size_t container = _nodes.size();
-  add_node(kind, _texts.size());
+  if (!add_node(kind, _texts.size())) {
+    return false;
+  }
   skip_spaces();
   if (!next_is(close) && !read_items(kind)) {
     return false;
@@ -406,6 +406,9 @@ bool JsonReader::add_text(JsonKind kind, std::string_view text) {
 }
 
 bool JsonReader::add_node(JsonKind kind, std::size_t text_begin) {
+  if (_nodes.size() >= _max_nodes) {
+    return fail(JsonErrorKind::TOO_LARGE);
+  }
   _nodes.push_back(
       {.kind = kind,
        .text_begin = static_cast<std::uint32_t>(text_begin),
@@ -423,8 +426,6 @@ bool JsonReader::fail_unexpected() {
   return fail(at_end() ? JsonErrorKind::UNEXPECTED_END
                        : JsonErrorKind::UNEXPECTED_CHARACTER);
 }
-
-}  // namespace
 
 JsonResult read_json(std::string_view text, std::size_t max_values) {
   if (text.size() > MAX_JSON_SIZE) {
