@@ -410,16 +410,19 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 - Names with bytes that are not UTF-8 can become equal in the file. sueve then does not compare these benchmarks.
 - A change that is equal to the threshold is not a regression. Intervals that touch overlap.
   The rounding of `double` can move such a change above the threshold. An example is 0.3 ns to 0.33 ns with 10 percent.
-- A `bench_threshold` that is infinite or NaN stops each run, also a run that compares nothing.
+- A `bench_threshold` that is positive infinity or NaN stops each run, also a run that compares nothing.
+  A value below 0 becomes 0, also negative infinity.
 - With a threshold of 100 percent or more, no benchmark is `FASTER`.
 - A benchmark with a minimum above 0 is slower than a baseline with the minimum 0.
 - The largest change is `1e300`. A larger change has this value.
 - `--fail-fast` does not react to a regression.
 - With `--fail-on-regression`, equal paths of the baseline and of the results are an error, and sueve writes no file.
+  This is also true for a list and for a nested run, although they write no file.
   sueve compares only the text of the paths. `base.json` and `./base.json` are different texts, so there is no error.
 - Without `--fail-on-regression`, the baseline and the results can be one file. Then each run replaces the baseline.
   A run that stops early, for example with a baseline error, replaces it with a file without benchmarks.
 - A list does not read the baseline file. A nested run reads it and compares.
+- When sueve cannot read the baseline, an executable without benchmarks has the exit code 2, not 3.
 
 ## Files
 
