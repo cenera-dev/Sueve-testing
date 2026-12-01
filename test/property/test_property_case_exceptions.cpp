@@ -75,7 +75,7 @@ TEST(PropertyCaseExceptionsTest, AnExceptionInThePrinterIsNoFailure) {
   EXPECT_EQ(messages_of(run.result.failures), Lines{});
   EXPECT_EQ(run.events, Lines{"test_end A.1 PASSED"});
   EXPECT_EQ(run.result.argument_texts,
-            (Lines{"false", "(not printed)", "(not printed)"}));
+            (Lines{"false", "(not printed)", "false"}));
 }
 
 }  // namespace

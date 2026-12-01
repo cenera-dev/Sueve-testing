@@ -382,8 +382,14 @@ TEST(PropertyCaseTest, AFailureOfThePrinterIsNotAFailureOfTheCase) {
   EXPECT_EQ(passed.result.status, CaseStatus::PASSED);
   EXPECT_FALSE(has_fatal);
   EXPECT_EQ(passed.events, Lines{PASSED_EVENT});
-  EXPECT_EQ(passed.result.argument_texts, Lines{"text"});
+  EXPECT_EQ(passed.result.argument_texts, Lines{"(not printed)"});
   EXPECT_EQ(messages_of(failed.result.failures), Lines{"nonfatal body"});
+}
+
+TEST(PropertyCaseTest, AFailureOfOnePrinterKeepsTheOtherTexts) {
+  const CaseRun run = run_case(+[](bool, WrongPrinter, bool) {});
+  EXPECT_EQ(run.result.argument_texts,
+            (Lines{"false", "(not printed)", "false"}));
 }
 
 TEST(PropertyCaseTest, AFailureAfterADiscardOrASkipIsNotInTheResult) {

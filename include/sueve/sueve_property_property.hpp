@@ -8,7 +8,6 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
-#include <vector>
 
 #include "sueve/sueve_core_export.hpp"
 #include "sueve/sueve_core_printer.hpp"
@@ -28,8 +27,8 @@ class PropertyCase {
   PropertyCase(const PropertyCase&) = delete;
   PropertyCase& operator=(const PropertyCase&) = delete;
 
-  // When printing stops early, the texts that are missing say it.
-  virtual void print_arguments(std::vector<std::string>& texts) const = 0;
+  virtual std::size_t argument_count() const = 0;
+  virtual std::string printed_argument(std::size_t index) const = 0;
   // Only one call: an argument that is a value is moved into the body.
   virtual void call_body() = 0;
 };
@@ -72,10 +71,15 @@ class TypedPropertyCase<std::index_sequence<Indices...>, Params...> final
   TypedPropertyCase(void (*body)(Params...), Source& source)
       : _body(body), _arguments{{generated<ArgumentType<Params>>(source)}...} {}
 
-  void print_arguments(std::vector<std::string>& texts) const override {
-    texts.assign(sizeof...(Params), "(not printed)");
-    ((texts[Indices] = detail::printed_value(argument<Indices>(_arguments))),
+  std::size_t argument_count() const override { return sizeof...(Params); }
+
+  std::string printed_argument(std::size_t index) const override {
+    std::string text;
+    ((index == Indices
+          ? void(text = detail::printed_value(argument<Indices>(_arguments)))
+          : void()),
      ...);
+    return text;
   }
 
   void call_body() override {

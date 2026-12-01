@@ -96,10 +96,19 @@ class CaseRun {
     if (!may_use_arguments()) {
       return;
     }
+    for (std::size_t index = 0; index < _arguments->argument_count(); ++index) {
+      _result.argument_texts.push_back(argument_text(index));
+    }
+  }
+
+  // The discard keeps a skip or a failure of the printer away from the case.
+  std::string argument_text(std::size_t index) const {
     const TrialScope dropped;
     discard_trial();
-    run_guarded([this] { _arguments->print_arguments(_result.argument_texts); },
+    std::string text;
+    run_guarded([&] { text = _arguments->printed_argument(index); },
                 "print_to()");
+    return has_failure() ? "(not printed)" : text;
   }
 
   // The arguments end in the trial, because a destructor can fail too.
