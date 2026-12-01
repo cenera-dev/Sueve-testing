@@ -491,12 +491,17 @@ TEST(CliTest, FailOnRegressionTakesNoValue) {
 }
 
 TEST(CliTest, BenchThresholdSetsOnlyTheThreshold) {
-  expect_config(accepted_config({"--bench-threshold=2.5"}),
-                {.bench_threshold = 2.5});
+  expect_config(accepted_bench_config("--bench-threshold=2.5"),
+                {.bench = true, .bench_threshold = 2.5});
+}
+
+TEST(CliTest, BenchThresholdNeedsBench) {
+  EXPECT_EQ(usage_error({"--bench-threshold=10"}),
+            "--bench-threshold needs --bench");
 }
 
 double accepted_threshold(const char* argument) {
-  return accepted_config({argument}).bench_threshold;
+  return accepted_bench_config(argument).bench_threshold;
 }
 
 TEST(CliTest, BenchThresholdAcceptsFiniteNumbersOfZeroOrMore) {
@@ -512,7 +517,7 @@ TEST(CliTest, BenchThresholdRefusesOtherValues) {
         "--bench-threshold=nan", "--bench-threshold=1e999",
         "--bench-threshold=", "--bench-threshold=5%", "--bench-threshold=1,5",
         "--bench-threshold= 5", "--bench-threshold=+5"}) {
-    EXPECT_TRUE(is_refused(argument)) << argument;
+    EXPECT_TRUE(is_refused_with_bench(argument)) << argument;
   }
   EXPECT_EQ(usage_error({"--bench-threshold=-1"}),
             "invalid value '-1' for --bench-threshold: expected a finite "
@@ -780,6 +785,7 @@ TEST(CliTest, UsageSaysThatTheFlagsOfTheMeasurementNeedBench) {
 TEST(CliTest, UsageListsTheFlagsOfTheComparison) {
   EXPECT_TRUE(usage_lists("--baseline=FILE"));
   EXPECT_TRUE(usage_lists("--bench-threshold=N"));
+  EXPECT_TRUE(usage_says("--bench-threshold=N", " Needs --bench."));
   EXPECT_TRUE(usage_lists("--fail-on-regression"));
   EXPECT_TRUE(
       usage_says("--fail-on-regression", " Needs --bench and --baseline."));

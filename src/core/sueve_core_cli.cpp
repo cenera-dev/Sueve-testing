@@ -52,6 +52,7 @@ constexpr std::string_view USAGE =
     "                           Needs --bench.\n"
     "  --bench-threshold=N      Ignore a change of N percent or less (N >= "
     "0).\n"
+    "                           Needs --bench.\n"
     "  --fail-on-regression     Fail the run when a benchmark is slower than "
     "in the\n"
     "                           baseline. Needs --bench and --baseline.\n"
@@ -261,6 +262,7 @@ struct Requirement {
 constexpr std::array REQUIREMENTS{
     Requirement{.flag = "--bench-samples", .needed = "--bench"},
     Requirement{.flag = "--bench-time", .needed = "--bench"},
+    Requirement{.flag = "--bench-threshold", .needed = "--bench"},
     Requirement{.flag = "--baseline", .needed = "--bench"},
     Requirement{.flag = "--fail-on-regression", .needed = "--bench"},
     Requirement{.flag = "--fail-on-regression", .needed = "--baseline"},

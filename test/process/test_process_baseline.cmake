@@ -70,6 +70,10 @@ check_process(negative_threshold PROBE sueve_process_benchmark EXIT 2
   CONTAINS "invalid value '-1' for --bench-threshold: expected" LACKS "[ RUN      ]"
   ARGUMENTS --bench --bench-threshold=-1)
 
+check_process(threshold_without_bench PROBE sueve_process_benchmark EXIT 2
+  CONTAINS "sueve: error: --bench-threshold needs --bench\n" LACKS "[ RUN      ]"
+  ARGUMENTS --bench-threshold=5)
+
 check_baseline(fail_on_regression "${fast_baseline}" EXIT 1
   CONTAINS "[  PASSED  ] 1 test.\n" LACKS "FAILED" ARGUMENTS --fail-on-regression)
 check_baseline(fail_on_regression_and_repeat "${fast_baseline}" EXIT 1
