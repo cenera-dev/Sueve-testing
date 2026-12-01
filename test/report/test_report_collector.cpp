@@ -83,7 +83,7 @@ Tests one_test(sueve::RunFn body, Kind kind = Kind::UNIT) {
 RunResults results_of(const Tests& tests, const RunConfig& config,
                       sueve::Reporter& extra) {
   sueve_test::FakeHost host;
-  ResultsCollector collector(config, host);
+  ResultsCollector collector(config);
   const std::array<sueve::Reporter*, 2> reporters{&collector, &extra};
   sueve::detail::run_tests(tests, config, host, reporters);
   return collector.take();
@@ -183,6 +183,14 @@ TEST(ResultsCollectorTest, TheDurationsAreNanosecondsOfTheHostTimer) {
   EXPECT_EQ(at(results.iterations[1].results, 0).duration_ns, 250);
 }
 
+TEST(ResultsCollectorTest, TheDurationOfARepeatIsTheOneOfTheSummary) {
+  constexpr std::int64_t duration_ns = 7;
+  ResultsCollector collector(RunConfig{});
+  collector.on_iteration_start(1, {});
+  collector.on_iteration_end(1, {.duration_ms = 9, .duration_ns = duration_ns});
+  EXPECT_EQ(at(collector.take().iterations, 0).duration_ns, duration_ns);
+}
+
 TEST(ResultsCollectorTest, TheSkipKeepsItsReason) {
   const RunResults results = results_of(one_test(skip));
   const sueve::detail::StoredResult& result =
@@ -219,8 +227,7 @@ TEST(ResultsCollectorTest, ThePropertyResultIsThePayload) {
 
 TEST(ResultsCollectorTest, TheArtifactsStay) {
   const TestCase test_case = make_test("A", "1", pass);
-  sueve_test::FakeHost host;
-  ResultsCollector collector({}, host);
+  ResultsCollector collector(RunConfig{});
   collector.on_iteration_start(1, {});
   collector.on_test_end({.test_case = &test_case,
                          .artifacts = {{.path = "a.png", .label = "A"}}});

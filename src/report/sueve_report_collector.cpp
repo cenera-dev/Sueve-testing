@@ -9,7 +9,6 @@
 #include "report/sueve_report_results.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_run_config.hpp"
-#include "sueve/sueve_host.hpp"
 
 namespace sueve::detail {
 
@@ -25,8 +24,7 @@ RunSettings settings_of(const RunConfig& config) {
 
 }  // namespace
 
-ResultsCollector::ResultsCollector(const RunConfig& config, Host& host)
-    : _host(host) {
+ResultsCollector::ResultsCollector(const RunConfig& config) {
   _results.run = settings_of(config);
 }
 
@@ -37,7 +35,6 @@ void ResultsCollector::on_run_start(const RunInfo& info) {
 void ResultsCollector::on_iteration_start(int iteration,
                                           const RunInfo& /*info*/) {
   _results.iterations.push_back({.number = iteration});
-  _iteration_start_ns = now_ns();
 }
 
 void ResultsCollector::on_run_level_failure(const Failure& failure) {
@@ -49,8 +46,8 @@ void ResultsCollector::on_test_end(const TestResult& result) {
 }
 
 void ResultsCollector::on_iteration_end(int /*iteration*/,
-                                        const RunSummary& /*summary*/) {
-  _results.iterations.back().duration_ns = now_ns() - _iteration_start_ns;
+                                        const RunSummary& summary) {
+  _results.iterations.back().duration_ns = summary.duration_ns;
 }
 
 void ResultsCollector::on_warning(std::string_view text) {

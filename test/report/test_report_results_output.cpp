@@ -401,63 +401,61 @@ TEST(ResultsOutputTest, ATestCannotChangeThePathOfTheRun) {
   EXPECT_EQ(result.writes[1].path, FILE_PATH);
 }
 
-// The collector reads the timer at the start of the repeat. So the duration has
-// the time of the reporters after the collector, but not of those before it.
-constexpr std::int64_t CONSOLE_NS = 5'000;
-constexpr std::int64_t EXTRA_REPORTER_NS = 1'000;
-
-class SlowStartSink final : public sueve::OutputSink {
+// The console and the extra reporter each change the name of the test case when
+// it ends. So the name in the file shows who came before the collector.
+class RenamingSink final : public sueve::OutputSink {
  public:
-  explicit SlowStartSink(sueve_test::FakeTimer& timer) : _timer(&timer) {}
+  explicit RenamingSink(std::string& name) : _name(&name) {}
 
   void write(std::string_view text) override {
-    if (contains(text, "Running 1 test")) {
-      _timer->advance_ns(CONSOLE_NS);
+    if (contains(text, "OK ]")) {
+      *_name = "c";
     }
   }
 
  private:
-  sueve_test::FakeTimer* _timer;
+  std::string* _name;
 };
 
-class SlowConsoleHost final : public sueve::Host {
+class RenamingConsoleHost final : public sueve::Host {
  public:
+  explicit RenamingConsoleHost(std::string& name) : _sink(name) {}
+
   sueve::OutputSink& output() override { return _sink; }
   sueve_test::FakeTimer& timer() override { return _timer; }
   sueve_test::FakeFileSystem* file_system() override { return &_files; }
 
  private:
+  RenamingSink _sink;
   sueve_test::FakeTimer _timer;
-  SlowStartSink _sink{_timer};
   sueve_test::FakeFileSystem _files;
 };
 
-class SlowStartReporter final : public sueve::Reporter {
+class RenamingReporter final : public sueve::Reporter {
  public:
-  explicit SlowStartReporter(sueve_test::FakeTimer& timer) : _timer(&timer) {}
+  explicit RenamingReporter(std::string& name) : _name(&name) {}
 
-  void on_iteration_start(int /*iteration*/,
-                          const sueve::RunInfo& /*info*/) override {
-    _timer->advance_ns(EXTRA_REPORTER_NS);
+  void on_test_end(const sueve::TestResult& /*result*/) override {
+    *_name = "x";
   }
 
  private:
-  sueve_test::FakeTimer* _timer;
+  std::string* _name;
 };
 
 TEST(ResultsOutputTest, TheCollectorIsAfterTheConsoleAndBeforeTheExtraOnes) {
-  SlowConsoleHost host;
-  SlowStartReporter reporter(host.timer());
+  std::string name = "1";
+  RenamingConsoleHost host(name);
+  RenamingReporter reporter(name);
   const std::array<sueve::Reporter*, 1> reporters{&reporter};
   {
-    const RegisteredTests registered(one_test());
+    const RegisteredTests registered({make_test("A", name, pass)});
     sueve::detail::run_and_write_results(with_results(), host, reporters,
                                          RunPlace::OUTERMOST);
   }
-  EXPECT_EQ(host.timer().now_ns(), CONSOLE_NS + EXTRA_REPORTER_NS);
+  EXPECT_EQ(name, "x");
   ASSERT_EQ(host.file_system()->writes().size(), 2U);
-  expect_json(host.file_system()->writes()[1].bytes,
-              "'number':1,'duration_ns':1000,");
+  expect_json(host.file_system()->writes()[1].bytes, "'suite':'A','name':'c'");
 }
 
 class ErrorFailureReporter final : public sueve::Reporter {

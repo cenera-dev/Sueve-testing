@@ -1,13 +1,11 @@
 #ifndef SUEVE_REPORT_COLLECTOR_HPP
 #define SUEVE_REPORT_COLLECTOR_HPP
 
-#include <cstdint>
 #include <string_view>
 
 #include "report/sueve_report_results.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_run_config.hpp"
-#include "sueve/sueve_host.hpp"
 
 namespace sueve::detail {
 
@@ -15,8 +13,7 @@ namespace sueve::detail {
 // of the config.
 class ResultsCollector final : public Reporter {
  public:
-  // The host must outlive the collector.
-  ResultsCollector(const RunConfig& config, Host& host);
+  explicit ResultsCollector(const RunConfig& config);
 
   void on_run_start(const RunInfo& info) override;
   void on_iteration_start(int iteration, const RunInfo& info) override;
@@ -30,11 +27,7 @@ class ResultsCollector final : public Reporter {
   RunResults take();
 
  private:
-  std::int64_t now_ns() const { return _host.timer().now_ns(); }
-
-  Host& _host;
   RunResults _results;
-  std::int64_t _iteration_start_ns = 0;
 };
 
 }  // namespace sueve::detail

@@ -50,7 +50,7 @@ ResultsOutput::ResultsOutput(const RunConfig& config, Host& host,
       _host(host) {
   if (config.results_path.has_value() && !config.list_tests &&
       place == RunPlace::OUTERMOST) {
-    _collector.emplace(config, host);
+    _collector.emplace(config);
   }
 }
 

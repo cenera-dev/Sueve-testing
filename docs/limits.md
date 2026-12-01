@@ -388,7 +388,6 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 - The seed of a run that stops before `on_run_start` is the seed of the `RunConfig`. It is `0` when you set no seed.
 - `ndebug` is `false` when one or more benchmarks of the executable have no `NDEBUG`. The filter does not change it.
 - `ndebug` is `null` in an executable without benchmarks.
-- The duration of a repeat does not include the time that the console uses for its header, but includes the time for its summary.
 - sueve uses a relative path two times. A test that changes the current folder moves the second file, and the first stays `incomplete`.
   There is no error. Use an absolute path.
 - When the first write cannot open the file, and for an empty path or a null file system, an old file stays.
