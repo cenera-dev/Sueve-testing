@@ -84,7 +84,7 @@ flowchart LR
 | `main` | The gate makes a copy of the base to compare with |
 | `build` | A fresh configuration and a clean build, with no warning |
 | `names` | File names and header guards |
-| `clang-format` | The format of each C++ file that differs from the base |
+| `clang-format` | The format of each C++ file that differs from the base, without `clang-format off` |
 | `clang-tidy` | No warning in these files. A header needs a `.cpp` file that includes it. This check runs beside the next four checks |
 | `test_count`, `smoke`, `process`, `compile` | The check scripts below |
 | `pierzu` | A score of 90 or more, and no warning that the base does not have |
@@ -102,6 +102,7 @@ A note in this line is a limit of the result. Tell it to the reviewer:
   One old finding of a file can hide new code of the same file.
 - clang-tidy does not see the code that belongs to an option of `cl`.
 - clang-tidy found warnings in files that did not change. They are not a failure, but a changed file can be their cause.
+- Some files are not committed. The gate checks the files on disk, and a merge takes the commits.
 
 Other limits of the gate:
 
@@ -110,6 +111,9 @@ Other limits of the gate:
 - A changed function that throws can cause a warning in an unchanged `noexcept` function. It is only a note.
 - A changed macro can cause a warning at its argument in an unchanged file. It is only a note, at each macro depth.
 - A new check in `.clang-tidy` can find more warnings in the test files of the gate. Then `clang-tidy` fails.
+- clang-tidy checks a changed header through one source. It does not check the macros and templates that this source does not use.
+- The complete `clang-tidy` check has a limit of 30 minutes. A change of many test files can need more in the full mode.
+- A Pierzu warning of the base that gets a worse value is not new. Only the score can stop it.
 - clang-tidy checks a source with the compile definitions of one of its targets.
 - A change of `.clang-format` or `.clang-tidy` does not check the files that did not change.
 
