@@ -89,7 +89,7 @@ function(tree_files out)
     if(IS_DIRECTORY "${GATE_ROOT}/${entry}")
       file(GLOB_RECURSE folder_files LIST_DIRECTORIES false
         RELATIVE "${GATE_ROOT}" "${GATE_ROOT}/${entry}/*")
-      list(APPEND files "${folder_files}")
+      list(APPEND files ${folder_files})
     else()
       list(APPEND files "${entry}")
     endif()
