@@ -62,7 +62,8 @@ Baseline baseline_of(const std::vector<RecordedBench>& benches,
                      double threshold = THRESHOLD) {
   return {{.environment = environment(), .benches = benches},
           environment(),
-          threshold};
+          threshold,
+          {}};
 }
 
 BenchVerdict verdict(const std::vector<RecordedBench>& benches,
@@ -145,6 +146,29 @@ TEST(BenchBaselineTest, TwoBenchmarksWithOneReplacedNameAreNotCompared) {
             BenchVerdict::NONE);
 }
 
+BenchVerdict verdict_with_registered(
+    const std::vector<sueve::TestCase>& registered) {
+  const Baseline baseline(
+      {.environment = environment(),
+       .benches = {recorded_bench("S", "\xEF\xBF\xBD", 10)}},
+      environment(), THRESHOLD, registered);
+  return compared(baseline, {.suite = "S", .name = "\xFE"}).verdict;
+}
+
+TEST(BenchBaselineTest, TwoRegisteredBenchmarksWithOneReplacedNameAreNone) {
+  const sueve::TestCase first{
+      .kind = sueve::Kind::BENCH, .suite = "S", .name = "\xFE"};
+  const sueve::TestCase second{
+      .kind = sueve::Kind::BENCH, .suite = "S", .name = "\xFF"};
+  const sueve::TestCase unit{.suite = "S", .name = "\xFF"};
+  const sueve::TestCase other{
+      .kind = sueve::Kind::BENCH, .suite = "T", .name = "\xFF"};
+  EXPECT_EQ(verdict_with_registered({first, second}), BenchVerdict::NONE);
+  EXPECT_EQ(verdict_with_registered({first}), BenchVerdict::REGRESSION);
+  EXPECT_EQ(verdict_with_registered({first, unit, other}),
+            BenchVerdict::REGRESSION);
+}
+
 bool has_usable(const std::vector<RecordedBench>& benches) {
   return baseline_of(benches).has_usable_benchmark();
 }
@@ -163,7 +187,7 @@ TEST(BenchBaselineTest, AUsableBenchmarkHasItsNumbersAndAnUniqueName) {
 void expect_not_comparable(const BuildEnvironment& recorded) {
   const Baseline baseline(
       {.environment = recorded, .benches = {recorded_bench("S", "N")}},
-      environment(), THRESHOLD);
+      environment(), THRESHOLD, {});
   EXPECT_FALSE(baseline.is_comparable());
   EXPECT_EQ(compared(baseline, NAME).verdict, BenchVerdict::NONE);
   EXPECT_EQ(compared(baseline, NAME).baseline_median_ns, 0.0);
@@ -191,7 +215,7 @@ TEST(BenchBaselineTest, ADifferentStateOfTheExceptionsIsCompared) {
   recorded.exceptions = false;
   const Baseline baseline(
       {.environment = recorded, .benches = {recorded_bench("S", "N")}},
-      environment(), THRESHOLD);
+      environment(), THRESHOLD, {});
   EXPECT_TRUE(baseline.is_comparable());
   EXPECT_EQ(compared(baseline, NAME).verdict, BenchVerdict::REGRESSION);
 }

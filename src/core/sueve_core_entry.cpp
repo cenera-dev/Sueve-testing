@@ -197,7 +197,7 @@ std::unique_ptr<const detail::Baseline> make_baseline(
   }
   auto baseline = std::make_unique<const detail::Baseline>(
       *setup.recorded, detail::build_environment(detail::ndebug_of(tests)),
-      config.bench_threshold);
+      config.bench_threshold, tests);
   if (config.fail_on_regression && has_benchmark(tests)) {
     check_required_baseline(*baseline, config, setup);
   }

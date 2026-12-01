@@ -407,7 +407,7 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 - A filter that matches nothing gives the exit code 0, also with `--fail-on-regression`.
 - The last repeat in the baseline file counts.
 - A benchmark that did not pass, has no measurement or has a number that is not finite, is not in the baseline.
-- Two benchmarks with one name in the file are not compared. Names with bytes that are not UTF-8 can become equal.
+- Names with bytes that are not UTF-8 can become equal in the file. sueve then does not compare these benchmarks.
 - A change that is equal to the threshold is not a regression. Intervals that touch overlap.
   The rounding of `double` can move such a change above the threshold. An example is 0.3 ns to 0.33 ns with 10 percent.
 - A `bench_threshold` that is infinite or NaN stops each run, also a run that compares nothing.

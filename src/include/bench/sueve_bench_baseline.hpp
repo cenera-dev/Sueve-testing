@@ -3,6 +3,8 @@
 
 #include <map>
 #include <optional>
+#include <set>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -19,7 +21,7 @@ namespace sueve::detail {
 class Baseline {
  public:
   Baseline(const RecordedResults& recorded, const BuildEnvironment& environment,
-           double threshold);
+           double threshold, std::span<const TestCase> registered);
   Baseline(const Baseline&) = delete;
   Baseline& operator=(const Baseline&) = delete;
 
@@ -28,15 +30,20 @@ class Baseline {
   // Usable: it has all its numbers, and its name one time.
   [[nodiscard]] bool has_usable_benchmark() const;
 
-  // The verdict stays NONE when the runs are not comparable, or when the
-  // baseline has two benchmarks with the name.
+  // The verdict stays NONE when the runs are not comparable, or when two
+  // benchmarks have the name, in the baseline or registered: after the
+  // replacement of bytes, different names can be equal.
   void compare(const TestCase& test_case, BenchResult& result) const;
 
  private:
   using FullName = std::pair<std::string, std::string>;
 
+  // The name as a file has it, with U+FFFD.
+  static FullName recorded_name(const TestCase& test_case);
+
   // Empty times: a number of the benchmark was not finite.
   std::multimap<FullName, std::optional<BenchTimes>> _benches;
+  std::multiset<FullName> _registered;
   bool _comparable;
   double _threshold;
 };

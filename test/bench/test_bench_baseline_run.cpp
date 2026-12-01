@@ -594,6 +594,18 @@ TEST(BenchBaselineRunTest, AListWithFailOnRegressionDoesNotCheckTheBuild) {
   EXPECT_EQ(host.text(), "A.1\n");
 }
 
+TEST(BenchBaselineRunTest, TwoRunningBenchmarksWithOneReplacedNameAreNone) {
+  const std::string results =
+      results_of_run({benchmark("\xFE")}, {.bench = true});
+  MemoryHost host;
+  host.files().set_file(BASELINE_PATH, results);
+  const Run result =
+      run_on(host, {benchmark("\xFE"), benchmark("\xFF")}, with_baseline());
+  ASSERT_EQ(result.results.size(), 2U);
+  EXPECT_EQ(result.results[0].verdict, BenchVerdict::NONE);
+  EXPECT_EQ(result.results[1].verdict, BenchVerdict::NONE);
+}
+
 void register_benchmark_with_ndebug() {
   const TestCase test_case = benchmark("BaselineWithNdebug");
   sueve::detail::record_ndebug(test_case, true);

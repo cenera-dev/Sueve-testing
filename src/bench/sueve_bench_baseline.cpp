@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <iterator>
 #include <optional>
+#include <span>
 
 #include "bench/sueve_bench_compare.hpp"
 #include "report/sueve_report_results.hpp"
@@ -35,12 +36,22 @@ std::optional<BenchTimes> times_of(const RecordedBench& bench) {
 }  // namespace
 
 Baseline::Baseline(const RecordedResults& recorded,
-                   const BuildEnvironment& environment, double threshold)
+                   const BuildEnvironment& environment, double threshold,
+                   std::span<const TestCase> registered)
     : _comparable(are_comparable(recorded.environment, environment)),
       _threshold(threshold) {
   for (const RecordedBench& bench : recorded.benches) {
     _benches.emplace(FullName(bench.suite, bench.name), times_of(bench));
   }
+  for (const TestCase& test_case : registered) {
+    if (test_case.kind == Kind::BENCH) {
+      _registered.insert(recorded_name(test_case));
+    }
+  }
+}
+
+Baseline::FullName Baseline::recorded_name(const TestCase& test_case) {
+  return {valid_utf8(test_case.suite), valid_utf8(test_case.name)};
 }
 
 bool Baseline::has_usable_benchmark() const {
@@ -49,11 +60,11 @@ bool Baseline::has_usable_benchmark() const {
   });
 }
 
-// The file has the names with U+FFFD, so the name that runs gets it too.
 void Baseline::compare(const TestCase& test_case, BenchResult& result) const {
-  const auto [first, last] = _benches.equal_range(
-      FullName(valid_utf8(test_case.suite), valid_utf8(test_case.name)));
-  if (!_comparable || std::distance(first, last) > 1) {
+  const FullName name = recorded_name(test_case);
+  const auto [first, last] = _benches.equal_range(name);
+  if (!_comparable || std::distance(first, last) > 1 ||
+      _registered.count(name) > 1) {
     return;
   }
   if (first != last && first->second.has_value()) {
