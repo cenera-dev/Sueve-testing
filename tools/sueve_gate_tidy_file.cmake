@@ -6,7 +6,7 @@ list(TRANSFORM DEFINITIONS PREPEND -D)
 execute_process(
   COMMAND "${CLANG_TIDY}" "--config-file=${ROOT}/.clang-tidy"
           "--warnings-as-errors=*" --quiet "${ROOT}/${SOURCE}"
-          -- -std=c++20 -H ${DEFINITIONS}
+          -- -std=c++20 -H -fmacro-backtrace-limit=0 ${DEFINITIONS}
           "-I${ROOT}/include" "-I${ROOT}/src/include" "-I${ROOT}/test"
   TIMEOUT ${SECONDS}
   RESULT_VARIABLE exit_code

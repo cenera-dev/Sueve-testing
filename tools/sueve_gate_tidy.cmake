@@ -65,26 +65,33 @@ function(clang_tidy_result source out_exit_code out_output out_includes)
   set(${out_includes} "${err}" PARENT_SCOPE)
 endfunction()
 
-# Each line is "<path>:<line>:<column>: error: <text>" or one of its notes.
+# Each line is "<path>:<line>:<column>: error: <text>" or one of its notes. A
+# line of code, which clang-tidy prints with "|", can look the same.
 function(located_lines_of output out)
   string(REPLACE "${GATE_ROOT}/" "" output "${output}")
   string(REPLACE "[" "(" output "${output}")
   string(REPLACE "]" ")" output "${output}")
   string(REPLACE ";" "," output "${output}")
   string(REGEX MATCHALL
-    "[^\n]*:[0-9]+:[0-9]+: (fatal error|error|warning|note): [^\n]*" lines "${output}")
+    "\n[^ \n|][^\n|]*:[0-9]+:[0-9]+: (fatal error|error|warning|note): [^\n]*" lines "\n${output}")
+  list(TRANSFORM lines REPLACE "^\n" "")
   set(${out} "${lines}" PARENT_SCOPE)
 endfunction()
 
-# An unknown path counts as a changed file. An #include can spell a path with
-# ".." or in another case.
+# An #include can spell a path with ".." or in another case.
+function(full_lower_path path out)
+  cmake_path(ABSOLUTE_PATH path BASE_DIRECTORY "${GATE_ROOT}" NORMALIZE)
+  string(TOLOWER "${path}" path)
+  set(${out} "${path}" PARENT_SCOPE)
+endfunction()
+
+# An unknown path counts as a changed file.
 function(is_in_changed_file line changed_files out)
   string(REGEX REPLACE ":[0-9]+:[0-9]+: .*" "" file "${line}")
-  cmake_path(SET file NORMALIZE "${file}")
-  string(TOLOWER "${file}" lower_file)
-  string(TOLOWER "${changed_files}" lower_changed_files)
-  if(lower_file IN_LIST lower_changed_files
-     OR NOT (EXISTS "${GATE_ROOT}/${file}" OR EXISTS "${file}"))
+  full_lower_path("${file}" file)
+  list(TRANSFORM changed_files PREPEND "${GATE_ROOT}/")
+  string(TOLOWER "${changed_files}" changed_files)
+  if(file IN_LIST changed_files OR NOT EXISTS "${file}")
     set(${out} TRUE PARENT_SCOPE)
   else()
     set(${out} FALSE PARENT_SCOPE)
@@ -92,8 +99,7 @@ function(is_in_changed_file line changed_files out)
 endfunction()
 
 # The first line is the place of use, and the cause can be in a note: a macro,
-# or a step of the analyzer. Code that does not compile always counts, because
-# clang-tidy does not check all of it.
+# or a step of the analyzer.
 function(sort_diagnostics output changed_files out_failures out_others)
   located_lines_of("${output}" lines)
   set(failures "")
@@ -107,7 +113,7 @@ function(sort_diagnostics output changed_files out_failures out_others)
       continue()
     endif()
     is_in_changed_file("${line}" "${changed_files}" changed)
-    if(changed OR line MATCHES "clang-diagnostic-error|: fatal error: ")
+    if(changed)
       list(APPEND failures "${diagnostic}")
       list(REMOVE_ITEM others "${diagnostic}")
     endif()
@@ -117,11 +123,15 @@ function(sort_diagnostics output changed_files out_failures out_others)
   set(${out_others} "${others}" PARENT_SCOPE)
 endfunction()
 
+# Code that does not compile always counts, because clang-tidy does not check
+# all of it. Its text can have several lines or no position.
 function(check_source source changed_files)
   count_check()
   clang_tidy_result("${source}" exit_code output includes)
   sort_diagnostics("${output}" "${changed_files}" failures others)
-  if(NOT exit_code MATCHES "^[01]$" OR (exit_code EQUAL 1 AND "${failures}${others}" STREQUAL ""))
+  if(NOT exit_code MATCHES "^[01]$"
+     OR (exit_code EQUAL 1 AND "${failures}${others}" STREQUAL "")
+     OR "\n${output}" MATCHES "clang-diagnostic-error|fatal error: |\nerror: ")
     report_check_failure("${source}" "clang-tidy: exit code ${exit_code}\n${output}\n${includes}")
     return()
   endif()
@@ -133,13 +143,20 @@ endfunction()
 
 function(was_header_read header sources out)
   set(${out} FALSE PARENT_SCOPE)
+  full_lower_path("${header}" expected)
+  cmake_path(GET expected FILENAME name)
   foreach(source IN LISTS sources)
     clang_tidy_result("${source}" exit_code output includes)
-    contains("${includes}" "${GATE_ROOT}/${header}\n" was_read)
-    if(was_read)
-      set(${out} TRUE PARENT_SCOPE)
-      return()
-    endif()
+    string(TOLOWER "${includes}" includes)
+    string(REGEX MATCHALL "[^\n]*/${name}\n" lines "${includes}")
+    foreach(line IN LISTS lines)
+      string(REGEX REPLACE "^[.]+ |\n" "" path "${line}")
+      full_lower_path("${path}" path)
+      if(path STREQUAL expected)
+        set(${out} TRUE PARENT_SCOPE)
+        return()
+      endif()
+    endforeach()
   endforeach()
 endfunction()
 
