@@ -1,19 +1,21 @@
-#include <source_location>
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "bench/test_bench_baseline_host.hpp"
 #include "core/sueve_core_entry_impl.hpp"
+#include "core/sueve_core_runner.hpp"
 #include "core/test_core_empty_registry.hpp"
 #include "core/test_core_event_recorder.hpp"
+#include "core/test_core_fake_host.hpp"
 #include "report/sueve_report_results_output.hpp"
-#include "sueve/sueve_core_context.hpp"
 #include "sueve/sueve_core_entry.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_registry.hpp"
 #include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_core_test_case.hpp"
+#include "sueve/sueve_host.hpp"
 #include "sueve/sueve_unit.hpp"
 
 // The assertions come after the end of each tested run: in the run, an
@@ -141,6 +143,85 @@ TEST(StrictConsoleTest, AListHasNoGate) {
       console_of(one_test(do_nothing),
                  {.filter = "None.*", .list_tests = true, .strict = true}),
       "");
+}
+
+// Checks its text while the console prints the gate.
+class CheckingSink final : public sueve::OutputSink {
+ public:
+  explicit CheckingSink(bool passes) : _passes(passes) {}
+
+  void write(std::string_view text) override {
+    if (text.find("GATE FAILED") != std::string_view::npos) {
+      EXPECT_TRUE(_passes) << "in the sink";
+    }
+  }
+
+ private:
+  bool _passes;
+};
+
+class CheckingHost final : public sueve::Host {
+ public:
+  explicit CheckingHost(bool passes) : _sink(passes) {}
+
+  sueve::OutputSink& output() override { return _sink; }
+  sueve_test::FakeTimer& timer() override { return _timer; }
+
+ private:
+  CheckingSink _sink;
+  sueve_test::FakeTimer _timer;
+};
+
+class CheckCounter final : public sueve::Reporter {
+ public:
+  void on_test_end(const sueve::TestResult& result) override {
+    _status = result.status;
+    _checks = result.checks;
+  }
+  sueve::TestStatus status() const { return _status; }
+  std::size_t checks() const { return _checks; }
+
+ private:
+  sueve::TestStatus _status = sueve::TestStatus::SKIPPED;
+  std::size_t _checks = 999;
+};
+
+Lines events_of_the_nested_run;
+bool sink_passes = true;
+
+void run_nested_with_a_checking_sink() {
+  CheckingHost host(sink_passes);
+  sueve_test::EventRecorder recorder;
+  const std::vector<sueve::Reporter*> reporters{&recorder};
+  sueve::run_all({.filter = "None.*", .strict = true}, host, reporters);
+  events_of_the_nested_run = recorder.events();
+}
+
+TEST(StrictConsoleTest, TheChecksOfTheSinkDoNotCountForTheOuterTestCase) {
+  MemoryHost host;
+  CheckCounter counter;
+  const std::vector<sueve::Reporter*> reporters{&counter};
+  const std::vector<TestCase> tests = one_test(run_nested_with_a_checking_sink);
+  sink_passes = true;
+  sueve::detail::run_tests(tests, {}, host, reporters);
+  EXPECT_EQ(counter.status(), sueve::TestStatus::PASSED);
+  EXPECT_EQ(counter.checks(), 0U);
+}
+
+TEST(StrictConsoleTest, AFailureOfTheSinkIsARunLevelFailureOfItsRun) {
+  MemoryHost host;
+  CheckCounter counter;
+  sueve_test::EventRecorder recorder;
+  const std::vector<sueve::Reporter*> reporters{&counter, &recorder};
+  const std::vector<TestCase> tests = one_test(run_nested_with_a_checking_sink);
+  sink_passes = false;
+  const int exit_code = sueve::detail::run_tests(tests, {}, host, reporters);
+  EXPECT_EQ(exit_code, 0);
+  EXPECT_EQ(counter.status(), sueve::TestStatus::PASSED);
+  ASSERT_EQ(events_of_the_nested_run.size(), 2U);
+  EXPECT_TRUE(
+      events_of_the_nested_run[1].starts_with("run_level_failure Value of"))
+      << events_of_the_nested_run[1];
 }
 
 bool in_nested_run = false;
