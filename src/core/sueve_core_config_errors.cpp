@@ -25,7 +25,15 @@ std::vector<std::string> config_errors(const RunConfig& config) {
          "'fail_on_regression' needs a baseline.");
   add_if(!is_finite(config.bench_threshold),
          "The benchmark threshold is not a finite number.");
+  add_if(replaces_required_baseline(config),
+         "The results file and the baseline file are the same file.");
   return errors;
+}
+
+bool replaces_required_baseline(const RunConfig& config) {
+  return config.fail_on_regression && config.baseline_path.has_value() &&
+         !config.baseline_path->empty() &&
+         config.results_path == config.baseline_path;
 }
 
 }  // namespace sueve::detail

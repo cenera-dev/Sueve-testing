@@ -409,9 +409,10 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 - A benchmark with a minimum above 0 is slower than a baseline with the minimum 0.
 - The largest change is `1e300`. A larger change has this value.
 - `--fail-fast` does not react to a regression.
-- The baseline and the results can be one file. Then each run replaces the baseline, also a run with a regression.
+- With `--fail-on-regression`, equal paths of the baseline and of the results are an error, and sueve writes no file.
+  sueve compares only the text of the paths. `base.json` and `./base.json` are different texts, so there is no error.
+- Without `--fail-on-regression`, the baseline and the results can be one file. Then each run replaces the baseline.
   A run that stops early, for example with a baseline error, replaces it with a file without benchmarks.
-  The next run finds only `NEW` benchmarks and passes. For a check in continuous integration, use two files.
 - A list does not read the baseline file. A nested run reads it and compares.
 
 ## Files

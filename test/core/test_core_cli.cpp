@@ -485,6 +485,16 @@ TEST(CliTest, FailOnRegressionNeedsBenchAndABaseline) {
             "--baseline needs --bench");
 }
 
+TEST(CliTest, FailOnRegressionNeedsTwoFiles) {
+  EXPECT_EQ(usage_error({"--bench", "--fail-on-regression", "--results=a",
+                         "--baseline=a"}),
+            "--results and --baseline name the same file with "
+            "--fail-on-regression");
+  EXPECT_TRUE(is_ready(parse(
+      {"--bench", "--fail-on-regression", "--results=a", "--baseline=b"})));
+  EXPECT_TRUE(is_ready(parse({"--bench", "--results=a", "--baseline=a"})));
+}
+
 TEST(CliTest, FailOnRegressionTakesNoValue) {
   EXPECT_EQ(usage_error({"--bench", "--baseline=a", "--fail-on-regression=1"}),
             "--fail-on-regression takes no value");

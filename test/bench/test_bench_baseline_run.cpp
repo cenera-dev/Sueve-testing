@@ -465,6 +465,42 @@ TEST(BenchBaselineRunTest, FailOnRegressionNeedsBenchAndABaseline) {
   EXPECT_TRUE(host.files().calls().empty());
 }
 
+constexpr const char* ONE_FILE_EVENT =
+    "error The results file and the baseline file are the same file.";
+
+TEST(BenchBaselineRunTest, WithFailOnRegressionOneFileIsAnError) {
+  MemoryHost host;
+  const std::string baseline = results_with(50);
+  host.files().set_file(BASELINE_PATH, baseline);
+  expect_stop(run_on(host, {benchmark("1", must_not_run)},
+                     with_failing_regression({.results_path = BASELINE_PATH})),
+              {ONE_FILE_EVENT});
+  EXPECT_TRUE(host.files().calls().empty());
+  EXPECT_EQ(host.files().file(BASELINE_PATH), baseline);
+}
+
+TEST(BenchBaselineRunTest, AnotherErrorDoesNotHideTheErrorOfOneFile) {
+  MemoryHost host;
+  expect_stop(run_on(host, {benchmark("1", must_not_run)},
+                     {.fail_on_regression = true,
+                      .results_path = BASELINE_PATH,
+                      .baseline_path = BASELINE_PATH}),
+              {NEEDS_BENCH_EVENT, "error 'fail_on_regression' needs 'bench'.",
+               ONE_FILE_EVENT});
+  EXPECT_TRUE(host.files().calls().empty());
+}
+
+TEST(BenchBaselineRunTest, TwoEmptyPathsAreNotOneFile) {
+  MemoryHost host;
+  expect_stop(
+      run_on(host, {benchmark("1", must_not_run)},
+             {.bench = true,
+              .fail_on_regression = true,
+              .results_path = "",
+              .baseline_path = ""}),
+      {EMPTY_PATH_EVENT, "error The path of the results file is empty."});
+}
+
 constexpr const char* OTHER_BUILD_ERROR_EVENT =
     "error The baseline has a different compiler, pointer size or NDEBUG. No "
     "test cases ran.";

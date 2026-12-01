@@ -147,10 +147,14 @@ void read_baseline(const std::string& path, Host& host, RunSetup& setup) {
   }
 }
 
-// The results file can be the baseline file, so the baseline is read first.
+// The results file can be the baseline file, so the baseline is read first, and
+// a required baseline gets no start file.
 RunSetup set_up(const RunConfig& config, Host& host,
                 detail::ResultsOutput& results) {
   RunSetup setup{.errors = detail::config_errors(config)};
+  if (detail::replaces_required_baseline(config)) {
+    return setup;
+  }
   if (setup.errors.empty() && config.baseline_path.has_value() &&
       !config.list_tests) {
     read_baseline(*config.baseline_path, host, setup);

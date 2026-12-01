@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/sueve_core_config_errors.hpp"
 #include "core/sueve_core_filter.hpp"
 #include "core/sueve_core_finite.hpp"
 #include "core/sueve_core_run_minimums.hpp"
@@ -417,6 +418,11 @@ class Parser {
         report_error(std::string(requirement.flag) + " needs " +
                      std::string(requirement.needed));
       }
+    }
+    if (replaces_required_baseline(_result.config)) {
+      report_error(
+          "--results and --baseline name the same file with "
+          "--fail-on-regression");
     }
   }
 

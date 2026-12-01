@@ -121,3 +121,19 @@ function(check_baseline_and_results_in_one_file)
   expect_contains(${name} "${results}" "\"verdict\":\"regression\"}")
 endfunction()
 check_baseline_and_results_in_one_file()
+
+function(check_one_file_with_fail_on_regression)
+  set(name one_file_with_fail_on_regression)
+  count_check()
+  file(WRITE "${baseline_file}" "old file")
+  run_probe("" sueve_process_benchmark exit_code output
+    ${bench_flags} "--baseline=${baseline_file}" "--results=${baseline_file}"
+    --fail-on-regression)
+  file(READ "${baseline_file}" results)
+  file(REMOVE "${baseline_file}")
+  expect_exit_code(${name} "${exit_code}" 2 "${output}")
+  expect_contains(${name} "${output}"
+    "sueve: error: --results and --baseline name the same file with --fail-on-regression\n")
+  expect_contains(${name} "${results}" "old file")
+endfunction()
+check_one_file_with_fail_on_regression()
