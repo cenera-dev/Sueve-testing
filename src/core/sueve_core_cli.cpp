@@ -2,20 +2,19 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
 #include "core/sueve_core_config_errors.hpp"
 #include "core/sueve_core_filter.hpp"
 #include "core/sueve_core_finite.hpp"
+#include "core/sueve_core_number.hpp"
 #include "core/sueve_core_run_minimums.hpp"
 #include "core/sueve_core_text.hpp"
 #include "sueve/sueve_core_entry.hpp"
@@ -99,14 +98,6 @@ struct Choice {
   std::string_view name;
   Value value;
 };
-
-template <typename Number>
-bool parse_number(std::string_view text, Number& number) {
-  const char* const first = text.data();
-  const char* const last = first + text.size();
-  const auto [end, error] = std::from_chars(first, last, number);
-  return !text.empty() && error == std::errc{} && end == last;
-}
 
 bool parse_filter(std::string_view value, RunConfig& config) {
   const std::string_view filter = trim_blanks(value);

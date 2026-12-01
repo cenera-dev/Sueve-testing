@@ -1,10 +1,10 @@
 #include <array>
 #include <atomic>
 #include <bit>
-#include <charconv>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <limits>
 #include <list>
@@ -16,7 +16,6 @@
 #include <sstream>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -334,13 +333,22 @@ TEST(PrinterRuleTest, FloatingPointPrintsTheShortestForm) {
 }
 
 template <std::floating_point T>
+T read_value(const char* text, char** end) {
+  if constexpr (std::same_as<T, float>) {
+    return std::strtof(text, end);
+  } else if constexpr (std::same_as<T, double>) {
+    return std::strtod(text, end);
+  } else {
+    return std::strtold(text, end);
+  }
+}
+
+template <std::floating_point T>
 bool converts_back(T value) {
   const std::string text = printed_value(value);
-  T read_value = 0;
-  const char* const end = text.data() + text.size();
-  const std::from_chars_result result =
-      std::from_chars(text.data(), end, read_value);
-  return result.ptr == end && result.ec == std::errc() && read_value == value;
+  char* end = nullptr;
+  return read_value<T>(text.c_str(), &end) == value &&
+         end == text.c_str() + text.size();
 }
 
 template <std::floating_point T>

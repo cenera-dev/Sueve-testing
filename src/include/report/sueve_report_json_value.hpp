@@ -1,17 +1,16 @@
 #ifndef SUEVE_REPORT_JSON_VALUE_HPP
 #define SUEVE_REPORT_JSON_VALUE_HPP
 
-#include <charconv>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
+#include "core/sueve_core_number.hpp"
 #include "report/sueve_report_json_text.hpp"
 
 namespace sueve::detail {
@@ -77,15 +76,8 @@ class JsonValue {
     if (kind() != JsonKind::NUMBER) {
       return std::nullopt;
     }
-    const std::string_view text = this->text();
-    const char* const first = text.data();
-    const char* const last = first + text.size();
     T value{};
-    const auto [end, error] = std::from_chars(first, last, value);
-    if (error != std::errc{} || end != last) {
-      return std::nullopt;
-    }
-    return value;
+    return parse_number(text(), value) ? std::optional{value} : std::nullopt;
   }
 
   // Stops at the first element that is not accepted. False for a value that is

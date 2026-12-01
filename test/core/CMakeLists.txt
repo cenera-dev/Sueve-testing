@@ -21,6 +21,7 @@ sueve_add_tests(
         test_core_gate.cpp
         test_core_strict.cpp
         test_core_ndebug.cpp
+        test_core_number.cpp
         test_core_payload.cpp
         test_core_registry.cpp
         test_core_run_access.cpp
