@@ -19,8 +19,9 @@ my $call = JSON::PP::decode_json($input);
 my $is_powershell = $call->{tool_name} eq 'PowerShell';
 
 my %PREFIX = map { $_ => 1 } qw(if then else elif do while until ! export);
-my %WRAPPER = map { $_ => 1 } qw(env command exec time nohup xargs sudo timeout nice
-  sh bash eval powershell pwsh cmd iex invoke-expression);
+my %WRAPPER = map { $_ => 1 } qw(env command exec time nohup xargs sudo timeout nice);
+my %SHELL = map { $_ => 1 } qw(sh bash eval powershell pwsh cmd iex invoke-expression);
+my %READER = map { $_ => 1 } qw(echo printf cat grep egrep rg awk head tail wc find ls diff);
 my %WRITER = map { $_ => 1 } qw(rm mv ln chmod touch truncate tee unlink rmdir del erase rd ren
   remove-item ri move-item mi rename-item rni new-item ni set-content sc add-content ac
   out-file clear-content clc);
@@ -120,7 +121,7 @@ sub check_command {
     $name = program($word);
     last unless $PREFIX{$name} || $word =~ /^\w+=/ || $word =~ /^-/;
   }
-  return check_each_start(@words) if $WRAPPER{$name};
+  return check_each_start($name, @words) if $WRAPPER{$name} || $SHELL{$name};
   return check_git(@words) if $name eq 'git';
   block('installs or removes the hooks')
     if $name eq 'sueve_hooks.sh' && grep { /^(un)?install$/ } @words;
@@ -131,17 +132,20 @@ sub check_command {
 
 sub check_copy {
   my $target = pop(@_) =~ s{[/\\]+$}{}r;
-  check_write($target) unless $target =~ /\.claude$/;
+  return check_write($target) unless $target =~ /\.claude$/;
   check_write(map { "$target/" . s{.*[/\\]}{}sr } @_);
 }
 
 # The options of these programs differ too much to know which word is the
 # command, so each word can be its start, or a complete script.
 sub check_each_start {
-  my @words = @_;
+  my ($wrapper, @words) = @_;
   for my $index (0 .. $#words) {
-    check_text($words[$index]) if $words[$index] =~ /\s/;
-    check_command(@words[$index .. $#words]) if $words[$index] !~ /^-/;
+    my $word = $words[$index];
+    last if $READER{program($word)};
+    check_text($word) if $SHELL{$wrapper} && $word =~ /\s/;
+    check_command(@words[$index .. $#words]) if $word !~ /^-/;
+    last if program($word) eq 'git';
   }
 }
 
