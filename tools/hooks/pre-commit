@@ -1,0 +1,58 @@
+#!/bin/sh
+# sueve gate hook: the fast gate must pass before a commit
+
+trap 'exit 1' HUP INT TERM
+. "${0%/*}/sueve_gate_rules.sh"
+
+current_branch() {
+  git symbolic-ref -q HEAD && return
+  for folder in rebase-merge rebase-apply; do
+    file=$(git rev-parse --git-path "$folder/head-name") || return
+    [ ! -f "$file" ] || { cat "$file"; return; }
+  done
+}
+
+find_cmake() {
+  command -v cmake && return
+  vswhere=$(printenv 'ProgramFiles(x86)')'\Microsoft Visual Studio\Installer\vswhere.exe'
+  [ -f "$vswhere" ] || return
+  "$vswhere" -latest -products '*' -utf8 \
+    -find 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe' | tr -d '\r' | head -n 1
+}
+
+# Early feedback: a name is only a name. The hook of main decides.
+require_no_change_for_the_user() {
+  merge_head=$(git rev-parse -q --verify MERGE_HEAD)
+  base=$(git merge-base refs/heads/main HEAD $merge_head $(merged_commits)) ||
+    refuse 'main and this branch have no common commit'
+  reasons=$(changes_for_the_user "$base" "$tree") || refuse 'cannot compare the commit with main'
+  edited=$(protected_files git diff --name-only --no-ext-diff) || refuse 'cannot compare the files'
+  [ -z "$reasons$edited" ] ||
+    refuse 'this change needs the user: use a branch review/*' "$reasons" "$edited"
+}
+
+run_fast_gate() {
+  [ -f tools/sueve_gate.cmake ] || refuse 'tools/sueve_gate.cmake is missing: no commit without the gate'
+  cmake=$(find_cmake)
+  [ -n "$cmake" ] || refuse 'cmake was not found: no commit without the gate'
+  output=$("$cmake" -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -DMODE=fast -P tools/sueve_gate.cmake 2>&1)
+  exit_code=$?
+  output=$(printf '%s\n' "$output" | tr -d '\r')
+  printf '%s\n' "$output" >&2
+  [ $exit_code -eq 0 ] || refuse 'the gate failed: no commit'
+  [ "${output##*
+}" = 'sueve gate: PASSED (fast)' ] || refuse 'the gate did not print its last line: no commit'
+}
+
+# git makes the commit when a signal kills this hook. Then there is no stamp,
+# and commit-msg refuses.
+stamp=$(git rev-parse --git-path sueve-gate-stamp) && rm -f "$stamp" || refuse 'cannot remove the stamp'
+tree=$(git write-tree) || refuse 'cannot read the index'
+branch=$(current_branch)
+case $branch in
+  refs/heads/main) refuse 'commit on a work branch: main moves only with git merge --ff-only' ;;
+  refs/heads/review/*) ;;
+  *) require_no_change_for_the_user ;;
+esac
+run_fast_gate
+printf '%s\n' "$tree" >"$stamp" || refuse 'cannot write the stamp'

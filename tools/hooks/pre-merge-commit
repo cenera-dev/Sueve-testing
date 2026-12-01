@@ -1,0 +1,4 @@
+#!/bin/sh
+# sueve gate hook: the same checks for a merge commit
+
+. "${0%/*}/pre-commit"

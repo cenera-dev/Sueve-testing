@@ -1,0 +1,12 @@
+#!/bin/sh
+# sueve gate hook: the fast gate ran to its end for the files of this commit
+
+trap 'exit 1' HUP INT TERM
+. "${0%/*}/sueve_gate_rules.sh"
+
+passed=none
+stamp=$(git rev-parse --git-path sueve-gate-stamp) || refuse 'cannot find the stamp'
+[ ! -f "$stamp" ] || read -r passed <"$stamp"
+rm -f "$stamp" || refuse 'cannot remove the stamp'
+tree=$(git write-tree) || refuse 'cannot read the index'
+[ "$passed" = "$tree" ] || refuse 'the gate did not finish for these files: no commit'

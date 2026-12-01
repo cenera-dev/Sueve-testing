@@ -1,0 +1,60 @@
+#!/bin/sh
+# sueve gate hook: main moves only to a commit that passed the full gate
+#
+# git runs this for each change of a branch or tag. Start no program unless
+# the change can move main.
+
+[ "$1" = prepared ] || exit 0
+trap 'exit 1' HUP INT TERM
+. "${0%/*}/sueve_gate_rules.sh"
+
+is_accepted_by_the_user() {
+  case $SUEVE_USER_ACCEPTS in
+    ???????*) case $1 in "$SUEVE_USER_ACCEPTS"*) return 0 ;; esac ;;
+  esac
+  return 1
+}
+
+require_may_become_main() {
+  main=$(git rev-parse -q --verify refs/heads/main) || refuse 'main does not exist: the user makes it'
+  [ "$1" != "$main" ] || return 0
+  git merge-base --is-ancestor "$main" "$1" ||
+    refuse "$1 does not contain main: rebase, run the full gate, then git merge --ff-only"
+  recorded=none
+  record=$(git rev-parse --git-common-dir)/sueve-gate/$1
+  [ ! -f "$record" ] || read -r recorded <"$record"
+  [ "$recorded" = "$1" ] ||
+    refuse "the full gate did not pass for $1" 'run it in the worktree of the branch, with all files committed'
+  ! is_accepted_by_the_user "$1" || return 0
+  reasons=$(changes_for_the_user "$main" "$1") || refuse 'cannot compare the commit with main'
+  [ -z "$reasons" ] || refuse 'this change needs the user: stop and report it' "$reasons"
+}
+
+# git merge changes the files before it moves main. This refuses before that.
+require_merge_may_become_main() {
+  [ "$(git symbolic-ref -q HEAD)" = refs/heads/main ] || return 0
+  for commit in $(merged_commits); do
+    git merge-base --is-ancestor "$commit" HEAD || require_may_become_main "$commit"
+  done
+}
+
+# pack-refs and gc remove the file of a branch after they packed the same value.
+require_is_packed() {
+  case $1 in
+    *[!0]*) ! grep -q "^$1 refs/heads/main\$" "$(git rev-parse --git-common-dir)/packed-refs" || return 0 ;;
+  esac
+  refuse 'main must not be deleted or renamed'
+}
+
+while read -r old new ref; do
+  case $ref in
+    refs/heads/[Mm][Aa][Ii][Nn])
+      case $new in
+        *[!0]*) require_may_become_main "$new" ;;
+        *) require_is_packed "$old" ;;
+      esac
+      ;;
+    ORIG_HEAD) require_merge_may_become_main ;;
+  esac
+done
+exit 0
