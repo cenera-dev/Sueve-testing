@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <random>
@@ -8,6 +9,7 @@
 #include <vector>
 
 #include "core/sueve_core_context_impl.hpp"
+#include "core/sueve_core_run_minimums.hpp"
 #include "property/sueve_property_case.hpp"
 #include "property/sueve_property_choices.hpp"
 #include "property/sueve_property_message.hpp"
@@ -39,7 +41,8 @@ CaseSettings settings_of_current_run() {
   if (run == nullptr) {
     return {};
   }
-  return {.property_cases = run->config.property_cases,
+  return {.property_cases =
+              std::max(run->config.property_cases, MIN_PROPERTY_CASES),
           .seed = repeat_seed(run->seed, run->repeat_index)};
 }
 

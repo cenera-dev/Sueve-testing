@@ -159,6 +159,13 @@ void record_trial_failure(detail::Trial& trial, Failure failure) {
   trial.failures.push_back(std::move(failure));
 }
 
+void stop_trial(detail::Trial& trial) {
+  if (!trial.stopped) {
+    trial.stopped = true;
+    trial.failures_before_stop = trial.failures.size();
+  }
+}
+
 void record_failure(ContextState& state, Failure failure) {
   if (failure.fatal) {
     ++state.recorded_fatal_failures;
@@ -225,8 +232,11 @@ void report_skip(const std::source_location& location, std::string reason) {
   if (state.active.skipped) {
     return;
   }
-  if (state.active.trial != nullptr) {
-    state.active.trial->stopped = true;
+  if (detail::Trial* const trial = state.active.trial; trial != nullptr) {
+    if (trial->stopped) {
+      return;
+    }
+    stop_trial(*trial);
   }
   state.active.result.skip_file = detail::kept_file_name(location.file_name());
   state.active.skipped = true;
@@ -342,7 +352,7 @@ TrialScope::TrialScope() : _state(context_state()) {
   }
 }
 
-TrialScope::~TrialScope() { end(); }
+TrialScope::~TrialScope() { deactivate(); }
 
 bool TrialScope::is_active() const { return _state.active.trial == &_trial; }
 
@@ -350,11 +360,19 @@ bool TrialScope::is_discarded() const { return _trial.discarded; }
 
 bool TrialScope::has_failed() const { return _trial.failed; }
 
-std::vector<Failure> TrialScope::end() {
+void TrialScope::deactivate() {
   if (is_active()) {
     _state.active.trial = nullptr;
   }
-  return std::exchange(_trial.failures, {});
+}
+
+std::vector<Failure> TrialScope::end() {
+  deactivate();
+  std::vector<Failure> failures = std::exchange(_trial.failures, {});
+  if (_trial.stopped && failures.size() > _trial.failures_before_stop) {
+    failures.resize(_trial.failures_before_stop);
+  }
+  return failures;
 }
 
 bool discard_trial() {
@@ -362,7 +380,7 @@ bool discard_trial() {
   if (trial == nullptr) {
     return false;
   }
-  trial->stopped = true;
+  stop_trial(*trial);
   trial->discarded = true;
   return true;
 }

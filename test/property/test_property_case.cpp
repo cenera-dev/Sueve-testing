@@ -368,6 +368,101 @@ TEST(PropertyCaseTest, AFailureOfThePrinterIsNotAFailureOfTheCase) {
   EXPECT_EQ(messages_of(failed.result.failures), Lines{"nonfatal body"});
 }
 
+TEST(PropertyCaseTest, AFailureAfterADiscardOrASkipIsNotInTheResult) {
+  const CaseRun discarded = run_case(+[](bool) {
+    fail("before");
+    discard_trial();
+    fail("after");
+  });
+  const CaseRun skipped = run_case(+[](bool) {
+    fail("before");
+    skip();
+    fail("after");
+  });
+  EXPECT_EQ(messages_of(discarded.result.failures), Lines{"nonfatal before"});
+  EXPECT_EQ(messages_of(skipped.result.failures), Lines{"nonfatal before"});
+}
+
+TEST(PropertyCaseTest, ASkipAfterADiscardDoesNotSkipTheTestCase) {
+  const CaseRun run = run_case(+[](bool) {
+    discard_trial();
+    skip();
+  });
+  EXPECT_EQ(run.result.status, CaseStatus::DISCARDED);
+  EXPECT_EQ(run.events, Lines{PASSED_EVENT});
+}
+
+TEST(PropertyCaseTest, AFailureThenADiscardThenASkipIsAFailedCase) {
+  const CaseRun run = run_case(+[](bool) {
+    fail("before");
+    discard_trial();
+    skip();
+  });
+  EXPECT_EQ(run.result.status, CaseStatus::FAILED);
+  EXPECT_EQ(messages_of(run.result.failures), Lines{"nonfatal before"});
+  EXPECT_EQ(run.events, Lines{PASSED_EVENT});
+}
+
+TEST(PropertyCaseTest, ASkipInAGeneratorAfterADiscardDoesNothing) {
+  const CaseRun run = run_wrong([] {
+    discard_trial();
+    skip();
+  });
+  EXPECT_EQ(run.result.status, CaseStatus::DISCARDED);
+  EXPECT_EQ(body_calls, 0);
+  EXPECT_EQ(run.events, Lines{PASSED_EVENT});
+}
+
+Step printer_step = nullptr;
+
+struct ActsInPrinter {};
+
+ActsInPrinter generate(std::type_identity<ActsInPrinter> /*type*/,
+                       Source& /*source*/) {
+  return {};
+}
+
+void print_to(const ActsInPrinter& /*value*/, std::ostream& os) {
+  printer_step();
+  os << "text";
+}
+
+void expect_passes_with_printer(Step step) {
+  body_calls = 0;
+  printer_step = step;
+  const CaseRun run = run_case(+[](ActsInPrinter) { ++body_calls; });
+  EXPECT_EQ(run.result.status, CaseStatus::PASSED);
+  EXPECT_EQ(run.result.argument_texts, Lines{"text"});
+  EXPECT_EQ(body_calls, 1);
+  EXPECT_EQ(run.events, Lines{PASSED_EVENT});
+}
+
+TEST(PropertyCaseTest, ADiscardInThePrinterDoesNotDiscardTheCase) {
+  expect_passes_with_printer([] { discard_trial(); });
+}
+
+Lines nested_events;
+
+TEST(PropertyCaseTest, ANestedRunInThePrinterHasItsOwnResult) {
+  expect_passes_with_printer([] {
+    nested_events = sueve_test::TestedRun::events_of([] {
+      fail("nested");
+      skip();
+    });
+  });
+  EXPECT_EQ(nested_events, (Lines{"failure nested", "test_end A.1 FAILED"}));
+}
+
+TEST(PropertyCaseTest, ASkipOfANestedRunInThePrinterSkipsTheNestedTest) {
+  expect_passes_with_printer(
+      [] { nested_events = sueve_test::TestedRun::events_of(skip); });
+  EXPECT_EQ(nested_events, Lines{SKIPPED_EVENT});
+}
+
+TEST(PropertyCaseTest, ASkipInThePrinterDoesNotSkipTheTestCase) {
+  expect_passes_with_printer(skip);
+}
+
 TEST(PropertyCaseTest, TheBodySeesItsFatalFailures) {
   has_fatal = false;
   run_case(+[](bool) {
@@ -406,6 +501,16 @@ TEST(PropertyCaseTest, AFailureInADestructorAfterAStopDoesNotCount) {
       run_case(+[](const FailsInDestructor&) { discard_trial(); });
   EXPECT_EQ(in_generator.result.status, CaseStatus::DISCARDED);
   EXPECT_EQ(in_body.result.status, CaseStatus::DISCARDED);
+}
+
+TEST(PropertyCaseTest, AFailureInADestructorAfterAStopIsNotInTheResult) {
+  generator_step = [] {
+    fail("before");
+    discard_trial();
+  };
+  const CaseRun run = run_case(+[](const FailsInDestructor&, Wrong) {});
+  EXPECT_EQ(run.result.status, CaseStatus::FAILED);
+  EXPECT_EQ(messages_of(run.result.failures), Lines{"nonfatal before"});
 }
 
 }  // namespace

@@ -139,6 +139,11 @@ TEST(PropertyRunTest, RunsTheCasesOfTheConfig) {
   }
 }
 
+TEST(PropertyRunTest, ARunHasAtLeastOneCase) {
+  result_of(pass, {.seed = 7, .property_cases = 0});
+  EXPECT_EQ(body_calls, 1);
+}
+
 TEST(PropertyRunTest, TheResultOfAPassedProperty) {
   const PropertyResult property = property_of(result_of(pass));
   EXPECT_EQ(property.cases, 100U);

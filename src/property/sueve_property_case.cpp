@@ -52,13 +52,16 @@ class CaseRun {
   }
 
  private:
-  // A failure after a skip or a discard does not count.
+  // A failure after a skip or a discard does not count, so the next step of a
+  // stopped case is discarded from its start.
   template <typename Step>
   std::vector<Failure> failures_of(Step step) {
-    const bool was_stopped = is_stopped();
     TrialScope trial;
+    if (is_stopped()) {
+      discard_trial();
+    }
     step();
-    _failed = _failed || (trial.has_failed() && !was_stopped);
+    _failed = _failed || trial.has_failed();
     _discarded = _discarded || trial.is_discarded();
     return trial.end();
   }
@@ -82,7 +85,8 @@ class CaseRun {
     if (_arguments == nullptr) {
       return;
     }
-    TrialScope dropped;
+    const TrialScope dropped;
+    discard_trial();
     run_guarded([this] { _arguments->print_arguments(_result.argument_texts); },
                 "print_to()");
   }

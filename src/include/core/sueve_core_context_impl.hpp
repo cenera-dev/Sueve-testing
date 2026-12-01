@@ -100,6 +100,7 @@ struct Trial {
   bool failed = false;
   bool stopped = false;
   bool discarded = false;
+  std::size_t failures_before_stop = 0;
 };
 
 // While a trial is active, the failures of the test case go to the trial
@@ -108,8 +109,9 @@ struct Trial {
 // record_failures(): recorded_fatal_failures() then counts them again.
 //
 // A skip in a trial skips the test case, so stop the trials at is_skipped().
-// The first skip or discard stops a trial: only a failure from before makes it
-// fail. It still collects the later failures.
+// The first skip or discard stops a trial. Until its end, the later failures
+// are visible to has_fatal_failure(), but the trial does not fail for them and
+// end() does not give them. A later skip does nothing.
 //
 // A trial outside a test case or in another trial is not active and changes
 // nothing. A trial that is destroyed before its end() drops its failures.
@@ -129,6 +131,8 @@ class TrialScope {
   std::vector<Failure> end();
 
  private:
+  void deactivate();
+
   ContextState& _state;
   Trial _trial;
 };

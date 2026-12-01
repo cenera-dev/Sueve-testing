@@ -498,8 +498,8 @@ TEST(TrialScopeTest, AFailureMakesATrialFail) {
 TEST(TrialScopeTest, OnlyAFailureFromBeforeASkipMakesATrialFail) {
   const std::array states{state_after({skip_trial, fail_trial}),
                           state_after({fail_trial, skip_trial, fail_trial})};
-  EXPECT_EQ(states[0], TrialState{.failures = 1});
-  EXPECT_EQ(states[1], (TrialState{.failed = true, .failures = 2}));
+  EXPECT_EQ(states[0], TrialState{.failures = 0});
+  EXPECT_EQ(states[1], (TrialState{.failed = true, .failures = 1}));
 }
 
 TEST(TrialScopeTest, OnlyAFailureFromBeforeADiscardMakesATrialFail) {
@@ -508,9 +508,45 @@ TEST(TrialScopeTest, OnlyAFailureFromBeforeADiscardMakesATrialFail) {
       state_after({discard_current_trial, fail_trial}),
       state_after({fail_trial, discard_current_trial, fail_trial})};
   EXPECT_EQ(states[0], (TrialState{.discarded = true, .failures = 0}));
-  EXPECT_EQ(states[1], (TrialState{.discarded = true, .failures = 1}));
+  EXPECT_EQ(states[1], (TrialState{.discarded = true, .failures = 0}));
   EXPECT_EQ(states[2],
-            (TrialState{.failed = true, .discarded = true, .failures = 2}));
+            (TrialState{.failed = true, .discarded = true, .failures = 1}));
+}
+
+TEST(TrialScopeTest, TheFirstDiscardOrSkipDecidesWhichFailuresCount) {
+  const std::array states{
+      state_after({discard_current_trial, fail_trial, discard_current_trial}),
+      state_after({skip_trial, fail_trial, discard_current_trial})};
+  EXPECT_EQ(states[0], (TrialState{.discarded = true, .failures = 0}));
+  EXPECT_EQ(states[1], (TrialState{.discarded = true, .failures = 0}));
+}
+
+TEST(TrialScopeTest, ASkipAfterADiscardDoesNothing) {
+  bool skipped = true;
+  TestResult result;
+  {
+    const TestedCase tested;
+    TrialScope trial;
+    discard_current_trial();
+    skip_trial();
+    trial.end();
+    skipped = is_skipped();
+    result = end_test_case();
+  }
+  EXPECT_FALSE(skipped);
+  EXPECT_EQ(result.status, TestStatus::PASSED);
+}
+
+TEST(TrialScopeTest, AFailureAfterADiscardIsVisibleUntilTheEnd) {
+  View view;
+  {
+    const TestedCase tested;
+    const TrialScope trial;
+    discard_current_trial();
+    fail_fatally("text");
+    view = current_view();
+  }
+  expect_view(view, 1, 1);
 }
 
 TEST(TrialScopeTest, OnlyAnActiveTrialCanBeDiscarded) {
