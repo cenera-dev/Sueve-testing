@@ -237,6 +237,36 @@ TEST(GateRunTest, ARunThatSkipsAllTestsIsAReason) {
                                    "skip_not_allowed A.2", "no_tests_ran ."}));
 }
 
+class IterationExitCodes final : public sueve::Reporter {
+ public:
+  void on_iteration_end(int /*iteration*/,
+                        const sueve::RunSummary& summary) override {
+    _exit_codes.push_back(summary.exit_code);
+  }
+  const std::vector<int>& exit_codes() const { return _exit_codes; }
+
+ private:
+  std::vector<int> _exit_codes;
+};
+
+TEST(GateRunTest, TheEndOfARepeatHasTheReasonsOfThatRepeat) {
+  sueve_test::FakeHost host;
+  IterationExitCodes recorder;
+  const std::vector<sueve::Reporter*> reporters{&recorder};
+  static int call = 0;
+  call = 0;
+  const Tests tests{make_test("1", [] {
+    ++call;
+    call == 1 ? check() : skip();
+  })};
+  Gate gate({"A.1"});
+  sueve::detail::run_tests_with_extras(tests,
+                                       {.config = {.repeat = 2}, .host = host},
+                                       reporters, {.gate = &gate});
+  EXPECT_EQ(lines_of(gate), Lines{"no_tests_ran ."});
+  EXPECT_EQ(recorder.exit_codes(), (std::vector<int>{0, 1}));
+}
+
 TEST(GateRunTest, AFailedTestRan) {
   const Run result = run({make_test("1", fail), make_test("2", skip)});
   EXPECT_EQ(result.exit_code, 1);

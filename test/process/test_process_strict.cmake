@@ -51,6 +51,12 @@ check_process(strict_bench_without_ndebug PROBE sueve_process_benchmark EXIT 1
   CONTAINS "\n\ngate: bench_without_ndebug: ProcessTest.Measures\n GATE FAILED\n"
   ARGUMENTS --strict --bench --bench-samples=5 --bench-time=1)
 
+check_process(failure_of_the_sink_in_the_gate PROBE sueve_process_gate_sink EXIT 0
+  CONTAINS "event: Failed\nin the sink\nexit codes: 1 0\n")
+check_process(failure_of_the_sink_in_the_gate_is_in_the_file PROBE sueve_process_gate_sink EXIT 0
+  CONTAINS "\"message\":\"Failed\\u000ain the sink\"}],\"gate\":{\"strict\":true,\"passed\":false,"
+  ARGUMENTS results)
+
 check_allowed_skips(strict_with_an_allowed_skip "# reasons\r\n\r\nProcessTest.Skips # no reason\r\n"
   EXIT 0 CONTAINS "[  SKIPPED ] 1 test," LACKS "GATE")
 check_allowed_skips(strict_with_another_allowed_skip "ProcessTest.Other\n"
