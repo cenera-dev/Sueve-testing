@@ -8,6 +8,7 @@
 #include <limits>
 #include <locale>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 
@@ -222,6 +223,34 @@ TEST(NumberTest, AllDigitsOfALongNumberCount) {
   expect_double("9007199254740993" + zeros(3000) + "1e-3001", 0x1p53 + 2);
 }
 
+// The digits of 3 * 5^1075, so with the exponent -1075 the value is exactly
+// between the two smallest subnormal numbers.
+std::string digits_of_smallest_middle() {
+  std::string digits = "3";
+  for (int count = 0; count < 1075; ++count) {
+    int carry = 0;
+    for (char& digit : std::ranges::reverse_view(digits)) {
+      const int product = ((digit - '0') * 5) + carry;
+      digit = static_cast<char>('0' + (product % 10));
+      carry = product / 10;
+    }
+    if (carry != 0) {
+      digits.insert(digits.begin(), static_cast<char>('0' + carry));
+    }
+  }
+  return digits;
+}
+
+TEST(NumberTest, AllDigitsOfTheLongestMiddleCount) {
+  const std::string middle = digits_of_smallest_middle();
+  ASSERT_EQ(middle.size(), 752U);
+  std::string below = middle;
+  below.back() = static_cast<char>(below.back() - 1);
+  expect_double(middle + "e-1075", 2 * MIN_SUBNORMAL);
+  expect_double(below + "e-1075", MIN_SUBNORMAL);
+  expect_double(middle + "1e-1076", 2 * MIN_SUBNORMAL);
+}
+
 TEST(NumberTest, ZerosDoNotLimitTheExponent) {
   expect_double("0." + zeros(30000) + "1e30001", 1.0);
   expect_double("1" + zeros(30000) + "e-30000", 1.0);
@@ -231,7 +260,7 @@ TEST(NumberTest, ZerosDoNotLimitTheExponent) {
   expect_refused("1" + zeros(400));
 }
 
-// The multiples of this odd constant visit all bits and all exponents.
+// The multiples of this odd constant spread over the bits and the exponents.
 double spread_double(std::uint64_t index) {
   constexpr std::uint64_t golden_ratio = 0x9E37'79B9'7F4A'7C15;
   return std::bit_cast<double>(index * golden_ratio);

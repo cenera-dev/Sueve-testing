@@ -91,10 +91,15 @@ class Natural {
   std::vector<std::uint32_t> _limbs;
 };
 
+// Multiplies by the largest power of the base that fits into a limb first.
 void multiply_by_power(Natural& value, std::uint32_t base,
                        std::int64_t exponent) {
-  for (; exponent > 0; --exponent) {
-    value.multiply(base);
+  while (exponent > 0) {
+    std::uint32_t factor = 1;
+    for (; exponent > 0 && factor <= UINT32_MAX / base; --exponent) {
+      factor *= base;
+    }
+    value.multiply(factor);
   }
 }
 
