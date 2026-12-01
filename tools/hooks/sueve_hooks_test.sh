@@ -40,7 +40,7 @@ if(NOT DEFINED MODE)
   set(MODE full)
 endif()
 commit_of(HEAD commit)
-remove_record("${MODE}" "${commit}")
+remove_record("${MODE}" "${CONFIG}" "${commit}")
 file(APPEND "${GATE_ROOT}/../runs" "${MODE}\n")
 if(EXISTS "${GATE_ROOT}/../gate_slow")
   execute_process(COMMAND sleep 6)
@@ -239,6 +239,7 @@ rules() {
   line_rule 'target_compile_options(a /W0)' blocked CMakeLists.txt
   line_rule '  SKIP("later");' blocked
   line_rule '  SUEVE_SKIP ("later");' blocked
+  line_rule 'return {-x, -y, -z, -w} / h /w;' passed
   line_rule 'SKIPPED, skip(1), #pragma once, /W4, nolint' passed
   line_rule 'The text // NOLINT and SKIP("a")' passed docs.md
   rule 'removed NOLINT' work/a 'echo "// NOLINT" >>f.cpp; g commit -q -am 1; g branch -f main; echo one >f.cpp; g add .' passed
@@ -399,6 +400,8 @@ record_forms() {
   record_form 'HEAD moves during the gate' none 'touch ../gate_moves_head'
   record_form 'a full run that fails after a pass' none 'run_gate "$wt"; rm ../gate_passes'
   record_form 'a fast run that fails after a pass' written 'run_gate "$wt"; rm ../gate_passes' fast
+  record_form 'a Release run after a pass' written 'run_gate "$wt"' '' Release
+  record_form 'a run with a changed file after a pass' written 'run_gate "$wt"; echo 1 >>f.txt'
   wanted 'record: pass of a commit' || return 0
   make_repository
   install_hooks

@@ -10,16 +10,9 @@ function(record_file commit out)
   set(${out} "${folder}/sueve-gate/${commit}" PARENT_SCOPE)
 endfunction()
 
-# The newest full pass counts: a commit can pass one time and fail later.
-function(remove_record mode commit)
-  if(mode STREQUAL "full")
-    record_file(${commit} file)
-    file(REMOVE "${file}")
-  endif()
-endfunction()
-
 function(reason_for_no_record mode config commit out)
   set(${out} "" PARENT_SCOPE)
+  find_tool(git git)
   if(NOT mode STREQUAL "full" OR NOT config STREQUAL "Debug")
     set(${out} "only a full pass of Debug is recorded" PARENT_SCOPE)
     return()
@@ -41,8 +34,17 @@ function(reason_for_no_record mode config commit out)
   endif()
 endfunction()
 
+# The newest result of a commit counts: it can pass one time and fail later. A
+# run that cannot write a record does not remove one.
+function(remove_record mode config commit)
+  reason_for_no_record("${mode}" "${config}" "${commit}" reason)
+  if(reason STREQUAL "")
+    record_file(${commit} file)
+    file(REMOVE "${file}")
+  endif()
+endfunction()
+
 function(record_pass mode config commit)
-  find_tool(git git)
   reason_for_no_record("${mode}" "${config}" "${commit}" reason)
   if(reason STREQUAL "")
     record_file(${commit} file)

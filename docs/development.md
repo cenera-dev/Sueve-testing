@@ -158,7 +158,7 @@ flowchart LR
 
 A full pass with `CONFIG=Debug` writes a record for `HEAD` in the folder `.git/sueve-gate`.
 It writes no record when a file is not committed, when `HEAD` is detached, or when `HEAD` moved.
-A new full run first removes the record of its commit.
+A new full run that can write the record first removes the old one.
 The line `record:` in the output gives the result. An amended or rebased commit needs a new full pass.
 
 ### Install the hooks
