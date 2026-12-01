@@ -405,6 +405,8 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 - With `--fail-on-regression`, a baseline without a benchmark that sueve can compare is an error. The exit code is 2.
   Benchmarks with other names are sufficient: then there is no error.
 - A filter that matches nothing gives the exit code 0, also with `--fail-on-regression`.
+  A baseline that sueve cannot use still gives the exit code 2.
+- A positive `--bench-threshold` that is too small for a `double` is an error, for example `1e-400`.
 - The last repeat in the baseline file counts.
 - A benchmark that did not pass, has no measurement or has a number that is not finite, is not in the baseline.
 - Names with bytes that are not UTF-8 can become equal in the file. sueve then does not compare these benchmarks.
@@ -419,9 +421,11 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 - With `--fail-on-regression`, equal paths of the baseline and of the results are an error, and sueve writes no file.
   This is also true for a list and for a nested run, although they write no file.
   sueve compares only the text of the paths. `base.json` and `./base.json` are different texts, so there is no error.
-- Without `--fail-on-regression`, the baseline and the results can be one file. Then each run replaces the baseline.
+  On Windows, the same is true for paths with a different case or different separators.
+- Without `--fail-on-regression`, the baseline and the results can be one file. Then each run that writes its results replaces the baseline.
   A run that stops early, for example with a baseline error, replaces it with a file without benchmarks.
 - A list does not read the baseline file. A nested run reads it and compares.
+- A nested run cannot read a baseline that the outer run uses for its results: the file is then `incomplete`. Use two files.
 - When sueve cannot read the baseline, an executable without benchmarks has the exit code 2, not 3.
 
 ## Files
