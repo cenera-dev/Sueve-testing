@@ -10,6 +10,12 @@
 
 namespace {
 
+std::string_view failing_call;
+
+void report_if_failing(std::string_view call) {
+  EXPECT_NE(call, failing_call) << "in " << call;
+}
+
 // With a shared sueve, the DLL calls these functions of the executable.
 class PrintingFileSystem final : public sueve::FileSystem {
  public:
@@ -21,16 +27,11 @@ class PrintingFileSystem final : public sueve::FileSystem {
     const std::string line = path + ": " + std::string(bytes);
     std::puts(line.c_str());
     ++_write_count;
-    if (_checks_second_write) {
-      EXPECT_LT(_write_count, 2) << "in the second write";
-    }
+    report_if_failing(_write_count == 1 ? "first_write" : "second_write");
     return true;
   }
 
-  void check_second_write() { _checks_second_write = true; }
-
  private:
-  bool _checks_second_write = false;
   int _write_count = 0;
 };
 
@@ -40,7 +41,10 @@ class OwnHost final : public sueve::Host {
     return sueve::default_host().output();
   }
   sueve::Timer& timer() override { return sueve::default_host().timer(); }
-  PrintingFileSystem* file_system() override { return &_file_system; }
+  PrintingFileSystem* file_system() override {
+    report_if_failing("file_system");
+    return &_file_system;
+  }
 
  private:
   PrintingFileSystem _file_system;
@@ -62,9 +66,7 @@ TEST(ProcessNestedTest, StartsANestedRun) {
             0);
 }
 
-int run_with_own_file_system(bool checks_second_write) {
-  if (checks_second_write) {
-    own_host().file_system()->check_second_write();
-  }
+int run_with_own_file_system(const char* call_that_fails) {
+  failing_call = call_that_fails;
   return sueve::run_all({.results_path = "results.json"}, own_host());
 }

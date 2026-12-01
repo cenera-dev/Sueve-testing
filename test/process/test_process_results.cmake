@@ -72,7 +72,17 @@ check_process(results_in_a_missing_folder_and_no_tests PROBE sueve_process_no_te
   ARGUMENTS "--results=${sueve_binary_dir}/missing_folder/results.json")
 check_process(results_with_an_own_file_system PROBE sueve_process_own_file_system EXIT 0
   CONTAINS "\nresults.json: ${complete_results}" LACKS "nested.json: ")
-check_process(failure_in_the_second_write PROBE sueve_process_own_file_system EXIT 1
-  CONTAINS "in the second write" ARGUMENTS check)
+# The text ends a line in the console, and a JSON string in the file.
+foreach(call IN ITEMS file_system first_write)
+  check_process(failure_in_${call} PROBE sueve_process_own_file_system EXIT 1
+    CONTAINS "\nin ${call}\n" ARGUMENTS ${call})
+  check_process(failure_in_${call}_is_in_the_file PROBE sueve_process_own_file_system EXIT 1
+    CONTAINS "in ${call}\"" ARGUMENTS ${call})
+  check_process(failure_in_${call}_is_in_the_exit_code_of_the_file
+    PROBE sueve_process_own_file_system EXIT 1
+    CONTAINS "\nresults.json: ${complete_results},\"exit_code\":1," ARGUMENTS ${call})
+endforeach()
+check_process(failure_in_second_write PROBE sueve_process_own_file_system EXIT 1
+  CONTAINS "\nin second_write\n" ARGUMENTS second_write)
 check_process(start_file_with_an_own_file_system PROBE sueve_process_own_file_system EXIT 0
   CONTAINS "results.json: ${incomplete_results}\n[==========] Running 2 tests")
