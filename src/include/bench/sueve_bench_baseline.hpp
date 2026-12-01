@@ -25,6 +25,9 @@ class Baseline {
 
   [[nodiscard]] bool is_comparable() const { return _comparable; }
 
+  // Usable: it has all its numbers, and its name one time.
+  [[nodiscard]] bool has_usable_benchmark() const;
+
   // The verdict stays NONE when the runs are not comparable, or when the
   // baseline has two benchmarks with the name.
   void compare(const TestCase& test_case, BenchResult& result) const;

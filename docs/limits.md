@@ -402,6 +402,8 @@ See also [Reporters and hosts](reporters_and_hosts.md).
   With `--fail-on-regression`, no test case then runs and the exit code is 2. A compiler update can thus stop the check.
 - A benchmark that the baseline does not have is `NEW`. It does not fail the run, also with `--fail-on-regression`.
   A new name of a benchmark thus removes its comparison.
+- With `--fail-on-regression`, a baseline without a benchmark that sueve can compare is an error. The exit code is 2.
+  Benchmarks with other names are sufficient: then there is no error.
 - A filter that matches nothing gives the exit code 0, also with `--fail-on-regression`.
 - The last repeat in the baseline file counts.
 - A benchmark that did not pass, has no measurement or has a number that is not finite, is not in the baseline.

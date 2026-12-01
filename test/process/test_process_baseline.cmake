@@ -88,6 +88,12 @@ check_baseline(fail_on_regression_without_a_regression "${slow_baseline}" EXIT 0
 check_baseline(fail_on_regression_and_another_build "${other_baseline}" EXIT 2
   CONTAINS "The baseline has a different compiler, pointer size or NDEBUG. No test cases ran.\n"
   LACKS "[ RUN      ]" ARGUMENTS --fail-on-regression)
+string(REGEX REPLACE "\"results\":.*" "\"results\":[]}]}" empty_baseline "${fast_baseline}")
+check_baseline(fail_on_regression_and_an_empty_baseline "${empty_baseline}" EXIT 2
+  CONTAINS ".json' has no benchmarks. No test cases ran.\n" LACKS "[ RUN      ]"
+  ARGUMENTS --fail-on-regression)
+check_baseline(empty_baseline "${empty_baseline}" EXIT 0
+  CONTAINS "[  PASSED  ] 1 test.\n" LACKS "has no benchmarks")
 check_process(fail_on_regression_without_bench PROBE sueve_process_benchmark EXIT 2
   CONTAINS "sueve: error: --fail-on-regression needs --bench\n" LACKS "[ RUN      ]"
   ARGUMENTS --fail-on-regression)

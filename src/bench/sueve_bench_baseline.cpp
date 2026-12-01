@@ -1,5 +1,6 @@
 #include "bench/sueve_bench_baseline.hpp"
 
+#include <algorithm>
 #include <iterator>
 #include <optional>
 
@@ -40,6 +41,12 @@ Baseline::Baseline(const RecordedResults& recorded,
   for (const RecordedBench& bench : recorded.benches) {
     _benches.emplace(FullName(bench.suite, bench.name), times_of(bench));
   }
+}
+
+bool Baseline::has_usable_benchmark() const {
+  return std::ranges::any_of(_benches, [this](const auto& bench) {
+    return bench.second.has_value() && _benches.count(bench.first) == 1;
+  });
 }
 
 // The file has the names with U+FFFD, so the name that runs gets it too.

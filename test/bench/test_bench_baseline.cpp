@@ -145,6 +145,21 @@ TEST(BenchBaselineTest, TwoBenchmarksWithOneReplacedNameAreNotCompared) {
             BenchVerdict::NONE);
 }
 
+bool has_usable(const std::vector<RecordedBench>& benches) {
+  return baseline_of(benches).has_usable_benchmark();
+}
+
+TEST(BenchBaselineTest, AUsableBenchmarkHasItsNumbersAndAnUniqueName) {
+  const RecordedBench usable = recorded_bench("S", "N");
+  RecordedBench without_number = recorded_bench("S", "M");
+  without_number.max_ns = std::nullopt;
+  EXPECT_FALSE(has_usable({}));
+  EXPECT_FALSE(has_usable({without_number}));
+  EXPECT_FALSE(has_usable({usable, usable}));
+  EXPECT_TRUE(has_usable({usable}));
+  EXPECT_TRUE(has_usable({without_number, usable}));
+}
+
 void expect_not_comparable(const BuildEnvironment& recorded) {
   const Baseline baseline(
       {.environment = recorded, .benches = {recorded_bench("S", "N")}},

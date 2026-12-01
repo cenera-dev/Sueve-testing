@@ -515,6 +515,75 @@ TEST(BenchBaselineRunTest, WithFailOnRegressionADifferentBuildIsAnError) {
               "'state':'complete','exit_code':2,");
 }
 
+TEST(BenchBaselineRunTest, WithoutABenchmarkTheBaselineIsNotChecked) {
+  const TestCase unit{.suite = "A", .name = "1", .run = must_not_run};
+  MemoryHost host;
+  host.files().set_file(BASELINE_PATH, results_with(50, true));
+  const Run result = run_on(host, {unit}, with_failing_regression());
+  EXPECT_EQ(result.exit_code, 3);
+  EXPECT_EQ(result.events, Lines{"warning No benchmarks registered."});
+}
+
+// The bytes of a run of these benchmarks.
+std::string results_of_run(const Tests& tests, const RunConfig& config) {
+  MemoryHost host;
+  RunConfig with_results = config;
+  with_results.results_path = RESULTS_PATH;
+  run_on(host, tests, with_results);
+  return host.files().file(RESULTS_PATH);
+}
+
+void attach_infinite_time() {
+  BenchResult result = result_of(100);
+  result.max_ns = std::numeric_limits<double>::infinity();
+  sueve::detail::attach_bench_result(result);
+}
+
+std::vector<std::string> results_without_a_usable_benchmark() {
+  return {
+      results_of_run({benchmark("1", [] {})}, {}),
+      results_of_run({benchmark()}, {.filter = "None.*", .bench = true}),
+      results_of_run({benchmark(), benchmark()}, {.bench = true}),
+      results_of_run({benchmark("1", attach_infinite_time)}, {.bench = true}),
+      results_of_run({}, {.bench = true})};
+}
+
+constexpr const char* EMPTY_BASELINE_EVENT =
+    "error The baseline file 'base.json' has no benchmarks. No test cases ran.";
+
+TEST(BenchBaselineRunTest, WithFailOnRegressionAnEmptyBaselineIsAnError) {
+  for (const std::string& results : results_without_a_usable_benchmark()) {
+    MemoryHost host;
+    host.files().set_file(BASELINE_PATH, results);
+    expect_stop(
+        run_on(host, {benchmark("1", must_not_run)}, with_failing_regression()),
+        {EMPTY_BASELINE_EVENT});
+  }
+}
+
+TEST(BenchBaselineRunTest, WithoutFailOnRegressionAnEmptyBaselineIsNoError) {
+  for (const std::string& results : results_without_a_usable_benchmark()) {
+    MemoryHost host;
+    host.files().set_file(BASELINE_PATH, results);
+    const Run result = run_on(host, {benchmark()}, with_baseline());
+    EXPECT_EQ(result.exit_code, 0);
+    ASSERT_EQ(result.results.size(), 1U);
+    EXPECT_EQ(result.results[0].verdict, BenchVerdict::NEW);
+  }
+}
+
+TEST(BenchBaselineRunTest, AnEmptyBaselineOfADifferentBuildHasOneError) {
+  std::string results = results_of_run({benchmark("1", [] {})}, {});
+  const std::string compiler =
+      sueve::detail::build_environment(std::nullopt).compiler;
+  results.insert(results.find(compiler), "Other ");
+  MemoryHost host;
+  host.files().set_file(BASELINE_PATH, results);
+  expect_stop(
+      run_on(host, {benchmark("1", must_not_run)}, with_failing_regression()),
+      {EMPTY_BASELINE_EVENT});
+}
+
 TEST(BenchBaselineRunTest, AListWithFailOnRegressionDoesNotCheckTheBuild) {
   MemoryHost host;
   host.files().set_file(BASELINE_PATH, results_with(50, true));

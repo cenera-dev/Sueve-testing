@@ -172,7 +172,24 @@ RunSetup set_up(const RunConfig& config, Host& host,
   return setup;
 }
 
-// A comparison that does not occur must not pass, so it is then an error.
+bool has_benchmark(std::span<const TestCase> tests) {
+  return std::ranges::any_of(tests, [](const TestCase& test_case) {
+    return test_case.kind == Kind::BENCH;
+  });
+}
+
+// A required comparison that cannot occur must not pass.
+void check_required_baseline(const detail::Baseline& baseline,
+                             const RunConfig& config, RunSetup& setup) {
+  if (!baseline.has_usable_benchmark()) {
+    setup.errors.push_back("The baseline file '" +
+                           config.baseline_path.value_or("") +
+                           "' has no benchmarks. No test cases ran.");
+  } else if (!baseline.is_comparable()) {
+    setup.errors.emplace_back(OTHER_BUILD_ERROR);
+  }
+}
+
 std::unique_ptr<const detail::Baseline> make_baseline(
     RunSetup& setup, const RunConfig& config, std::span<const TestCase> tests) {
   if (!setup.recorded.has_value()) {
@@ -181,8 +198,8 @@ std::unique_ptr<const detail::Baseline> make_baseline(
   auto baseline = std::make_unique<const detail::Baseline>(
       *setup.recorded, detail::build_environment(detail::ndebug_of(tests)),
       config.bench_threshold);
-  if (config.fail_on_regression && !baseline->is_comparable()) {
-    setup.errors.emplace_back(OTHER_BUILD_ERROR);
+  if (config.fail_on_regression && has_benchmark(tests)) {
+    check_required_baseline(*baseline, config, setup);
   }
   return baseline;
 }
