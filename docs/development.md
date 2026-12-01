@@ -51,11 +51,13 @@ The gate does these checks in this order. It stops at the first check that fails
 
 ```mermaid
 flowchart LR
-  tree["tree, main"] --> build["build"]
-  build --> names["names"]
-  names --> static["clang-format, clang-tidy"]
-  static --> scripts["test_count, smoke, process, compile"]
-  scripts --> pierzu["pierzu"]
+  tree["arguments, tree, main"] --> build["build"]
+  build --> names["names, clang-format"]
+  names --> tidy["clang-tidy"]
+  names --> scripts["test_count, smoke, process, compile"]
+  tidy --> pierzu["pierzu"]
+  scripts --> pierzu
+  pierzu --> last["tree"]
 ```
 
 | Check | What it checks |
@@ -76,7 +78,7 @@ The gate finds the tools. A tool that it cannot find is a failure.
 The last line is `sueve gate: PASSED` or `sueve gate: FAILED (<check>)`. The exit code is 0 only when all checks passed.
 After a failure, the gate prints 40 lines of the check or fewer.
 After a pass, one line gives the number of files or checks of each check.
-When Pierzu cannot read more code than in the base, this line has a note. Tell it to the reviewer: Pierzu did not measure that code.
+When Pierzu cannot read all code of a changed file, this line has a note. Tell it to the reviewer: Pierzu did not measure that code.
 
 The gate needs Windows, `git` and `pierzu`. It also needs Visual Studio 2026 with its Clang tools.
 You can also pass `-DCONFIG=Release`. The other variants are not part of the gate.
