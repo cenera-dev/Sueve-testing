@@ -302,6 +302,10 @@ constexpr std::string_view NO_MATCH =
 constexpr std::string_view INVALID_FILTER =
     "error: invalid value 'a-b-c' for the filter: expected a filter with at "
     "most one '-'";
+constexpr std::string_view INVALID_FILTER_OF_A =
+    "error: invalid value 'A.*-b-c' for the filter: expected a filter with at "
+    "most one '-'";
+constexpr std::string_view NO_BENCHMARKS = "warning: No benchmarks registered.";
 constexpr std::string_view REGISTRATION_ERROR =
     "error: The test 'A.1' has no run function.";
 constexpr std::string_view NO_TESTS =
@@ -335,10 +339,12 @@ TEST(RunAccessTest, AnEarlyStopHasNoRandomSeed) {
 TEST(RunAccessTest, AnEarlyStopWithAPropertyHasNoRandomSeed) {
   EXPECT_EQ(seed_lines_of_stop(ONE_PROPERTY, {.filter = "None.*"}),
             seed_lines(NO_MATCH, 0));
-  EXPECT_EQ(seed_lines_of_stop(ONE_PROPERTY, {.filter = "a-b-c"}),
-            seed_lines(INVALID_FILTER, 0));
+  EXPECT_EQ(seed_lines_of_stop(ONE_PROPERTY, {.filter = "A.*-b-c"}),
+            seed_lines(INVALID_FILTER_OF_A, 0));
   EXPECT_EQ(seed_lines_of_stop(ONE_PROPERTY_WITHOUT_RUN, {}),
             seed_lines(REGISTRATION_ERROR, 0));
+  EXPECT_EQ(seed_lines_of_stop(ONE_PROPERTY, {.bench = true}),
+            seed_lines(NO_BENCHMARKS, 0));
 }
 
 TEST(RunAccessTest, AListHasTheSeedOfTheConfig) {
@@ -498,8 +504,9 @@ std::string text_of(const sueve::Failure& failure) {
          (failure.fatal ? " fatal " : " nonfatal ") + failure.message;
 }
 
-std::string plant(bool fatal, const std::string& message) {
-  const std::source_location here = std::source_location::current();
+std::string plant(
+    bool fatal, const std::string& message,
+    const std::source_location& here = std::source_location::current()) {
   sueve::report_failure(here, fatal, message);
   return text_of({.file = here.file_name(),
                   .line = here.line(),
@@ -512,7 +519,8 @@ std::string plant(bool fatal, const std::string& message) {
 OutsideRuns see_outside_runs() {
   const EarlyFailureGuard failures_of_other_files;
   OutsideRuns seen;
-  seen.planted = {plant(false, "planted"), plant(true, "planted fatal")};
+  seen.planted.push_back(plant(false, "planted"));
+  seen.planted.push_back(plant(true, "planted fatal"));
   seen.lines = lines_outside_runs();
   for (const sueve::Failure& failure : sueve_test::take_early_failures()) {
     seen.given_back.push_back(text_of(failure));
