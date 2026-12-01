@@ -278,7 +278,7 @@ class Runner {
     for (int index = 0; index < info.repeat && !_fail_fast_stopped; ++index) {
       summary = run_iteration(plan, index, info);
     }
-    if (_gate != nullptr) {
+    if (_gate != nullptr && !_fail_fast_stopped) {
       _gate->complete();
     }
     report_run_level_failures();

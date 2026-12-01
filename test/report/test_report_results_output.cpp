@@ -578,6 +578,22 @@ TEST(GateOfTheFileTest, AFailedTestAloneDoesNotFailTheGate) {
               "'gate':{'strict':true,'passed':true,'reasons':[]},");
 }
 
+TEST(GateOfTheFileTest, TheGateOfAStopByFailFastDidNotPass) {
+  const Run result = run({make_test("A", "1", fail), make_test("A", "2", pass)},
+                         strict_with_results({.fail_fast = true}));
+  expect_complete_file(result, "1");
+  expect_json(last_bytes(result),
+              "'gate':{'strict':true,'passed':false,'reasons':[]},");
+}
+
+TEST(GateOfTheFileTest, FailFastWithoutAFailureCompletesTheGate) {
+  const Run result =
+      run(one_test(check_one), strict_with_results({.fail_fast = true}));
+  expect_complete_file(result, "0");
+  expect_json(last_bytes(result),
+              "'gate':{'strict':true,'passed':true,'reasons':[]},");
+}
+
 TEST(GateOfTheFileTest, ANoMatchIsAReasonWithoutNames) {
   const Run result =
       run(one_test(check_one), strict_with_results({.filter = "None.*"}));
