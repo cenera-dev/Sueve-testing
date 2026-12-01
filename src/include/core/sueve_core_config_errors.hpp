@@ -8,8 +8,13 @@
 
 namespace sueve::detail {
 
-// The usage errors of the members for the comparison of benchmarks.
+// The usage errors of the members for the comparison of benchmarks and for the
+// strict mode.
 [[nodiscard]] std::vector<std::string> config_errors(const RunConfig& config);
+
+// The results would replace the list that the next strict run needs. Compares
+// the paths as replaces_required_baseline() does.
+[[nodiscard]] bool replaces_allowed_skips(const RunConfig& config);
 
 // The results would replace a baseline that decides about the exit code, so the
 // next run would not find the same regression. Compares only the texts of the

@@ -2,8 +2,10 @@
 #include <source_location>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "core/sueve_core_allowed_skips.hpp"
 #include "core/sueve_core_gate.hpp"
 #include "core/sueve_core_ndebug.hpp"
 #include "core/sueve_core_runner.hpp"
@@ -48,15 +50,15 @@ constexpr TestCase BENCHMARK_TEST{
 constexpr TestCase IMAGE_TEST{.kind = Kind::IMAGE, .suite = "S", .name = "N"};
 
 Lines judged(const TestResult& result) {
-  Gate gate;
+  Gate gate({});
   gate.judge(result);
   return lines_of(gate);
 }
 
-TEST(GateTest, ANewGateHasNoReasons) { EXPECT_EQ(lines_of(Gate()), Lines{}); }
+TEST(GateTest, ANewGateHasNoReasons) { EXPECT_EQ(lines_of(Gate({})), Lines{}); }
 
 TEST(GateTest, EachReasonHasItsName) {
-  Gate gate;
+  Gate gate({});
   gate.add(GateReasonKind::NO_MATCH);
   gate.add(GateReasonKind::NO_TESTS_RAN);
   gate.add(GateReasonKind::NO_CHECKS, UNIT_TEST);
@@ -111,8 +113,29 @@ TEST(GateTest, ASkippedTestIsNotAllowed) {
       Lines{"skip_not_allowed S.N"});
 }
 
+Lines skipped_with(sueve::detail::AllowedSkips allowed) {
+  Gate gate(std::move(allowed));
+  gate.judge({.test_case = &UNIT_TEST, .status = TestStatus::SKIPPED});
+  return lines_of(gate);
+}
+
+TEST(GateTest, ASkipInTheListIsAllowed) {
+  EXPECT_EQ(skipped_with({"A.B", "S.N"}), Lines{});
+}
+
+TEST(GateTest, OnlyTheCompleteFullNameAllowsASkip) {
+  EXPECT_EQ(skipped_with({"S", "N", "S.", ".N", "S.N2", "s.n", "S.*", "*"}),
+            Lines{"skip_not_allowed S.N"});
+}
+
+TEST(GateTest, AnAllowedSkipStillNeedsAUsualCheckWhenItPasses) {
+  Gate gate({"S.N"});
+  gate.judge({.test_case = &UNIT_TEST});
+  EXPECT_EQ(lines_of(gate), Lines{"no_checks S.N"});
+}
+
 TEST(GateTest, OneReasonOfATestCaseIsKeptOneTime) {
-  Gate gate;
+  Gate gate({});
   gate.judge({.test_case = &UNIT_TEST});
   gate.add(GateReasonKind::NO_TESTS_RAN);
   gate.judge({.test_case = &UNIT_TEST});
@@ -125,7 +148,7 @@ TEST(GateTest, OneReasonOfATestCaseIsKeptOneTime) {
 TEST(GateTest, AReasonOwnsItsNames) {
   std::string suite = "Suite";
   std::string name = "Name";
-  Gate gate;
+  Gate gate({});
   gate.add(GateReasonKind::NO_CHECKS, {.suite = suite, .name = name});
   suite.assign("xxxxx");
   name.assign("xxxx");
@@ -142,7 +165,7 @@ Run run(const Tests& tests, const RunConfig& config = {}) {
   sueve_test::FakeHost host;
   sueve_test::EventRecorder recorder;
   const std::vector<sueve::Reporter*> reporters{&recorder};
-  Gate gate;
+  Gate gate({});
   const int exit_code = sueve::detail::run_tests_with_extras(
       tests, {.config = config, .host = host}, reporters, {.gate = &gate});
   return {.exit_code = exit_code,

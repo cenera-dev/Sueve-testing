@@ -62,6 +62,8 @@ constexpr std::string_view USAGE =
     "  --strict                 Fail the run when it proves too little: no "
     "match,\n"
     "                           nothing ran, no check, or a skip.\n"
+    "  --allowed-skips=FILE     Allow the skips of the test cases in FILE.\n"
+    "                           Needs --strict.\n"
     "  --help                   Print this usage.\n"
     "\n"
     "Environment variables:\n"
@@ -247,6 +249,10 @@ constexpr std::array VALUE_FLAGS{
               .placeholder = "FILE",
               .expected = "a file path",
               .parse = parse_path<&RunConfig::results_path>},
+    ValueFlag{.name = "--allowed-skips",
+              .placeholder = "FILE",
+              .expected = "a file path",
+              .parse = parse_path<&RunConfig::allowed_skips_path>},
 };
 
 constexpr std::array SWITCH_FLAGS{
@@ -278,6 +284,7 @@ constexpr std::array REQUIREMENTS{
     Requirement{.flag = "--baseline", .needed = "--bench"},
     Requirement{.flag = "--fail-on-regression", .needed = "--bench"},
     Requirement{.flag = "--fail-on-regression", .needed = "--baseline"},
+    Requirement{.flag = "--allowed-skips", .needed = "--strict"},
 };
 
 constexpr bool is_flag(std::string_view name) {
@@ -434,6 +441,9 @@ class Parser {
       report_error(
           "--results and --baseline name the same file with "
           "--fail-on-regression");
+    }
+    if (replaces_allowed_skips(_result.config)) {
+      report_error("--results and --allowed-skips name the same file");
     }
   }
 

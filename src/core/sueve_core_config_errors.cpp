@@ -27,7 +27,20 @@ std::vector<std::string> config_errors(const RunConfig& config) {
          "The benchmark threshold is not a finite number.");
   add_if(replaces_required_baseline(config),
          "The results file and the baseline file are the same file.");
+  const bool has_allowed_skips = config.allowed_skips_path.has_value();
+  add_if(has_allowed_skips && config.allowed_skips_path->empty(),
+         "The path of the file of allowed skips is empty.");
+  add_if(has_allowed_skips && !config.strict,
+         "A file of allowed skips needs 'strict'.");
+  add_if(replaces_allowed_skips(config),
+         "The results file and the file of allowed skips are the same file.");
   return errors;
+}
+
+bool replaces_allowed_skips(const RunConfig& config) {
+  return config.allowed_skips_path.has_value() &&
+         !config.allowed_skips_path->empty() &&
+         config.results_path == config.allowed_skips_path;
 }
 
 bool replaces_required_baseline(const RunConfig& config) {

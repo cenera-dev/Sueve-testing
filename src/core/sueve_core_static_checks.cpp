@@ -74,6 +74,7 @@ static_assert(RunConfig{}.property_cases == 100);
 static_assert(!RunConfig{}.results_path.has_value());
 static_assert(!RunConfig{}.baseline_path.has_value());
 static_assert(!RunConfig{}.strict);
+static_assert(!RunConfig{}.allowed_skips_path.has_value());
 
 namespace {
 

@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/sueve_core_allowed_skips.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_test_case.hpp"
 
@@ -38,6 +39,8 @@ struct GateReason {
 // occurs again, for example in the next repeat, is kept one time.
 class Gate {
  public:
+  explicit Gate(AllowedSkips allowed_skips);
+
   void add(GateReasonKind kind);
   void add(GateReasonKind kind, const TestCase& test_case);
 
@@ -50,7 +53,9 @@ class Gate {
  private:
   void add_reason(const GateReason& reason);
   void judge_checks(const TestResult& result);
+  void judge_skip(const TestCase& test_case);
 
+  AllowedSkips _allowed_skips;
   std::vector<GateReason> _reasons;
   std::set<GateReason> _known;
 };

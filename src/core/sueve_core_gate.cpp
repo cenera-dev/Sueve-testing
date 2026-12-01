@@ -1,11 +1,14 @@
 #include "core/sueve_core_gate.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "core/sueve_core_allowed_skips.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_test_case.hpp"
 
@@ -26,6 +29,9 @@ std::string_view gate_reason_name(GateReasonKind kind) {
   return REASON_NAMES[static_cast<std::size_t>(kind)];
 }
 
+Gate::Gate(AllowedSkips allowed_skips)
+    : _allowed_skips(std::move(allowed_skips)) {}
+
 void Gate::add(GateReasonKind kind) { add_reason({.kind = kind}); }
 
 void Gate::add(GateReasonKind kind, const TestCase& test_case) {
@@ -40,7 +46,7 @@ void Gate::judge(const TestResult& result) {
       judge_checks(result);
       return;
     case TestStatus::SKIPPED:
-      add(GateReasonKind::SKIP_NOT_ALLOWED, *result.test_case);
+      judge_skip(*result.test_case);
       return;
     case TestStatus::FAILED:
       return;
@@ -64,6 +70,14 @@ void Gate::judge_checks(const TestResult& result) {
     add(GateReasonKind::NO_CHECKS, *result.test_case);
   } else if (result.checks == result.succeeds) {
     add(GateReasonKind::ONLY_SUCCEED, *result.test_case);
+  }
+}
+
+void Gate::judge_skip(const TestCase& test_case) {
+  std::string full_name(test_case.suite);
+  full_name.append(".").append(test_case.name);
+  if (std::ranges::find(_allowed_skips, full_name) == _allowed_skips.end()) {
+    add(GateReasonKind::SKIP_NOT_ALLOWED, test_case);
   }
 }
 

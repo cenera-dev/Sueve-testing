@@ -13,6 +13,7 @@
 
 #include "bench/sueve_bench_baseline.hpp"
 #include "bench/sueve_bench_baseline_file.hpp"
+#include "core/sueve_core_allowed_skips.hpp"
 #include "core/sueve_core_cli.hpp"
 #include "core/sueve_core_config_errors.hpp"
 #include "core/sueve_core_console_reporter.hpp"
@@ -148,6 +149,7 @@ std::vector<Reporter*> existing_reporters(
 struct RunSetup {
   std::vector<std::string> errors;
   std::optional<detail::RecordedResults> recorded = std::nullopt;
+  detail::AllowedSkips allowed_skips;
 };
 
 void read_baseline(const std::string& path, Host& host, RunSetup& setup) {
@@ -159,17 +161,36 @@ void read_baseline(const std::string& path, Host& host, RunSetup& setup) {
   }
 }
 
-// The results file can be the baseline file, so the baseline is read first, and
-// a required baseline gets no start file.
+void read_allowed_skips(const std::string& path, Host& host, RunSetup& setup) {
+  detail::AllowedSkipsReading reading = detail::read_allowed_skips(path, host);
+  if (auto* const names = std::get_if<detail::AllowedSkips>(&reading)) {
+    setup.allowed_skips = std::move(*names);
+  } else {
+    setup.errors.push_back(*std::get_if<std::string>(&reading));
+  }
+}
+
+void read_files(const RunConfig& config, Host& host, RunSetup& setup) {
+  if (config.baseline_path.has_value()) {
+    read_baseline(*config.baseline_path, host, setup);
+  }
+  if (config.allowed_skips_path.has_value()) {
+    read_allowed_skips(*config.allowed_skips_path, host, setup);
+  }
+}
+
+// The results file can be the baseline file, so the baseline is read first. A
+// required baseline and a file of allowed skips get no start file.
 RunSetup set_up(const RunConfig& config, Host& host,
                 detail::ResultsOutput& results) {
-  RunSetup setup{.errors = detail::config_errors(config)};
-  if (detail::replaces_required_baseline(config)) {
+  RunSetup setup;
+  setup.errors = detail::config_errors(config);
+  if (detail::replaces_required_baseline(config) ||
+      detail::replaces_allowed_skips(config)) {
     return setup;
   }
-  if (setup.errors.empty() && config.baseline_path.has_value() &&
-      !config.list_tests) {
-    read_baseline(*config.baseline_path, host, setup);
+  if (setup.errors.empty() && !config.list_tests) {
+    read_files(config, host, setup);
   }
   if (const std::optional<std::string> error = results.start()) {
     setup.errors.push_back(*error);
@@ -209,9 +230,11 @@ std::unique_ptr<const detail::Baseline> make_baseline(
   return baseline;
 }
 
-std::unique_ptr<detail::Gate> make_gate(const RunConfig& config) {
-  return config.strict && !config.list_tests ? std::make_unique<detail::Gate>()
-                                             : nullptr;
+std::unique_ptr<detail::Gate> make_gate(RunSetup& setup,
+                                        const RunConfig& config) {
+  return config.strict && !config.list_tests
+             ? std::make_unique<detail::Gate>(std::move(setup.allowed_skips))
+             : nullptr;
 }
 
 }  // namespace
@@ -262,7 +285,7 @@ int run_and_write_results(const RunConfig& config, Host& host,
   results.set_tests(tests);
   const std::unique_ptr<const Baseline> baseline =
       make_baseline(setup, raised, tests);
-  const std::unique_ptr<Gate> gate = make_gate(raised);
+  const std::unique_ptr<Gate> gate = make_gate(setup, raised);
   const int exit_code =
       setup.errors.empty()
           ? run_tests_with_extras(

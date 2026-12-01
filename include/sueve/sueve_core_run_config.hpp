@@ -28,6 +28,7 @@ struct RunConfig {
   std::optional<std::string> results_path = std::nullopt;
   std::optional<std::string> baseline_path = std::nullopt;
   bool strict = false;
+  std::optional<std::string> allowed_skips_path = std::nullopt;
 };
 
 }  // namespace sueve

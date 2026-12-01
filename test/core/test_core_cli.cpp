@@ -126,6 +126,7 @@ void expect_measurement_options(const RunConfig& config,
   EXPECT_EQ(config.results_path, expected.results_path);
   EXPECT_EQ(config.baseline_path, expected.baseline_path);
   EXPECT_EQ(config.strict, expected.strict);
+  EXPECT_EQ(config.allowed_skips_path, expected.allowed_skips_path);
 }
 
 void expect_config(const RunConfig& config, const RunConfig& expected) {
@@ -841,8 +842,34 @@ TEST(CliTest, StrictTakesNoValue) {
   EXPECT_EQ(usage_error({"--strict=1"}), "--strict takes no value");
 }
 
-TEST(CliTest, UsageListsTheFlagOfTheStrictMode) {
+TEST(CliTest, UsageListsTheFlagsOfTheStrictMode) {
   EXPECT_TRUE(usage_lists("--strict"));
+  EXPECT_TRUE(usage_lists("--allowed-skips=FILE"));
+  EXPECT_TRUE(usage_says("--allowed-skips=FILE", " Needs --strict."));
+}
+
+TEST(CliTest, AllowedSkipsSetsOnlyItsPath) {
+  expect_config(accepted_config({"--allowed-skips=a b.txt", "--strict"}),
+                {.strict = true, .allowed_skips_path = "a b.txt"});
+}
+
+TEST(CliTest, AllowedSkipsNeedsStrict) {
+  EXPECT_EQ(usage_error({"--allowed-skips=a"}),
+            "--allowed-skips needs --strict");
+}
+
+TEST(CliTest, AllowedSkipsRefusesAnEmptyPath) {
+  EXPECT_EQ(usage_error({"--strict", "--allowed-skips="}),
+            "invalid value '' for --allowed-skips: expected a file path");
+  EXPECT_EQ(usage_error({"--strict", "--allowed-skips"}),
+            "--allowed-skips needs a value: --allowed-skips=FILE");
+}
+
+TEST(CliTest, AllowedSkipsAndResultsNeedTwoFiles) {
+  EXPECT_EQ(usage_error({"--strict", "--allowed-skips=a", "--results=a"}),
+            "--results and --allowed-skips name the same file");
+  EXPECT_TRUE(
+      is_ready(parse({"--strict", "--allowed-skips=a", "--results=b"})));
 }
 
 TEST(CliTest, TheDescriptionsOfTheUsageStartInOneColumn) {
