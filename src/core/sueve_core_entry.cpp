@@ -116,11 +116,13 @@ detail::ConsoleReporter make_console_reporter(const RunConfig& config,
           seed_note(config)};
 }
 
-// With fast math, std::max() can give another number for NaN.
+// NaN stays NaN, so that it is an error. In this order of the arguments,
+// std::max() loses NaN in each build, so a test finds a missing is_nan(). In
+// the other order, it loses NaN only with fast math.
 double raised_threshold(const double& threshold) {
   return detail::is_nan(threshold)
              ? threshold
-             : std::max(threshold, detail::MIN_BENCH_THRESHOLD);
+             : std::max(detail::MIN_BENCH_THRESHOLD, threshold);
 }
 
 RunConfig raised_to_minimums(RunConfig config) {
