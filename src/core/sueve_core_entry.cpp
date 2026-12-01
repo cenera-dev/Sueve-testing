@@ -3,20 +3,27 @@
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
+#include "bench/sueve_bench_baseline.hpp"
+#include "bench/sueve_bench_baseline_file.hpp"
 #include "core/sueve_core_cli.hpp"
+#include "core/sueve_core_config_errors.hpp"
 #include "core/sueve_core_console_reporter.hpp"
 #include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_entry_impl.hpp"
 #include "core/sueve_core_run_minimums.hpp"
 #include "core/sueve_core_runner.hpp"
 #include "host/sueve_host_environment.hpp"
+#include "report/sueve_report_environment.hpp"
 #include "report/sueve_report_results_output.hpp"
+#include "report/sueve_report_results_reader.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_registry.hpp"
 #include "sueve/sueve_core_run_config.hpp"
@@ -120,12 +127,43 @@ std::vector<Reporter*> existing_reporters(
   return reporters;
 }
 
-std::vector<std::string> setup_errors(detail::ResultsOutput& results) {
+struct RunSetup {
   std::vector<std::string> errors;
-  if (const std::optional<std::string> error = results.start()) {
-    errors.push_back(*error);
+  std::optional<detail::RecordedResults> recorded = std::nullopt;
+};
+
+void read_baseline(const std::string& path, Host& host, RunSetup& setup) {
+  detail::BaselineReading reading = detail::read_baseline(path, host);
+  if (auto* const recorded = std::get_if<detail::RecordedResults>(&reading)) {
+    setup.recorded = std::move(*recorded);
+  } else {
+    setup.errors.push_back(*std::get_if<std::string>(&reading));
   }
-  return errors;
+}
+
+// The results file can be the baseline file, so the baseline is read first.
+RunSetup set_up(const RunConfig& config, Host& host,
+                detail::ResultsOutput& results) {
+  RunSetup setup{.errors = detail::config_errors(config)};
+  if (setup.errors.empty() && config.baseline_path.has_value() &&
+      !config.list_tests) {
+    read_baseline(*config.baseline_path, host, setup);
+  }
+  if (const std::optional<std::string> error = results.start()) {
+    setup.errors.push_back(*error);
+  }
+  return setup;
+}
+
+std::unique_ptr<const detail::Baseline> make_baseline(
+    const RunSetup& setup, const RunConfig& config,
+    std::span<const TestCase> tests) {
+  if (!setup.recorded.has_value()) {
+    return nullptr;
+  }
+  return std::make_unique<const detail::Baseline>(
+      *setup.recorded, detail::build_environment(detail::ndebug_of(tests)),
+      config.bench_threshold);
 }
 
 }  // namespace
@@ -168,17 +206,20 @@ int run_and_write_results(const RunConfig& config, Host& host,
                           RunPlace place) {
   const RunConfig raised = raised_to_minimums(config);
   ResultsOutput results(raised, host, place);
-  const std::vector<std::string> errors = setup_errors(results);
+  const RunSetup setup = set_up(raised, host, results);
   ConsoleReporter console = make_console_reporter(raised, host);
   const std::vector<Reporter*> reporters =
       existing_reporters({&console, results.collector()}, extra_reporters);
   const std::span<const TestCase> tests = registered_tests();
   results.set_tests(tests);
+  const std::unique_ptr<const Baseline> baseline =
+      make_baseline(setup, raised, tests);
   const int exit_code =
-      errors.empty()
-          ? run_tests(tests, raised, host, reporters)
+      setup.errors.empty()
+          ? run_tests_with_baseline(tests, {.config = raised, .host = host},
+                                    reporters, baseline.get())
           : stop_at_setup_errors(tests, {.config = raised, .host = host},
-                                 reporters, errors);
+                                 reporters, setup.errors);
   const std::optional<std::string> error = results.finish(exit_code);
   const bool failed =
       results.collector() != nullptr &&

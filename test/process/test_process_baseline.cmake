@@ -1,0 +1,91 @@
+set(baseline_file "${sueve_binary_dir}/sueve_process_baseline_${CONFIG}.json")
+set(baseline_flags
+  --bench --bench-samples=5 --bench-time=1 "--baseline=${baseline_file}")
+
+# A run of the benchmark probe. Its times are then replaced, so that the
+# comparison does not depend on a real time.
+function(make_baseline out_text)
+  run_probe("" sueve_process_benchmark exit_code output
+    --bench --bench-samples=5 --bench-time=1 "--results=${baseline_file}")
+  file(READ "${baseline_file}" text)
+  file(REMOVE "${baseline_file}")
+  if(NOT exit_code STREQUAL "0" OR NOT text MATCHES "\"median_ns\":[0-9]")
+    message(FATAL_ERROR "no results for the baseline: ${exit_code}\n${output}\n${text}")
+  endif()
+  set(${out_text} "${text}" PARENT_SCOPE)
+endfunction()
+
+function(with_times text time out_text)
+  string(REGEX REPLACE "\"(median|low|high|min|max)_ns\":[^,}]*"
+    "\"\\1_ns\":${time}" text "${text}")
+  set(${out_text} "${text}" PARENT_SCOPE)
+endfunction()
+
+# check_baseline(<name> <text of the baseline> EXIT <code> CONTAINS <text>
+#                [LACKS <text>] [ARGUMENTS ...])
+function(check_baseline name baseline)
+  cmake_parse_arguments(PARSE_ARGV 2 arg "" "EXIT;CONTAINS;LACKS" "ARGUMENTS")
+  if(DEFINED arg_UNPARSED_ARGUMENTS OR DEFINED arg_KEYWORDS_MISSING_VALUES)
+    message(FATAL_ERROR
+      "${name}: ${arg_UNPARSED_ARGUMENTS} ${arg_KEYWORDS_MISSING_VALUES}")
+  endif()
+  require_process_values("${name}" sueve_process_benchmark "${arg_EXIT}" "${arg_CONTAINS}" "")
+  count_check()
+  file(WRITE "${baseline_file}" "${baseline}")
+  run_probe("" sueve_process_benchmark exit_code output
+    ${baseline_flags} ${arg_ARGUMENTS})
+  file(REMOVE "${baseline_file}")
+  expect_exit_code(${name} "${exit_code}" ${arg_EXIT} "${output}")
+  expect_contains(${name} "${output}" "${arg_CONTAINS}")
+  if(DEFINED arg_LACKS)
+    expect_lacks(${name} "${output}" "${arg_LACKS}")
+  endif()
+endfunction()
+
+make_baseline(recorded)
+with_times("${recorded}" 1e-9 fast_baseline)
+with_times("${recorded}" 1e18 slow_baseline)
+string(REPLACE "\"ndebug\":false" "\"ndebug\":true" other_baseline "${fast_baseline}")
+
+check_baseline(regression "${fast_baseline}" EXIT 0
+  CONTAINS "[    BENCH ] ProcessTest.Measures: regression +"
+  LACKS "The baseline has a different")
+check_baseline(regression_shows_the_baseline "${fast_baseline}" EXIT 0
+  CONTAINS "% (baseline median 1e-09 ns)\n[       OK ] ProcessTest.Measures")
+check_baseline(faster "${slow_baseline}" EXIT 0
+  CONTAINS "[  PASSED  ] 1 test.\n" LACKS "regression")
+check_baseline(baseline_of_another_build "${other_baseline}" EXIT 0
+  CONTAINS "The baseline has a different compiler, pointer size or NDEBUG. The benchmarks are not compared.\n[==========]"
+  LACKS "regression")
+check_baseline(baseline_of_an_incomplete_run "{\"schema\":\"sueve-results/1\",\"state\":\"incomplete\"}" EXIT 2
+  CONTAINS "the file is incomplete. No test cases ran.\n" LACKS "[ RUN      ]")
+check_baseline(damaged_baseline "{\"schema\"" EXIT 2
+  CONTAINS "invalid JSON at offset 9 (unexpected end). No test cases ran.\n" LACKS "[ RUN      ]")
+check_baseline(baseline_and_list "x" EXIT 0
+  CONTAINS "ProcessTest.Measures\n" LACKS "baseline" ARGUMENTS --list-tests)
+
+check_process(missing_baseline PROBE sueve_process_benchmark EXIT 2
+  CONTAINS "/missing.json'. No test cases ran.\n" LACKS "[ RUN      ]"
+  ARGUMENTS --bench "--baseline=${sueve_binary_dir}/missing.json")
+check_process(baseline_without_bench PROBE sueve_process_benchmark EXIT 2
+  CONTAINS "sueve: error: --baseline needs --bench\n" LACKS "[ RUN      ]"
+  ARGUMENTS --baseline=base.json)
+check_process(baseline_with_an_empty_value PROBE sueve_process_benchmark EXIT 2
+  CONTAINS "invalid value '' for --baseline: expected a file path" LACKS "[ RUN      ]"
+  ARGUMENTS --bench --baseline=)
+
+# The run reads the baseline and then writes its results to the same file.
+function(check_baseline_and_results_in_one_file)
+  set(name baseline_and_results_in_one_file)
+  count_check()
+  file(WRITE "${baseline_file}" "${fast_baseline}")
+  run_probe("" sueve_process_benchmark exit_code output
+    ${baseline_flags} "--results=${baseline_file}")
+  file(READ "${baseline_file}" results)
+  file(REMOVE "${baseline_file}")
+  expect_exit_code(${name} "${exit_code}" 0 "${output}")
+  expect_contains(${name} "${output}" "regression +")
+  expect_contains(${name} "${results}" "\"baseline\":{\"median_ns\":1e-09,")
+  expect_contains(${name} "${results}" "\"verdict\":\"regression\"}")
+endfunction()
+check_baseline_and_results_in_one_file()

@@ -454,6 +454,22 @@ TEST(CliTest, AnErrorOfABenchFlagTellsTheExpectedValue) {
             "expected an integer of 1 or more");
 }
 
+TEST(CliTest, BaselineSetsOnlyTheBaselinePath) {
+  expect_config(accepted_bench_config("--baseline=out.json"),
+                {.bench = true, .baseline_path = "out.json"});
+}
+
+TEST(CliTest, BaselineNeedsBench) {
+  EXPECT_EQ(usage_error({"--baseline=a"}), "--baseline needs --bench");
+}
+
+TEST(CliTest, BaselineRefusesAnEmptyPath) {
+  EXPECT_EQ(usage_error({"--bench", "--baseline="}),
+            "invalid value '' for --baseline: expected a file path");
+  EXPECT_EQ(usage_error({"--bench", "--baseline"}),
+            "--baseline needs a value: --baseline=FILE");
+}
+
 TEST(CliTest, ResultsSetsOnlyTheResultsPath) {
   expect_config(accepted_config({"--results=out.json"}),
                 {.results_path = "out.json"});
@@ -706,6 +722,7 @@ bool usage_says(const std::string& name, std::string_view text) {
 TEST(CliTest, UsageSaysThatTheFlagsOfTheMeasurementNeedBench) {
   EXPECT_TRUE(usage_says("--bench-samples=N", " Needs --bench."));
   EXPECT_TRUE(usage_says("--bench-time=MS", " Needs --bench."));
+  EXPECT_TRUE(usage_says("--baseline=FILE", " Needs --bench."));
   EXPECT_FALSE(usage_says("--results=FILE", "Needs"));
 }
 

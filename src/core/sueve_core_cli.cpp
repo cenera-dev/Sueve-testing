@@ -46,6 +46,9 @@ constexpr std::string_view USAGE =
     "  --bench-time=MS          Measure each sample for about MS ms (MS >= "
     "1).\n"
     "                           Needs --bench.\n"
+    "  --baseline=FILE          Compare the benchmarks with the results in "
+    "FILE.\n"
+    "                           Needs --bench.\n"
     "  --results=FILE           Write the results to FILE in the JSON format.\n"
     "  --help                   Print this usage.\n"
     "\n"
@@ -204,6 +207,10 @@ constexpr std::array VALUE_FLAGS{
         .placeholder = "MS",
         .expected = "an integer of 1 or more",
         .parse = parse_integer<&RunConfig::bench_time_ms, MIN_BENCH_TIME_MS>},
+    ValueFlag{.name = "--baseline",
+              .placeholder = "FILE",
+              .expected = "a file path",
+              .parse = parse_path<&RunConfig::baseline_path>},
     ValueFlag{.name = "--results",
               .placeholder = "FILE",
               .expected = "a file path",
@@ -232,6 +239,7 @@ struct Requirement {
 constexpr std::array REQUIREMENTS{
     Requirement{.flag = "--bench-samples", .needed = "--bench"},
     Requirement{.flag = "--bench-time", .needed = "--bench"},
+    Requirement{.flag = "--baseline", .needed = "--bench"},
 };
 
 constexpr bool is_flag(std::string_view name) {

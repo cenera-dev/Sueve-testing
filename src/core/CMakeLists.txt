@@ -1,6 +1,7 @@
 sueve_add_module(sueve_core
     SOURCES
         sueve_core_cli.cpp
+        sueve_core_config_errors.cpp
         sueve_core_console_reporter.cpp
         sueve_core_context.cpp
         sueve_core_entry.cpp
@@ -23,6 +24,7 @@ sueve_add_module(sueve_core
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_core_test_case.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_cli.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_config.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_config_errors.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_console_reporter.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_context_impl.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_entry_impl.hpp

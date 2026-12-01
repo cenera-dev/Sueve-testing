@@ -15,6 +15,7 @@ sueve_add_library_test_executable(sueve_process_own_file_system
     test_process_own_file_system.cpp test_process_own_file_system_main.cpp)
 
 sueve_add_process_cases(
+    test_process_baseline.cmake
     test_process_exit_codes.cmake
     test_process_results.cmake
 )

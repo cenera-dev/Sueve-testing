@@ -1,0 +1,24 @@
+#include "core/sueve_core_config_errors.hpp"
+
+#include <string>
+#include <vector>
+
+#include "sueve/sueve_core_run_config.hpp"
+
+namespace sueve::detail {
+
+std::vector<std::string> config_errors(const RunConfig& config) {
+  std::vector<std::string> errors;
+  const auto add_if = [&errors](bool condition, const char* error) {
+    if (condition) {
+      errors.emplace_back(error);
+    }
+  };
+  const bool has_baseline = config.baseline_path.has_value();
+  add_if(has_baseline && config.baseline_path->empty(),
+         "The path of the baseline file is empty.");
+  add_if(has_baseline && !config.bench, "A baseline needs 'bench'.");
+  return errors;
+}
+
+}  // namespace sueve::detail

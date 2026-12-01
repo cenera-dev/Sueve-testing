@@ -18,6 +18,8 @@ class Baseline {
  public:
   Baseline(const RecordedResults& recorded, const BuildEnvironment& environment,
            double threshold);
+  Baseline(const Baseline&) = delete;
+  Baseline& operator=(const Baseline&) = delete;
 
   [[nodiscard]] bool is_comparable() const { return _comparable; }
 

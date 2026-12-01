@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "bench/sueve_bench_baseline.hpp"
 #include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_exceptions.hpp"
 #include "core/sueve_core_filter.hpp"
@@ -45,6 +46,9 @@ constexpr std::string_view NO_BENCHMARKS_WARNING = "No benchmarks registered.";
 constexpr std::string_view WITHOUT_NDEBUG_WARNING =
     "A benchmark is built without NDEBUG: its times can be longer than in a "
     "release build.";
+constexpr std::string_view OTHER_BUILD_WARNING =
+    "The baseline has a different compiler, pointer size or NDEBUG. The "
+    "benchmarks are not compared.";
 constexpr std::string_view FAIL_FAST_REASON = "fail-fast";
 constexpr std::string_view SUITE_SET_UP_FAILED_MESSAGE =
     "Not run: set_up_test_suite() has a fatal failure.";
@@ -239,18 +243,30 @@ struct Tally {
   std::vector<const TestCase*> skipped;
 };
 
+struct RunTools {
+  Host& host;
+  Reporters reporters;
+  const Baseline* baseline = nullptr;
+};
+
 class Runner {
  public:
-  Runner(const RunConfig& config, std::uint64_t seed, Host& host,
-         Reporters reporters)
-      : _config(config), _seed(seed), _host(host), _reporters(reporters) {}
+  Runner(const RunConfig& config, std::uint64_t seed, const RunTools& tools)
+      : _config(config),
+        _seed(seed),
+        _host(tools.host),
+        _reporters(tools.reporters),
+        _baseline(tools.baseline) {}
 
   int run(const Plan& plan) {
     set_run_seed(_seed);
     const RunInfo info = run_info(plan);
     notify(_reporters, &Reporter::on_run_start, info);
     if (_config.bench && has_benchmark_without_ndebug(plan)) {
-      warn_about_ndebug();
+      warn(WITHOUT_NDEBUG_WARNING);
+    }
+    if (_baseline != nullptr && !_baseline->is_comparable()) {
+      warn(OTHER_BUILD_WARNING);
     }
     report_run_level_failures();
     RunSummary summary;
@@ -355,8 +371,15 @@ class Runner {
     result.duration_ns = now_ns() - start_ns;
     result.duration_ms = result.duration_ns / NS_PER_MS;
     record(result);
+    compare_with_baseline(result);
     notify_bench_result(result);
     notify(_reporters, &Reporter::on_test_end, result);
+  }
+
+  void compare_with_baseline(TestResult& result) const {
+    if (_baseline != nullptr && result.bench.has_value()) {
+      _baseline->compare(*result.test_case, *result.bench);
+    }
   }
 
   void notify_bench_result(const TestResult& result) const {
@@ -384,9 +407,9 @@ class Runner {
 
   // The outer context gets only the failures of the warning, and the warning
   // comes before the failures that already wait.
-  void warn_about_ndebug() const {
+  void warn(std::string_view warning) const {
     const std::size_t waiting = waiting_run_level_failures();
-    notify(_reporters, &Reporter::on_warning, WITHOUT_NDEBUG_WARNING);
+    notify(_reporters, &Reporter::on_warning, warning);
     copy_run_level_failures_for_outer_context(waiting);
   }
 
@@ -406,6 +429,7 @@ class Runner {
   std::uint64_t _seed;
   Host& _host;
   Reporters _reporters;
+  const Baseline* _baseline;
   Tally _tally;
   bool _failed = false;
   bool _fail_fast_stopped = false;
@@ -484,23 +508,22 @@ std::optional<int> stop_before_selection(std::span<const TestCase> tests,
 }
 
 int run_in_current_context(std::span<const TestCase> tests,
-                           const RunConfig& config, Host& host,
-                           Reporters reporters) {
+                           const RunConfig& config, const RunTools& tools) {
+  const Reporters reporters = tools.reporters;
   if (const std::optional<int> exit_code =
           stop_before_selection(tests, config, reporters)) {
     return *exit_code;
   }
   const Plan plan = plan_suites(tests, config);
   if (config.list_tests) {
-    list_tests(first_plan(plan, config), host.output());
+    list_tests(first_plan(plan, config), tools.host.output());
     return EXIT_CODE_PASSED;
   }
   if (plan.empty()) {
     const bool failed = warn_about_no_match(config, reporters);
     return failed ? EXIT_CODE_FAILED : EXIT_CODE_PASSED;
   }
-  return Runner{config, effective_seed(plan, config), host, reporters}.run(
-      plan);
+  return Runner{config, effective_seed(plan, config), tools}.run(plan);
 }
 
 // The step gets a copy of the config and gives the exit code.
@@ -528,8 +551,18 @@ bool selects_property(std::span<const TestCase> tests,
 
 int run_tests(std::span<const TestCase> tests, const RunConfig& config,
               Host& host, std::span<Reporter* const> reporters) {
-  return run_in_new_context(config, host, [&](const RunConfig& copy) {
-    return run_in_current_context(tests, copy, host, reporters);
+  return run_tests_with_baseline(tests, {.config = config, .host = host},
+                                 reporters, nullptr);
+}
+
+int run_tests_with_baseline(std::span<const TestCase> tests,
+                            const CurrentRun& run,
+                            std::span<Reporter* const> reporters,
+                            const Baseline* baseline) {
+  const RunTools tools{
+      .host = run.host, .reporters = reporters, .baseline = baseline};
+  return run_in_new_context(run.config, run.host, [&](const RunConfig& copy) {
+    return run_in_current_context(tests, copy, tools);
   });
 }
 
