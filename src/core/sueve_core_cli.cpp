@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "core/sueve_core_filter.hpp"
+#include "core/sueve_core_finite.hpp"
 #include "core/sueve_core_run_minimums.hpp"
 #include "sueve/sueve_core_entry.hpp"
 #include "sueve/sueve_core_run_config.hpp"
@@ -49,6 +50,8 @@ constexpr std::string_view USAGE =
     "  --baseline=FILE          Compare the benchmarks with the results in "
     "FILE.\n"
     "                           Needs --bench.\n"
+    "  --bench-threshold=N      Ignore a change of N percent or less (N >= "
+    "0).\n"
     "  --results=FILE           Write the results to FILE in the JSON format.\n"
     "  --help                   Print this usage.\n"
     "\n"
@@ -122,6 +125,16 @@ bool parse_integer(std::string_view value, RunConfig& config) {
   return true;
 }
 
+bool parse_threshold(std::string_view value, RunConfig& config) {
+  double percent = 0;
+  if (!parse_number(value, percent) || !is_finite(percent) ||
+      percent < MIN_BENCH_THRESHOLD) {
+    return false;
+  }
+  config.bench_threshold = percent;
+  return true;
+}
+
 template <std::optional<std::string> RunConfig::* Member>
 bool parse_path(std::string_view value, RunConfig& config) {
   if (value.empty()) {
@@ -173,7 +186,7 @@ bool parse_location_style(std::string_view value, RunConfig& config) {
 }
 
 static_assert(MIN_REPEAT == 1 && MIN_BENCH_SAMPLES == 5 &&
-                  MIN_BENCH_TIME_MS == 1,
+                  MIN_BENCH_TIME_MS == 1 && MIN_BENCH_THRESHOLD == 0,
               "the usage and the expected values have these numbers");
 
 constexpr std::array VALUE_FLAGS{
@@ -211,6 +224,10 @@ constexpr std::array VALUE_FLAGS{
               .placeholder = "FILE",
               .expected = "a file path",
               .parse = parse_path<&RunConfig::baseline_path>},
+    ValueFlag{.name = "--bench-threshold",
+              .placeholder = "N",
+              .expected = "a finite number of 0 or more",
+              .parse = parse_threshold},
     ValueFlag{.name = "--results",
               .placeholder = "FILE",
               .expected = "a file path",

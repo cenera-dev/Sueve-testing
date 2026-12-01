@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <limits>
 #include <optional>
 #include <source_location>
 #include <string>
@@ -185,6 +186,30 @@ TEST(BenchBaselineRunTest, TheThresholdOfTheConfigCounts) {
   const Run same = run_after(50, with_baseline({.bench_threshold = 100}));
   ASSERT_EQ(same.results.size(), 1U);
   EXPECT_EQ(same.results[0].verdict, BenchVerdict::SAME);
+}
+
+TEST(BenchBaselineRunTest, AThresholdBelowZeroIsZero) {
+  for (const double threshold : {-1.0, -std::numeric_limits<double>::max(),
+                                 -std::numeric_limits<double>::infinity()}) {
+    const RunConfig config = with_baseline({.bench_threshold = threshold});
+    const Run equal = run_after(100, config);
+    ASSERT_EQ(equal.results.size(), 1U);
+    EXPECT_EQ(equal.results[0].verdict, BenchVerdict::SAME);
+    const Run slower = run_after(99, config);
+    ASSERT_EQ(slower.results.size(), 1U);
+    EXPECT_EQ(slower.results[0].verdict, BenchVerdict::REGRESSION);
+  }
+}
+
+TEST(BenchBaselineRunTest, AThresholdThatIsNotFiniteIsAnErrorAndNothingRuns) {
+  for (const double threshold : {std::numeric_limits<double>::infinity(),
+                                 std::numeric_limits<double>::quiet_NaN()}) {
+    MemoryHost host;
+    expect_stop(run_on(host, {benchmark("1", must_not_run)},
+                       with_baseline({.bench_threshold = threshold})),
+                {"error The benchmark threshold is not a finite number."});
+    EXPECT_TRUE(host.files().calls().empty());
+  }
 }
 
 TEST(BenchBaselineRunTest, WithoutABaselineThereIsNoVerdict) {

@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "core/sueve_core_finite.hpp"
 #include "sueve/sueve_core_run_config.hpp"
 
 namespace sueve::detail {
@@ -18,6 +19,8 @@ std::vector<std::string> config_errors(const RunConfig& config) {
   add_if(has_baseline && config.baseline_path->empty(),
          "The path of the baseline file is empty.");
   add_if(has_baseline && !config.bench, "A baseline needs 'bench'.");
+  add_if(!is_finite(config.bench_threshold),
+         "The benchmark threshold is not a finite number.");
   return errors;
 }
 

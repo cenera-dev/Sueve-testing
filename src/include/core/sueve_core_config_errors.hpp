@@ -8,7 +8,7 @@
 
 namespace sueve::detail {
 
-// The usage errors of the members for the baseline.
+// The usage errors of the members for the comparison of benchmarks.
 [[nodiscard]] std::vector<std::string> config_errors(const RunConfig& config);
 
 }  // namespace sueve::detail

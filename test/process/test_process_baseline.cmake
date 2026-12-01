@@ -64,6 +64,13 @@ check_baseline(damaged_baseline "{\"schema\"" EXIT 2
 check_baseline(baseline_and_list "x" EXIT 0
   CONTAINS "ProcessTest.Measures\n" LACKS "baseline" ARGUMENTS --list-tests)
 
+check_baseline(threshold_above_the_change "${fast_baseline}" EXIT 0
+  CONTAINS "[  PASSED  ] 1 test.\n" LACKS "regression"
+  ARGUMENTS --bench-threshold=1e300)
+check_process(negative_threshold PROBE sueve_process_benchmark EXIT 2
+  CONTAINS "invalid value '-1' for --bench-threshold: expected" LACKS "[ RUN      ]"
+  ARGUMENTS --bench --bench-threshold=-1)
+
 check_process(missing_baseline PROBE sueve_process_benchmark EXIT 2
   CONTAINS "/missing.json'. No test cases ran.\n" LACKS "[ RUN      ]"
   ARGUMENTS --bench "--baseline=${sueve_binary_dir}/missing.json")

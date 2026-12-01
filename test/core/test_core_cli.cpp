@@ -470,6 +470,37 @@ TEST(CliTest, BaselineRefusesAnEmptyPath) {
             "--baseline needs a value: --baseline=FILE");
 }
 
+TEST(CliTest, BenchThresholdSetsOnlyTheThreshold) {
+  expect_config(accepted_config({"--bench-threshold=2.5"}),
+                {.bench_threshold = 2.5});
+}
+
+double accepted_threshold(const char* argument) {
+  return accepted_config({argument}).bench_threshold;
+}
+
+TEST(CliTest, BenchThresholdAcceptsFiniteNumbersOfZeroOrMore) {
+  EXPECT_EQ(accepted_threshold("--bench-threshold=0"), 0.0);
+  EXPECT_EQ(accepted_threshold("--bench-threshold=7"), 7.0);
+  EXPECT_EQ(accepted_threshold("--bench-threshold=1e3"), 1000.0);
+  EXPECT_EQ(accepted_threshold("--bench-threshold=1e308"), 1e308);
+}
+
+TEST(CliTest, BenchThresholdRefusesOtherValues) {
+  for (const char* const argument :
+       {"--bench-threshold=-0.5", "--bench-threshold=inf",
+        "--bench-threshold=nan", "--bench-threshold=1e999",
+        "--bench-threshold=", "--bench-threshold=5%", "--bench-threshold=1,5",
+        "--bench-threshold= 5", "--bench-threshold=+5"}) {
+    EXPECT_TRUE(is_refused(argument)) << argument;
+  }
+  EXPECT_EQ(usage_error({"--bench-threshold=-1"}),
+            "invalid value '-1' for --bench-threshold: expected a finite "
+            "number of 0 or more");
+  EXPECT_EQ(usage_error({"--bench-threshold"}),
+            "--bench-threshold needs a value: --bench-threshold=N");
+}
+
 TEST(CliTest, ResultsSetsOnlyTheResultsPath) {
   expect_config(accepted_config({"--results=out.json"}),
                 {.results_path = "out.json"});
@@ -724,6 +755,11 @@ TEST(CliTest, UsageSaysThatTheFlagsOfTheMeasurementNeedBench) {
   EXPECT_TRUE(usage_says("--bench-time=MS", " Needs --bench."));
   EXPECT_TRUE(usage_says("--baseline=FILE", " Needs --bench."));
   EXPECT_FALSE(usage_says("--results=FILE", "Needs"));
+}
+
+TEST(CliTest, UsageListsTheFlagsOfTheComparison) {
+  EXPECT_TRUE(usage_lists("--baseline=FILE"));
+  EXPECT_TRUE(usage_lists("--bench-threshold=N"));
 }
 
 TEST(CliTest, UsageListsTheFlagOfTheResults) {
