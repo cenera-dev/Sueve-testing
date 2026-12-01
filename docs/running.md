@@ -28,6 +28,8 @@ TEST(Window, Closes) { EXPECT_EQ(3, 4); }
 | `--location-style=STYLE` | `auto`, `msvc` for `file(line)`, or `gcc` for `file:line` |
 | `--fail-fast` | Skip the remaining test cases after the first failed test case |
 | `--list-tests` | Print the full names and run nothing |
+| `--strict` | Fail a run that proves too little. See [Strict mode](#strict-mode) |
+| `--allowed-skips=FILE` | Allow the skips of the test cases in `FILE`. It needs `--strict` |
 | `--help` | Print the usage and run nothing |
 
 - Write a value with `=`. The form `--filter PATTERN` is an error.
@@ -73,7 +75,7 @@ Note: filter = Door.*-*.Closes
 [  PASSED  ] 1 test.
 ```
 
-A filter that matches nothing prints a warning. The exit code is 0:
+A filter that matches nothing prints a warning. Without `--strict`, the exit code is 0:
 
 ```console
 > engine_tests --filter=Dor.*
@@ -203,12 +205,100 @@ engine_tests.cpp:9: error: Expected equality of these values:
  1 FAILED TEST
 ```
 
+## Strict mode
+
+A run without a failure can still prove nothing. With `--strict`, the run has a gate.
+The gate fails for each of these reasons, and a failed gate changes the exit code 0 to 1:
+
+| Reason | When |
+| --- | --- |
+| `no_match` | The filter matches nothing |
+| `no_tests_ran` | All selected test cases are skipped |
+| `no_checks` | A test case passed without a check |
+| `only_succeed` | A test case passed, and all its checks are `SUCCEED()` |
+| `skip_not_allowed` | A test case is skipped, and the file of allowed skips does not have its full name |
+| `bench_without_ndebug` | A selected benchmark is built without `NDEBUG`, with `--bench` |
+
+These test cases show the reasons:
+
+```cpp
+#include "sueve/sueve_unit.hpp"
+
+TEST(Strict, HasACheck) { EXPECT_EQ(1, 1); }
+
+TEST(Strict, HasNoCheck) {}
+
+TEST(Strict, HasOnlySucceed) { SUCCEED(); }
+```
+
+The reasons come after the summary:
+
+```text
+[==========] 3 tests from 1 test suite ran. (0 ms total)
+[  PASSED  ] 3 tests.
+
+gate: no_checks: Strict.HasNoCheck
+gate: only_succeed: Strict.HasOnlySucceed
+ GATE FAILED
+```
+
+- The console prints ten reasons at most. Then it prints the number of the other reasons.
+- `--strict` has no effect on `--list-tests`.
+- A failed test case is not a reason. It already fails the run.
+- The skips after a failure with `--fail-fast` are not a reason.
+- A benchmark needs no check.
+- With `--repeat`, each repeat can add reasons. One reason of a test case comes one time.
+- A run that stops early keeps its exit code 2 or 3. Its gate fails without a reason.
+
+### Number of checks
+
+sueve counts each check that a test case runs: in its constructor, `set_up()`, its body, `tear_down()` and its destructor.
+Each `EXPECT_*`, `ASSERT_*`, `ADD_FAILURE()`, `FAIL()` and `SUCCEED()` counts as one.
+`NO_FATAL_FAILURE` counts as one, and each check in its statement also counts.
+
+In a property, each case that ran counts as one check. A discarded case and the checks in a case do not count.
+
+The checks in suite hooks, in a nested run and in the failure events of a reporter do not count.
+
+### Allowed skips
+
+`--allowed-skips=FILE` names a text file with the full names of test cases. These test cases can be skipped:
+
+```text
+# Needs a window.
+Window.Opens
+Window.Resizes  # only on Windows
+```
+
+- Each line has one full name. A `#` starts a comment. sueve ignores empty lines and the blanks around a name.
+- `*` and `?` have no special meaning.
+- A name in the file that is not skipped, or that does not exist, is not a failure.
+- sueve reads the file before the run. When it cannot read the file, the exit code is 2.
+- The results file must be a different file.
+
+### Gate in the results file
+
+With `--results=FILE`, each result in the file has its number of checks. The file also has the gate:
+
+```json
+"gate": {
+  "strict": true,
+  "passed": false,
+  "reasons": [
+    { "reason": "no_checks", "suite": "Strict", "name": "HasNoCheck" }
+  ]
+}
+```
+
+A run without `--strict` has `"gate": null`. `suite` and `name` are empty for `no_match` and `no_tests_ran`.
+Each result has `"checks"` and `"succeeds"`. `succeeds` is the part of `checks` that `SUCCEED()` gave.
+
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
-| 0 | No failure. Also for `--help`, `--list-tests` and a filter that matches nothing |
-| 1 | One or more failed test cases or run-level failures, in any repeat |
+| 0 | No failure. Also for `--help`, `--list-tests` and, without `--strict`, a filter that matches nothing |
+| 1 | One or more failed test cases or run-level failures, in any repeat. Also a failed gate with `--strict` |
 | 2 | Usage error or registration error |
 | 3 | The executable has no test cases |
 
@@ -229,7 +319,9 @@ flowchart TD
   match -- yes --> failure
   run --> failure{"Any failed test case<br>or run-level failure?"}
   failure -- yes --> one["1"]
-  failure -- no --> zero["0"]
+  failure -- no --> gate{"--strict and<br>a failed gate?"}
+  gate -- yes --> one
+  gate -- no --> zero["0"]
 ```
 
 One code can have more than one cause. See [Limits](limits.md#exit-codes).
@@ -261,6 +353,8 @@ int main() {
 | `location_style` | `LocationStyle::AUTO` | `--location-style` |
 | `fail_fast` | `false` | `--fail-fast` |
 | `list_tests` | `false` | `--list-tests` |
+| `strict` | `false` | `--strict` |
+| `allowed_skips_path` | `std::nullopt` | `--allowed-skips` |
 
 Here, sueve does not remove blanks from the filter. A filter with more than one `-` prints an error, and the exit code is 2.
 A `repeat` below 1 runs the test cases one time.

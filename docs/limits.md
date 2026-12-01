@@ -346,23 +346,47 @@ That check can then fail, although the property passes. Let the runner call the 
 
 | Code | Causes that you cannot separate by the code |
 | --- | --- |
-| 0 | All passed, all skipped, a filter that matches nothing, `--help` or `--list-tests` |
-| 1 | A failed test case, only a run-level failure, or only a regression with `--fail-on-regression`. Also only a results file that sueve cannot write after the run. A run without a failed test case can print no `FAILED` line |
-| 2 | An incorrect flag, variable or filter, a left argument, or a registration error. Also a results file that sueve cannot write before the run, or a baseline that sueve cannot use |
+| 0 | All passed, `--help` or `--list-tests`. Without `--strict`, also all skipped or a filter that matches nothing |
+| 1 | A failed test case, only a run-level failure, or only a regression with `--fail-on-regression`. Also only a failed gate with `--strict`, or only a results file that sueve cannot write after the run. A run without a failed test case can print no `FAILED` line |
+| 2 | An incorrect flag, variable or filter, a left argument, or a registration error. Also a results file that sueve cannot write before the run, a baseline that sueve cannot use, or a file of allowed skips that it cannot read |
 | 3 | No test cases, no benchmarks with `--bench`, or with MSVC also `abort()` when the crash dialogs are off |
 
 - `--help` and `--list-tests` can return 0 after a failure before `main()`.
 - `--list-tests` still returns 2 for a registration error and 3 for no test cases.
   With `--bench`, it returns 0 when there are test cases but no benchmarks.
 - A crash gives the exit code of the operating system or of the runtime library. It can be equal to a code above.
-- In continuous integration, look for the line `[  PASSED  ]` with a number above 0 too.
+- In continuous integration, use `--strict`. Without it, look for the line `[  PASSED  ]` with a number above 0 too.
 
 ### Flags and filter
 
-- A filter that matches nothing is not an error.
+- Without `--strict`, a filter that matches nothing is not an error.
 - A filter can contain only one `-`.
 - An incorrect `SUEVE_*` variable is an error, also when a flag sets the same option.
 - `--fail-fast` reacts to a failed test case. It does not react to a run-level failure.
+
+### Strict mode
+
+- The gate counts the checks. It does not know if they are useful: `EXPECT_TRUE(true)` is a usual check.
+- A check that stops with an exception in its operand does not count.
+- A check in a test case that is not the active one does not count for it, for example in a nested run.
+- A direct `report_failure()` is not a check.
+- In a property, each case counts, also a case without a check in its body. A skipped case does not count.
+- A benchmark needs no check, so a test that is written as a `BENCHMARK` can prove nothing.
+- The gate does not know a benchmark whose `NDEBUG` state is not recorded, for example a direct `register_test()`.
+- A filter that selects too few test cases is not a reason. Only a filter that matches nothing is one.
+- `--fail-fast` does not react to a reason of the gate.
+- After a stop by `--fail-fast`, the gate does not judge the remaining test cases.
+- A gate that passed does not mean that the run passed: a failed test case is not a reason.
+- A run that stops before its test cases has a gate that failed, also without a reason. Its exit code stays 2 or 3.
+- No flag and no environment variable makes `--strict` the default. Put it in each call.
+- A name with a `#`, a line end, or blanks at its start or end cannot be in the file of allowed skips. Only a direct `register_test()` can make such a name.
+- The file has no byte order mark. With one, the first name does not match, and its skip fails the gate.
+- Equal paths of the file of allowed skips and of the results are an error. sueve compares only the text of the paths.
+  With two different texts for one file, the results replace the list.
+- A list checks the path and `strict`, but does not read the file. A nested run reads it.
+- A nested run with `strict` has its own gate. The gate changes only its exit code.
+- When sueve cannot read the file, an executable without test cases has the exit code 2, not 3.
+- An output sink must not report a failure while the console prints the gate. Without a results file, the next run then gets that failure.
 
 ### Crashes
 
@@ -413,7 +437,7 @@ See also [Reporters and hosts](reporters_and_hosts.md).
   A new name of a benchmark thus removes its comparison.
 - With `--fail-on-regression`, a baseline without a benchmark that sueve can compare is an error. The exit code is 2.
   Benchmarks with other names are sufficient: then there is no error.
-- A filter that matches nothing gives the exit code 0, also with `--fail-on-regression`.
+- Without `--strict`, a filter that matches nothing gives the exit code 0, also with `--fail-on-regression`.
   A baseline that sueve cannot use still gives the exit code 2.
 - A positive `--bench-threshold` that is too small for a `double` is an error, for example `1e-400`.
 - The last repeat in the baseline file counts.

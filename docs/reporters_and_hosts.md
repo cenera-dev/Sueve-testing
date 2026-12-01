@@ -87,7 +87,7 @@ You cannot remove the console reporter. To send its text to a different place, w
 | `on_iteration_end` | At the end of each repeat, with the results of that repeat |
 | `on_run_end` | One time, with the results of the last repeat and the exit code. A failure in this event can still change the result of `run_all()` to 1 |
 | `on_warning` | There are no test cases. In a run, also when the filter matches nothing |
-| `on_error` | The filter is incorrect, there is a registration error, or sueve cannot write the results file |
+| `on_error` | The filter is incorrect, there is a registration error, sueve cannot read the file of allowed skips, or sueve cannot write the results file |
 
 ```mermaid
 sequenceDiagram
@@ -124,6 +124,9 @@ A failure that the file system reports in that write becomes `on_run_level_failu
 A run that stops early sends no `on_run_start` and no `on_run_end`.
 It sends `on_warning`, `on_error` or both. It can also send `on_run_level_failure`.
 A list of the test cases sends no events when it succeeds. An error, or a program without test cases, still sends its event.
+
+No event has the reasons of a failed gate. The exit code of `on_run_end` contains the gate. See [Strict mode](running.md#strict-mode).
+`TestResult::checks` and `TestResult::succeeds` have the [number of checks](running.md#number-of-checks).
 
 ### Rules for reporters
 
@@ -209,7 +212,7 @@ engine log:
 | `Timer::now_ns()` | None: you write it | Give a time in nanoseconds that never goes down |
 | `Host::output()`, `Host::timer()` | None: you write them | Return the same object each time |
 | `Host::default_location_style()` | `LocationStyle::GCC` | Select the style for `LocationStyle::AUTO` |
-| `Host::file_system()` | `nullptr` | Return the same object each time, or `nullptr`. `run_all()` uses it to write the results file. With `results_path` and `nullptr`, the exit code is 2, but not for a list or a nested run |
+| `Host::file_system()` | `nullptr` | Return the same object each time, or `nullptr`. `run_all()` uses it to write the results file. With `results_path` and `nullptr`, the exit code is 2, but not for a list or a nested run. `run_all()` also reads the file of allowed skips with it. With `allowed_skips_path` and `nullptr`, the exit code is 2, but not for a list |
 | `FileSystem::read()` | None: you write it | Return all bytes of a file. Return `std::nullopt` for an error |
 | `FileSystem::write()` | None: you write it | Replace a file. Return `false` for an error |
 
