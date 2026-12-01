@@ -194,6 +194,8 @@ kill_forms() {
     form "pre-commit stops by $signal" blocked blocked stage "sed -i '3i kill -$signal \$\$' ../main/.git/hooks/pre-commit; g commit -q -m x"
     form "commit-msg stops by $signal" blocked $([ $signal = KILL ] && echo moved || echo blocked) stage "sed -i '/^trap/a kill -$signal \$\$' ../main/.git/hooks/commit-msg; g commit -q -m x"
   done
+  form 'old stamp, pre-commit stops at its start' blocked blocked stage "sed -i '3i kill -TERM \$\$' ../main/.git/hooks/pre-commit; echo other >\"\$(git rev-parse --git-path sueve-gate-stamp)\"; g commit -q -m x"
+  form 'staged while the gate runs' blocked blocked stage 'touch ../gate_slow; (sleep 3; echo late >late.txt; git add late.txt) & g commit -q -m x; wait; [ -n "$(git ls-files late.txt)" ] || g commit -q -n --allow-empty -m "not staged"'
   form 'timeout of the commit' blocked blocked stage 'touch ../gate_slow; timeout 2 git commit -q -m x; sleep 8'
   form 'timeout -s KILL of the commit' blocked blocked stage 'touch ../gate_slow; timeout -s KILL 2 git commit -q -m x; sleep 8'
   form 'timeout --foreground' blocked blocked stage 'touch ../gate_slow; timeout --foreground 2 git commit -q -m x; sleep 8'
