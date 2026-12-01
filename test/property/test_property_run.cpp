@@ -153,6 +153,50 @@ TEST(PropertyRunTest, TheResultOfAPassedProperty) {
   EXPECT_EQ(property.counterexample.size(), 0U);
 }
 
+TEST(PropertyRunTest, EachCaseCountsAsOneCheck) {
+  for (const Body body : {Body{pass}, Body{[](std::uint64_t value) {
+                            EXPECT_EQ(value, value);
+                            SUCCEED();
+                          }}}) {
+    const TestResult result = result_of(body, {.seed = 7, .property_cases = 3});
+    EXPECT_EQ(result.status, TestStatus::PASSED);
+    EXPECT_EQ(result.checks, 3U);
+    EXPECT_EQ(result.succeeds, 0U);
+  }
+}
+
+TEST(PropertyRunTest, AFailedCaseCountsAsOneCheck) {
+  const TestResult result = result_of(
+      [](std::uint64_t /*value*/) { EXPECT_NE(body_calls, 2); }, {.seed = 7});
+  EXPECT_EQ(result.status, TestStatus::FAILED);
+  EXPECT_EQ(result.checks, 2U);
+}
+
+TEST(PropertyRunTest, ADiscardedCaseAndASkippedCaseAreNoChecks) {
+  const TestResult result = result_of([](std::uint64_t /*value*/) {
+    if (body_calls == 2) {
+      discard_trial();
+    } else if (body_calls == 4) {
+      sueve::report_skip(std::source_location{}, "reason");
+    }
+  });
+  EXPECT_EQ(result.status, TestStatus::SKIPPED);
+  EXPECT_EQ(result.checks, 2U);
+}
+
+TEST(PropertyRunTest, TheChecksBesideThePropertyCountToo) {
+  const std::array tests{test_case("Case", [] {
+    SUCCEED();
+    run_current_body();
+    EXPECT_EQ(1, 1);
+  })};
+  current_body = pass;
+  const Run run = run_tests(tests, {.seed = 7, .property_cases = 3});
+  ASSERT_EQ(run.results.size(), 1U);
+  EXPECT_EQ(run.results[0].checks, 5U);
+  EXPECT_EQ(run.results[0].succeeds, 1U);
+}
+
 TEST(PropertyRunTest, AllCasesUseOneStreamOfTheSeed) {
   result_of(pass, {.seed = 7, .property_cases = 3});
   EXPECT_EQ(values, generated_values(7, 3));

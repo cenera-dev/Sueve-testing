@@ -98,6 +98,7 @@ class PropertyRun {
       ++_result.discarded;
     } else if (status != CaseStatus::SKIPPED) {
       ++_result.cases;
+      record_check(CheckKind::TESTED);
     }
   }
 
