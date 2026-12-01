@@ -90,6 +90,8 @@ Other limits of the gate:
 - When a changed header is inactive in its source, clang-tidy tries 8 other sources. If no source reads it, the check fails.
 - clang shows 6 levels of a macro. A warning with more levels is a failure also in an unchanged file.
 - A changed function that throws can cause a warning in an unchanged `noexcept` function. It is only a note.
+- A changed macro can cause a warning at its argument in an unchanged file. It is only a note, at each macro depth.
+- A new check in `.clang-tidy` can find more warnings in the test files of the gate. Then `clang-tidy` fails.
 - clang-tidy checks a source with the compile definitions of one of its targets.
 - A change of `.clang-format` or `.clang-tidy` does not check the files that did not change.
 
