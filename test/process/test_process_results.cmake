@@ -64,7 +64,8 @@ check_process(results_without_a_value PROBE sueve_process_passing EXIT 2
 check_process(results_with_an_empty_value PROBE sueve_process_passing EXIT 2
   CONTAINS "invalid value '' for --results: expected a file path" LACKS "[ RUN      ]"
   ARGUMENTS --results=)
-# A relative path: check_process() accepts no bracket, and a build path can have one.
+# A relative path: check_process() accepts no bracket in ARGUMENTS, and a build
+# path can have one.
 check_process(results_in_a_missing_folder PROBE sueve_process_passing EXIT 2
   CONTAINS "'sueve_missing_folder/results.json'. No test cases ran.\n" LACKS "[ RUN      ]"
   ARGUMENTS --results=sueve_missing_folder/results.json)
