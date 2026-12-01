@@ -42,15 +42,38 @@ T placed_in_range(T value, T low, T high) {
   return without_sign_of_zero(value);
 }
 
+template <typename T>
+bool is_nearer_to_zero(T value, T limit) {
+  const std::int64_t key = ordered_key(value);
+  return -ordered_key(limit) < key && key < ordered_key(limit);
+}
+
 // A subnormal float is a multiple of the smallest one, and as a double it is
 // not subnormal.
 inline double widened(float value) {
-  constexpr std::int64_t smallest_normal = 0x00800000;
-  constexpr double smallest_float = 0x1p-149;
-  const std::int64_t key = ordered_key(value);
-  return -smallest_normal < key && key < smallest_normal
-             ? static_cast<double>(key) * smallest_float
+  return is_nearer_to_zero(value, std::numeric_limits<float>::min())
+             ? static_cast<double>(ordered_key(value)) * 0x1p-149
              : static_cast<double>(value);
+}
+
+// The addition rounds to an integer. A compiler can remove it with fast math,
+// and volatile stops that. The sign keeps the direction of another rounding
+// mode.
+inline float subnormal_float(double value) {
+  const double integers_only = ordered_key(value) < 0 ? -0x1.8p52 : 0x1.8p52;
+  const volatile double sum = (value * 0x1p149) + integers_only;
+  const auto multiple = static_cast<std::int32_t>(sum - integers_only);
+  const auto magnitude =
+      static_cast<std::uint32_t>(multiple < 0 ? -multiple : multiple);
+  return std::bit_cast<float>(multiple < 0 ? magnitude | REAL_SIGN<float>
+                                           : magnitude);
+}
+
+// The inverse of widened(). It rounds as the conversion of the language does,
+// but gives no negative zero.
+inline float narrowed(double value) {
+  return is_nearer_to_zero(value, 0x1p-126) ? subnormal_float(value)
+                                            : static_cast<float>(value);
 }
 
 }  // namespace sueve::detail

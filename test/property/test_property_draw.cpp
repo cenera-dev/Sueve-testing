@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <bit>
 #include <cfenv>
 #include <cmath>
 #include <cstddef>
@@ -22,6 +23,7 @@ using sueve::detail::draw_real;
 using sueve::detail::draw_signed;
 using sueve::detail::draw_size;
 using sueve::detail::draw_unsigned;
+using sueve::detail::narrowed;
 using sueve::detail::ordered_key;
 using sueve::detail::placed_in_range;
 using sueve::detail::widened;
@@ -347,6 +349,23 @@ TEST(PropertyDrawTest, RealStaysInTheRangeWithAnotherRoundingMode) {
   EXPECT_EQ(real_with_rounding(FE_DOWNWARD, REAL_STEPS - 1, -3.2, -0.6), -3.2);
 }
 
+// A compiler must not calculate it before the mode changes.
+std::int64_t narrowed_with_rounding(int mode, double multiple) {
+  const volatile double value = multiple * 0x1p-149;
+  const RoundingMode rounding(mode);
+  const float result = narrowed(value);
+  return rounding.is_active() ? ordered_key(result) : 99;
+}
+
+TEST(PropertyDrawTest, NarrowedUsesTheRoundingMode) {
+  EXPECT_EQ(narrowed_with_rounding(FE_TOWARDZERO, 1.75), 1);
+  EXPECT_EQ(narrowed_with_rounding(FE_TOWARDZERO, -1.75), -1);
+  EXPECT_EQ(narrowed_with_rounding(FE_UPWARD, 1.25), 2);
+  EXPECT_EQ(narrowed_with_rounding(FE_UPWARD, -1.75), -1);
+  EXPECT_EQ(narrowed_with_rounding(FE_DOWNWARD, 1.75), 1);
+  EXPECT_EQ(narrowed_with_rounding(FE_DOWNWARD, -1.25), -2);
+}
+
 TEST(PropertyDrawTest, WidenedFloatKeepsItsValue) {
   using Limits = std::numeric_limits<float>;
   for (const float value : {0.0F, Limits::denorm_min(), 1e-39F, Limits::min(),
@@ -354,6 +373,51 @@ TEST(PropertyDrawTest, WidenedFloatKeepsItsValue) {
     EXPECT_EQ(widened(value), static_cast<double>(value));
     EXPECT_EQ(widened(-value), static_cast<double>(-value));
   }
+}
+
+void expect_narrowed_as_by_the_language(double value) {
+  const auto expected = static_cast<float>(value);
+  EXPECT_EQ(ordered_key(narrowed(value)), ordered_key(expected));
+  EXPECT_EQ(ordered_key(narrowed(-value)), -ordered_key(expected));
+}
+
+TEST(PropertyDrawTest, NarrowedRoundsHalfToEven) {
+  for (const double multiple : {0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.5, 3.5,
+                                8388606.5, 8388607.0, 8388607.5, 8388608.0}) {
+    expect_narrowed_as_by_the_language(multiple * 0x1p-149);
+  }
+}
+
+TEST(PropertyDrawTest, NarrowedKeepsTheOtherFloats) {
+  for (const double value :
+       {TINY, 1e-300, 0x1p-126, 0x1p-124, 0x1p-115, 0.1, 1.0, 0x1p24 + 1.0,
+        static_cast<double>(std::numeric_limits<float>::max())}) {
+    expect_narrowed_as_by_the_language(value);
+  }
+}
+
+TEST(PropertyDrawTest, NarrowedIsTheInverseOfWidened) {
+  for (const std::uint32_t bits :
+       {0x1U, 0x2U, 0x3U, 0x400000U, 0x7fffffU, 0x800000U, 0x800001U}) {
+    const auto value = std::bit_cast<float>(bits);
+    EXPECT_EQ(std::bit_cast<std::uint32_t>(narrowed(widened(value))), bits);
+    EXPECT_EQ(std::bit_cast<std::uint32_t>(narrowed(widened(-value))),
+              bits | 0x80000000U);
+  }
+}
+
+TEST(PropertyDrawTest, NarrowedRoundsEachSubnormalAsTheLanguageDoes) {
+  std::mt19937_64 engine = engine_with(31);
+  std::size_t wrong = 0;
+  for (int draw = 0; draw < 100'000; ++draw) {
+    const double multiple = static_cast<double>(engine() >> 11U) * 0x1p-30;
+    const double value = multiple * 0x1p-149;
+    if (ordered_key(narrowed(value)) !=
+        ordered_key(static_cast<float>(value))) {
+      ++wrong;
+    }
+  }
+  EXPECT_EQ(wrong, 0U);
 }
 
 TEST(PropertyDrawTest, RealOfAFloatReachesItsBounds) {

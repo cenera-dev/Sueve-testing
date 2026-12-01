@@ -137,7 +137,7 @@ double draw_real(ChoiceStream& choices, double low, double high) {
 
 float draw_real(ChoiceStream& choices, float low, float high) {
   const double value = draw_real(choices, widened(low), widened(high));
-  return placed_in_range(static_cast<float>(value), low, high);
+  return placed_in_range(narrowed(value), low, high);
 }
 
 std::size_t draw_size(ChoiceStream& choices, std::size_t max) {
