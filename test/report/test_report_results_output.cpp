@@ -6,14 +6,17 @@
 #include <source_location>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
+#include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_entry_impl.hpp"
 #include "core/sueve_core_ndebug.hpp"
 #include "core/test_core_empty_registry.hpp"
 #include "core/test_core_event_recorder.hpp"
 #include "report/sueve_report_environment.hpp"
 #include "report/sueve_report_results_output.hpp"
+#include "report/sueve_report_results_reader.hpp"
 #include "report/sueve_report_results_text.hpp"
 #include "report/test_report_fake_file_system.hpp"
 #include "sueve/sueve_core_context.hpp"
@@ -31,6 +34,11 @@ using sueve::Kind;
 using sueve::RunConfig;
 using sueve::TestCase;
 using sueve::detail::ndebug_of;
+using sueve::detail::read_results;
+using sueve::detail::RecordedResults;
+using sueve::detail::ResultsError;
+using sueve::detail::ResultsErrorKind;
+using sueve::detail::ResultsReading;
 using sueve::detail::RunPlace;
 using sueve_test::FileHost;
 using sueve_test::FileWrite;
@@ -167,6 +175,45 @@ void expect_complete_file(const Run& result, std::string_view exit_code) {
   expect_json(last_bytes(result),
               "'state':'complete','exit_code':" + std::string(exit_code) + ",");
   EXPECT_TRUE(last_bytes(result).ends_with("]}"));
+  EXPECT_TRUE(std::holds_alternative<RecordedResults>(
+      read_results(last_bytes(result))));
+}
+
+RecordedResults recorded_results(const Run& result) {
+  const ResultsReading reading = read_results(last_bytes(result));
+  const auto* const recorded = std::get_if<RecordedResults>(&reading);
+  return recorded != nullptr ? *recorded : RecordedResults{};
+}
+
+void attach_bench() {
+  sueve::detail::attach_bench_result({.iterations = 1,
+                                      .samples_ns = {2, 3, 4},
+                                      .median_ns = 3,
+                                      .low_ns = 2,
+                                      .high_ns = 4,
+                                      .min_ns = 2,
+                                      .max_ns = 4});
+}
+
+TEST(ResultsOutputTest, TheReaderFindsTheBenchmarkOfTheFile) {
+  const RecordedResults recorded =
+      recorded_results(run({make_test("A", "1", attach_bench, Kind::BENCH)},
+                           with_results({.repeat = 2, .bench = true})));
+  EXPECT_EQ(recorded.environment.pointer_bits,
+            sueve::detail::build_environment(std::nullopt).pointer_bits);
+  ASSERT_EQ(recorded.benches.size(), 1U);
+  EXPECT_EQ(recorded.benches[0].suite, "A");
+  EXPECT_EQ(recorded.benches[0].name, "1");
+  EXPECT_EQ(recorded.benches[0].median_ns, std::optional<double>{3});
+}
+
+TEST(ResultsOutputTest, TheReaderSaysThatTheStartFileIsIncomplete) {
+  const Run result = run(one_test(), with_results());
+  ASSERT_FALSE(result.writes.empty());
+  const ResultsReading reading = read_results(result.writes.front().bytes);
+  const auto* const error = std::get_if<ResultsError>(&reading);
+  ASSERT_NE(error, nullptr);
+  EXPECT_EQ(error->kind, ResultsErrorKind::INCOMPLETE);
 }
 
 void expect_stop(const Run& result, const Lines& events) {
