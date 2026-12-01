@@ -114,6 +114,10 @@ Other limits of the gate:
 - clang-tidy checks a changed header through one source. It does not check the macros and templates that this source does not use.
 - The complete `clang-tidy` check has a limit of 30 minutes. A change of many test files can need more in the full mode.
 - A Pierzu warning of the base that gets a worse value is not new. Only the score can stop it.
+- When the base has a Pierzu warning, a test of the same file can hide a new one.
+- When the base has a Pierzu clone warning, each change can fail.
+- git does not show ignored files and files that are marked as unchanged. The gate checks them, but the note does not count them.
+- The option `OneLineFormatOffRegex` in `.clang-format` can hide lines from the format check.
 - clang-tidy checks a source with the compile definitions of one of its targets.
 - A change of `.clang-format` or `.clang-tidy` does not check the files that did not change.
 
