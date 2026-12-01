@@ -10,8 +10,8 @@
 
 namespace {
 
-using sueve_test::keep_early_failures;
 using sueve_test::take_early_messages;
+using sueve_test::value_before_main;
 
 using Lines = std::vector<std::string>;
 
@@ -26,19 +26,18 @@ std::size_t count_early_failures() { return take_early_messages().size(); }
 KeptFailures see_kept_failures() {
   KeptFailures seen;
   sueve::report_failure(std::source_location{}, false, "planted");
-  seen.left_by_take = keep_early_failures(count_early_failures);
+  seen.left_by_take = value_before_main(count_early_failures);
   seen.given_back = take_early_messages();
   return seen;
 }
 
-const KeptFailures KEPT_FAILURES =
-    sueve_test::value_before_main(see_kept_failures);
+const KeptFailures KEPT_FAILURES = value_before_main(see_kept_failures);
 
-TEST(KeepEarlyFailuresTest, TakesTheEarlyFailures) {
+TEST(ValueBeforeMainTest, TakesTheEarlyFailures) {
   EXPECT_EQ(KEPT_FAILURES.left_by_take, 0U);
 }
 
-TEST(KeepEarlyFailuresTest, GivesTheEarlyFailuresBack) {
+TEST(ValueBeforeMainTest, GivesTheEarlyFailuresBack) {
   EXPECT_EQ(KEPT_FAILURES.given_back, Lines{"planted"});
 }
 

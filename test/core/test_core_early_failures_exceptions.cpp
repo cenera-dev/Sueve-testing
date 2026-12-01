@@ -12,22 +12,18 @@ using Lines = std::vector<std::string>;
 
 int throw_int() { throw 1; }
 
-// The last step takes the planted failure, so that it does not fail the run.
+// The last step takes the failures, so that they do not fail the run.
 Lines given_back_after_exception() {
   sueve::report_failure(std::source_location{}, false, "planted");
-  try {
-    sueve_test::keep_early_failures(throw_int);
-  } catch (int) {
-    return sueve_test::take_early_messages();
-  }
-  return {};
+  sueve_test::value_before_main(throw_int);
+  return sueve_test::take_early_messages();
 }
 
 const Lines GIVEN_BACK =
     sueve_test::value_before_main(given_back_after_exception);
 
-TEST(KeepEarlyFailuresTest, GivesTheEarlyFailuresBackAfterAnException) {
-  EXPECT_EQ(GIVEN_BACK, Lines{"planted"});
+TEST(ValueBeforeMainTest, AnExceptionKeepsTheEarlyFailuresAndAddsAFailure) {
+  EXPECT_EQ(GIVEN_BACK, (Lines{"planted", "exception before main()"}));
 }
 
 }  // namespace

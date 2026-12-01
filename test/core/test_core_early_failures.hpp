@@ -7,6 +7,7 @@
 
 #include "core/sueve_core_config.hpp"
 #include "core/sueve_core_context_impl.hpp"
+#include "sueve/sueve_core_context.hpp"
 #include "sueve/sueve_core_events.hpp"
 
 namespace sueve_test {
@@ -75,13 +76,14 @@ auto keep_early_failures(Step step) {
 
 #ifdef SUEVE_HAS_EXCEPTIONS
 
-// Only code before main() is in no run. After an exception there, the values of
-// a default object must fail the tests.
+// Only code before main() is in no run. An exception there fails the run, also
+// when the filter selects no test that looks at the default object.
 template <typename Step>
 auto value_before_main(Step step) noexcept -> decltype(step()) {
   try {
     return keep_early_failures(step);
   } catch (...) {
+    sueve::report_failure({}, false, "exception before main()");
     return {};
   }
 }
