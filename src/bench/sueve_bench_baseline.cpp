@@ -20,7 +20,6 @@ bool are_comparable(const BuildEnvironment& left,
          left.pointer_bits == right.pointer_bits && left.ndebug == right.ndebug;
 }
 
-// Empty when a number of the benchmark was not finite.
 std::optional<BenchTimes> times_of(const RecordedBench& bench) {
   if (!bench.median_ns || !bench.low_ns || !bench.high_ns || !bench.min_ns ||
       !bench.max_ns) {
@@ -39,7 +38,7 @@ Baseline::Baseline(const RecordedResults& recorded,
     : _comparable(are_comparable(recorded.environment, environment)),
       _threshold(threshold) {
   for (const RecordedBench& bench : recorded.benches) {
-    _benches.emplace(FullName(bench.suite, bench.name), bench);
+    _benches.emplace(FullName(bench.suite, bench.name), times_of(bench));
   }
 }
 
@@ -50,10 +49,8 @@ void Baseline::compare(const TestCase& test_case, BenchResult& result) const {
   if (!_comparable || std::distance(first, last) > 1) {
     return;
   }
-  const std::optional<BenchTimes> times =
-      first == last ? std::nullopt : times_of(first->second);
-  if (times.has_value()) {
-    compare_bench(result, *times, _threshold);
+  if (first != last && first->second.has_value()) {
+    compare_bench(result, *first->second, _threshold);
   } else {
     result.verdict = BenchVerdict::NEW;
   }

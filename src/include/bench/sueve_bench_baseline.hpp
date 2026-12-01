@@ -2,9 +2,11 @@
 #define SUEVE_BENCH_BASELINE_HPP
 
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 
+#include "bench/sueve_bench_compare.hpp"
 #include "report/sueve_report_results.hpp"
 #include "report/sueve_report_results_reader.hpp"
 #include "sueve/sueve_core_events.hpp"
@@ -30,7 +32,8 @@ class Baseline {
  private:
   using FullName = std::pair<std::string, std::string>;
 
-  std::multimap<FullName, RecordedBench> _benches;
+  // Empty times: a number of the benchmark was not finite.
+  std::multimap<FullName, std::optional<BenchTimes>> _benches;
   bool _comparable;
   double _threshold;
 };
