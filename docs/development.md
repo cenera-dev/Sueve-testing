@@ -68,7 +68,7 @@ flowchart LR
 | `build` | A fresh configuration and a clean build, with no warning |
 | `names` | File names and header guards |
 | `clang-format` | The format of each C++ file that differs from the base |
-| `clang-tidy` | No warning in these files, and no new warning in the files that they include. A header needs a `.cpp` file that includes it. This check runs beside the next four checks |
+| `clang-tidy` | No warning in these files. A header needs a `.cpp` file that includes it. This check runs beside the next four checks |
 | `test_count`, `smoke`, `process`, `compile` | The check scripts below |
 | `pierzu` | A score of 90 or more, and no warning that the base does not have |
 
@@ -78,10 +78,18 @@ The gate finds the tools. A tool that it cannot find is a failure.
 The last line is `sueve gate: PASSED` or `sueve gate: FAILED (<check>)`. The exit code is 0 only when all checks passed.
 After a failure, the gate prints 40 lines of the check or fewer.
 After a pass, one line gives the number of files or checks of each check.
-A note in this line names code of the changed files that a check did not see. Tell it to the reviewer:
+A note in this line is a limit of the result. Tell it to the reviewer:
 
-- Pierzu cannot read all code of a file, so it did not measure that code.
+- Pierzu cannot read all code of a changed file, so it did not measure that code.
+  One old finding of a file can hide new code of the same file.
 - clang-tidy does not see the code that belongs to an option of `cl`.
+- clang-tidy found warnings in files that did not change. They are not a failure. A changed file can be their cause.
+
+Other limits of the gate:
+
+- When a changed header is inactive in a source, clang-tidy tries 8 other sources. Then the check fails.
+- clang-tidy checks a source with the compile definitions of one of its targets.
+- A change of `.clang-format` or `.clang-tidy` does not check the files that did not change.
 
 The gate needs Windows, `git` and `pierzu`. It also needs Visual Studio 2026 with its Clang tools.
 You can also pass `-DCONFIG=Release`. The other variants are not part of the gate.
