@@ -27,12 +27,11 @@ class Baseline {
 
   [[nodiscard]] bool is_comparable() const { return _comparable; }
 
-  // Usable: it has all its numbers, and its name one time.
+  // Usable: it has all its numbers, and its name is not ambiguous.
   [[nodiscard]] bool has_usable_benchmark() const;
 
-  // The verdict stays NONE when the runs are not comparable, or when two
-  // benchmarks have the name, in the baseline or registered: after the
-  // replacement of bytes, different names can be equal.
+  // The verdict stays NONE when the runs are not comparable, or when the name
+  // is ambiguous.
   void compare(const TestCase& test_case, BenchResult& result) const;
 
  private:
@@ -40,6 +39,10 @@ class Baseline {
 
   // The name as a file has it, with U+FFFD.
   static FullName recorded_name(const TestCase& test_case);
+
+  // Two benchmarks have the name, in the baseline or registered: with U+FFFD,
+  // different names can be equal.
+  bool is_ambiguous(const FullName& name) const;
 
   // Empty times: a number of the benchmark was not finite.
   std::multimap<FullName, std::optional<BenchTimes>> _benches;

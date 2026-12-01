@@ -152,7 +152,10 @@ BenchVerdict verdict_with_registered(
       {.environment = environment(),
        .benches = {recorded_bench("S", "\xEF\xBF\xBD", 10)}},
       environment(), THRESHOLD, registered);
-  return compared(baseline, {.suite = "S", .name = "\xFE"}).verdict;
+  const BenchVerdict given =
+      compared(baseline, {.suite = "S", .name = "\xFE"}).verdict;
+  EXPECT_EQ(baseline.has_usable_benchmark(), given != BenchVerdict::NONE);
+  return given;
 }
 
 TEST(BenchBaselineTest, TwoRegisteredBenchmarksWithOneReplacedNameAreNone) {

@@ -1,7 +1,6 @@
 #include "bench/sueve_bench_baseline.hpp"
 
 #include <algorithm>
-#include <iterator>
 #include <optional>
 #include <span>
 
@@ -54,21 +53,24 @@ Baseline::FullName Baseline::recorded_name(const TestCase& test_case) {
   return {valid_utf8(test_case.suite), valid_utf8(test_case.name)};
 }
 
+bool Baseline::is_ambiguous(const FullName& name) const {
+  return _benches.count(name) > 1 || _registered.count(name) > 1;
+}
+
 bool Baseline::has_usable_benchmark() const {
   return std::ranges::any_of(_benches, [this](const auto& bench) {
-    return bench.second.has_value() && _benches.count(bench.first) == 1;
+    return bench.second.has_value() && !is_ambiguous(bench.first);
   });
 }
 
 void Baseline::compare(const TestCase& test_case, BenchResult& result) const {
   const FullName name = recorded_name(test_case);
-  const auto [first, last] = _benches.equal_range(name);
-  if (!_comparable || std::distance(first, last) > 1 ||
-      _registered.count(name) > 1) {
+  if (!_comparable || is_ambiguous(name)) {
     return;
   }
-  if (first != last && first->second.has_value()) {
-    compare_bench(result, *first->second, _threshold);
+  const auto bench = _benches.find(name);
+  if (bench != _benches.end() && bench->second.has_value()) {
+    compare_bench(result, *bench->second, _threshold);
   } else {
     result.verdict = BenchVerdict::NEW;
   }
