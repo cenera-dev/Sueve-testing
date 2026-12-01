@@ -20,16 +20,20 @@ function(clang_tidy_log root source out)
 endfunction()
 
 # One clang-tidy process for each source. A pipeline of CMake runs its stages
-# at the same time, and each stage keeps its output in a file of its own. The
-# root selects the headers only: a new source has no file in main.
+# at the same time, and each stage keeps its output in a file of its own. CMake
+# writes a generated source only into the worktree.
 function(run_clang_tidy root sources)
   set(stages "")
   foreach(source IN LISTS sources)
     clang_tidy_log("${root}" "${source}" log)
     definitions_of("${source}" definitions)
     string(REPLACE ";" "\\;" definitions "${definitions}")
+    set(file "${root}/${source}")
+    if(source MATCHES "${GENERATED_REGEX}")
+      set(file "${GATE_ROOT}/${source}")
+    endif()
     list(APPEND stages COMMAND "${CMAKE_COMMAND}"
-      "-DCLANG_TIDY=${clang_tidy}" "-DROOT=${root}" "-DFILE=${GATE_ROOT}/${source}"
+      "-DCLANG_TIDY=${clang_tidy}" "-DROOT=${root}" "-DFILE=${file}"
       "-DDEFINITIONS=${definitions}" "-DCONFIG_FILE=${GATE_ROOT}/.clang-tidy"
       "-DLOG=${log}" "-DSECONDS=${CLANG_TIDY_TIMEOUT_SECONDS}"
       -P "${GATE_ROOT}/tools/sueve_gate_tidy_file.cmake")
@@ -74,38 +78,62 @@ function(diagnostics_of root output out)
   set(${out} "${diagnostics}" PARENT_SCOPE)
 endfunction()
 
-function(without_numbers diagnostics out)
-  list(TRANSFORM diagnostics REPLACE "[0-9]+" "N")
+# "<path>:<line>:<column> <check>". The text can have the types of a template,
+# and they depend on the source.
+function(positions_of diagnostics out)
+  list(TRANSFORM diagnostics REPLACE
+    "^(.*:[0-9]+:[0-9]+): .*[(]([^()]*)[)]$" "\\1 \\2")
   set(${out} "${diagnostics}" PARENT_SCOPE)
 endfunction()
 
-# A file that did not change can have an old warning, and the source of another
-# header can include it. Only then, clang-tidy also checks the source with the
-# headers of main.
-function(diagnostics_of_main source out)
+function(is_in_main diagnostic source out)
+  set(${out} FALSE PARENT_SCOPE)
+  if(source STREQUAL "" OR NOT EXISTS "${GATE_MAIN_DIR}/${source}" AND NOT source MATCHES "${GENERATED_REGEX}")
+    return()
+  endif()
   clang_tidy_log("${GATE_MAIN_DIR}" "${source}" log)
   if(NOT EXISTS "${log}.exit")
     run_clang_tidy("${GATE_MAIN_DIR}" "${source}")
   endif()
   clang_tidy_result("${GATE_MAIN_DIR}" "${source}" exit_code output includes)
-  diagnostics_of("${GATE_MAIN_DIR}" "${output}" diagnostics)
-  without_numbers("${diagnostics}" diagnostics)
-  set(${out} "${diagnostics}" PARENT_SCOPE)
+  diagnostics_of("${GATE_MAIN_DIR}" "${output}" old_diagnostics)
+  positions_of("${old_diagnostics}" old_positions)
+  positions_of("${diagnostic}" position)
+  if(position IN_LIST old_positions)
+    set(${out} TRUE PARENT_SCOPE)
+  endif()
+endfunction()
+
+# The smallest source of main that includes the file, for a source that is new
+# or has a new #include.
+function(source_of_main_with file out)
+  sort_by_size("${built_sources}" candidates)
+  set(result "")
+  foreach(source IN LISTS candidates)
+    all_included_files("${source}" included)
+    if(file IN_LIST included AND EXISTS "${GATE_MAIN_DIR}/${source}")
+      set(result "${source}")
+      break()
+    endif()
+  endforeach()
+  set(${out} "${result}" PARENT_SCOPE)
 endfunction()
 
 # Code that does not compile is always a failure, and so is a warning in a file
-# that changed.
+# that changed. A file that did not change can have an old warning at the same
+# position. Only then, clang-tidy also checks main.
 function(is_old_diagnostic diagnostic source changed_files out)
   set(${out} FALSE PARENT_SCOPE)
   string(REGEX REPLACE ":[0-9]+:[0-9]+: .*" "" file "${diagnostic}")
   if(diagnostic MATCHES "clang-diagnostic-error|: fatal error: " OR file IN_LIST changed_files)
     return()
   endif()
-  diagnostics_of_main("${source}" old_diagnostics)
-  without_numbers("${diagnostic}" diagnostic)
-  if(diagnostic IN_LIST old_diagnostics)
-    set(${out} TRUE PARENT_SCOPE)
+  is_in_main("${diagnostic}" "${source}" old)
+  if(NOT old)
+    source_of_main_with("${file}" other_source)
+    is_in_main("${diagnostic}" "${other_source}" old)
   endif()
+  set(${out} ${old} PARENT_SCOPE)
 endfunction()
 
 function(check_source source changed_files)
@@ -137,23 +165,55 @@ function(was_header_read header sources out)
 endfunction()
 
 # An #include in an inactive branch does not count: clang must have read it.
-# Until then, each other source that includes the header has its turn.
+# If it did not, one group of other sources that include the header gets a try.
 function(read_header header sources all_sources out)
-  was_header_read("${header}" "${sources}" was_read)
-  sort_by_size("${all_sources}" candidates)
-  while(NOT was_read AND candidates)
-    list(POP_FRONT candidates source)
-    all_included_files("${source}" included)
-    if(header IN_LIST included AND NOT source IN_LIST sources)
-      run_clang_tidy("${GATE_ROOT}" "${source}")
-      list(APPEND sources "${source}")
-      was_header_read("${header}" "${source}" was_read)
-    endif()
-  endwhile()
-  if(NOT was_read)
-    report_check_failure("${header}" "clang-tidy did not read this header")
-  endif()
   set(${out} "${sources}" PARENT_SCOPE)
+  was_header_read("${header}" "${sources}" was_read)
+  if(was_read)
+    return()
+  endif()
+  other_sources_with("${header}" "${sources}" "${all_sources}" candidates)
+  if(candidates)
+    run_clang_tidy("${GATE_ROOT}" "${candidates}")
+  endif()
+  foreach(source IN LISTS candidates)
+    was_header_read("${header}" "${source}" was_read)
+    if(was_read)
+      set(${out} "${sources};${source}" PARENT_SCOPE)
+      return()
+    endif()
+  endforeach()
+  report_check_failure("${header}" "clang-tidy did not read this header")
+endfunction()
+
+function(other_sources_with header sources all_sources out)
+  sort_by_size("${all_sources}" all_sources)
+  list(REMOVE_ITEM all_sources "" ${sources})
+  set(candidates "")
+  foreach(source IN LISTS all_sources)
+    all_included_files("${source}" included)
+    if(header IN_LIST included)
+      list(APPEND candidates "${source}")
+    endif()
+  endforeach()
+  cmake_host_system_information(RESULT cores QUERY NUMBER_OF_PHYSICAL_CORES)
+  if(candidates)
+    list(SUBLIST candidates 0 ${cores} candidates)
+  endif()
+  set(${out} "${candidates}" PARENT_SCOPE)
+endfunction()
+
+function(note_code_of_cl_options sources)
+  set(hidden "")
+  foreach(source IN LISTS sources)
+    has_cl_only_definition("${source}" has_definition)
+    if(has_definition)
+      string(APPEND hidden " ${source}")
+    endif()
+  endforeach()
+  if(NOT hidden STREQUAL "")
+    message(STATUS "note: not the code for options of cl in${hidden}")
+  endif()
 endfunction()
 
 function(check_header_folder header)
@@ -217,4 +277,5 @@ endforeach()
 foreach(source IN LISTS sources)
   check_source("${source}" "${changed_files}")
 endforeach()
+note_code_of_cl_options("${sources}")
 finish_checks(sueve_gate_tidy)

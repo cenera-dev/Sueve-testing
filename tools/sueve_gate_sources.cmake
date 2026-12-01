@@ -80,6 +80,15 @@ endfunction()
 # These belong to an option of cl, and clang would not compile the file.
 set(CL_ONLY_DEFINITIONS "^SUEVE_TEST_IS_(PERMISSIVE|TRADITIONAL)$")
 
+function(has_cl_only_definition source out)
+  get_property(definitions GLOBAL PROPERTY "GATE_DEFINITIONS_${source}")
+  list(FILTER definitions INCLUDE REGEX "${CL_ONLY_DEFINITIONS}")
+  set(${out} "${definitions}" PARENT_SCOPE)
+  if(definitions)
+    set(${out} TRUE PARENT_SCOPE)
+  endif()
+endfunction()
+
 # A source of another platform or option is not built here. It gets the
 # definitions of a source in its folder.
 function(definitions_of source out)
