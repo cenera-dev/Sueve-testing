@@ -616,6 +616,60 @@ TEST(ConsoleBenchTest, AVeryLongTimeAndAVeryShortTimeHaveAnExponent) {
   EXPECT_EQ(median_text(-1.7976931348623157e308), "-1.8e+308 ns");
 }
 
+sueve::BenchResult regression(double change) {
+  return {.median_ns = 12'400,
+          .baseline_median_ns = 11'000,
+          .change = change,
+          .verdict = sueve::BenchVerdict::REGRESSION};
+}
+
+TEST(ConsoleBenchTest, ARegressionHasALineAfterTheResult) {
+  EXPECT_EQ(
+      bench_text(regression(0.1272727)),
+      "[    BENCH ] Math.Add: median 12.4 us [0 ns, 0 ns], 0 x 0\n"
+      "[    BENCH ] Math.Add: regression +12.7% (baseline median 11 us)\n");
+}
+
+std::string change_text(double change) {
+  const std::string start = "regression ";
+  const std::string text = bench_text(regression(change));
+  const std::size_t position = text.find(start);
+  const std::size_t end = text.find(" (baseline");
+  return position != std::string::npos && end != std::string::npos
+             ? text.substr(position + start.size(),
+                           end - position - start.size())
+             : text;
+}
+
+TEST(ConsoleBenchTest, AChangeHasThreeSignificantDigits) {
+  EXPECT_EQ(change_text(1.5), "+150%");
+  EXPECT_EQ(change_text(0.1004), "+10%");
+  EXPECT_EQ(change_text(12.34), "+1.23e+03%");
+  EXPECT_EQ(change_text(1e300), "+1e+302%");
+}
+
+TEST(ConsoleBenchTest, OnlyARegressionHasALine) {
+  for (const sueve::BenchVerdict verdict :
+       {sueve::BenchVerdict::NONE, sueve::BenchVerdict::NEW,
+        sueve::BenchVerdict::SAME, sueve::BenchVerdict::FASTER}) {
+    sueve::BenchResult result = regression(0.5);
+    result.verdict = verdict;
+    EXPECT_EQ(bench_text(result),
+              "[    BENCH ] Math.Add: median 12.4 us [0 ns, 0 ns], 0 x 0\n");
+  }
+}
+
+TEST(ConsoleBenchTest, TheTagOfARegressionIsYellow) {
+  Console console(true);
+  console.reporter().on_bench_result(ADD, regression(0.5));
+  EXPECT_EQ(console.text(),
+            "\x1b[32m[    BENCH ]\x1b[0m Math.Add: median 12.4 us [0 ns, 0 "
+            "ns], 0 x 0\n"
+            "\x1b[33m[    BENCH ]\x1b[0m Math.Add: regression +50% (baseline "
+            "median 11 us)\n");
+  EXPECT_TRUE(console.has_flushed_text());
+}
+
 TEST(ConsoleSummaryTest, WithOnlyPassedTestsHasNoOtherBlock) {
   EXPECT_EQ(iteration_end_text({.test_count = 0, .suite_count = 0}),
             "[==========] 0 tests from 0 test suites ran. (0 ms total)\n"

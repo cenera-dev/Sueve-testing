@@ -15,6 +15,7 @@ enum class ConsoleTag : std::uint8_t {
   SUITE_BOUNDARY,
   RUN,
   BENCH,
+  REGRESSION,
   OK,
   PASSED,
   FAILED,
@@ -33,11 +34,12 @@ struct TagStyle {
   Color color = Color::NONE;
 };
 
-constexpr std::array<TagStyle, 8> TAG_STYLES = {{
+constexpr std::array<TagStyle, 9> TAG_STYLES = {{
     {.text = "[==========]", .color = Color::GREEN},
     {.text = "[----------]", .color = Color::GREEN},
     {.text = "[ RUN      ]", .color = Color::GREEN},
     {.text = "[    BENCH ]", .color = Color::GREEN},
+    {.text = "[    BENCH ]", .color = Color::YELLOW},
     {.text = "[       OK ]", .color = Color::GREEN},
     {.text = "[  PASSED  ]", .color = Color::GREEN},
     {.text = "[  FAILED  ]", .color = Color::RED},
@@ -175,6 +177,12 @@ std::string bench_text(const BenchResult& result) {
          std::to_string(result.iterations);
 }
 
+std::string regression_text(const BenchResult& result) {
+  constexpr double percent = 100.0;
+  return "regression +" + three_digits_of(result.change * percent) +
+         "% (baseline median " + time_text(result.baseline_median_ns) + ")";
+}
+
 }  // namespace
 
 ConsoleReporter::ConsoleReporter(OutputSink& sink, bool color,
@@ -224,6 +232,10 @@ void ConsoleReporter::on_bench_result(const TestCase& test_case,
                                       const BenchResult& result) {
   write_tagged_line(Tag::BENCH,
                     full_name(test_case) + ": " + bench_text(result));
+  if (result.verdict == BenchVerdict::REGRESSION) {
+    write_tagged_line(Tag::REGRESSION,
+                      full_name(test_case) + ": " + regression_text(result));
+  }
   _sink->flush();
 }
 
