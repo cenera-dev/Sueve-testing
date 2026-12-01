@@ -8,6 +8,13 @@ include("${CMAKE_CURRENT_LIST_DIR}/sueve_gate_headers.cmake")
 set(CLANG_TIDY_TIMEOUT_SECONDS 900)
 set(CLANG_TIDY_LOG_DIR "${GATE_WORK_DIR}/clang_tidy")
 set(GROUP_SIZE 8)
+# clang-tidy adds these to the checks of .clang-tidy.
+set(CLANG_TIDY_CHECKS "")
+set(CANARY_ANALYZER_WARNINGS 1)
+if("${MODE}" STREQUAL "fast")
+  set(CLANG_TIDY_CHECKS "--checks=-clang-analyzer-*")
+  set(CANARY_ANALYZER_WARNINGS 0)
+endif()
 # The folders of HeaderFilterRegex in .clang-tidy: clang-tidy reports nothing
 # for a header in another folder.
 set(FILTERED_HEADER_REGEX "^(include/sueve|src/include|test)/")
@@ -29,7 +36,7 @@ function(run_clang_tidy sources)
     string(REPLACE ";" "\\;" definitions "${definitions}")
     list(APPEND stages COMMAND "${CMAKE_COMMAND}"
       "-DCLANG_TIDY=${clang_tidy}" "-DROOT=${GATE_ROOT}" "-DSOURCE=${source}"
-      "-DDEFINITIONS=${definitions}"
+      "-DDEFINITIONS=${definitions}" "-DCHECKS=${CLANG_TIDY_CHECKS}"
       "-DLOG=${log}" "-DSECONDS=${CLANG_TIDY_TIMEOUT_SECONDS}"
       -P "${GATE_ROOT}/tools/sueve_gate_tidy_file.cmake")
   endforeach()
@@ -278,13 +285,17 @@ function(check_canary)
   clang_tidy_result("${CANARY}" exit_code output includes)
   expect_canary_failure(${CANARY} "'BadNameInSource'" "${output}")
   expect_canary_failure(${CANARY_HEADER} "'BadNameInHeader'" "${output}")
-  expect_canary_failure(${CANARY_MACRO} "clang-analyzer-core.NullDereference" "${output}")
+  if(CANARY_ANALYZER_WARNINGS EQUAL 1)
+    expect_canary_failure(${CANARY_MACRO} "clang-analyzer-core.NullDereference" "${output}")
+  endif()
   expect_canary_failure(CMakeLists.txt "bugprone-integer-division" "${output}")
   sort_diagnostics("${output}" "CMakeLists.txt" failures others)
   list(LENGTH failures failure_count)
   list(LENGTH others other_count)
-  if(NOT failure_count EQUAL 1 OR NOT other_count EQUAL 3)
-    report_check_failure(canary "1 failure and 3 notes expected: ${failures} / ${others}")
+  math(EXPR expected_count "2 + ${CANARY_ANALYZER_WARNINGS}")
+  if(NOT failure_count EQUAL 1 OR NOT other_count EQUAL expected_count)
+    report_check_failure(canary
+      "1 failure and ${expected_count} notes expected: ${failures} / ${others}")
   endif()
   if(exit_code STREQUAL "0")
     report_check_failure(canary "clang-tidy accepts a file with an error")

@@ -41,13 +41,30 @@ The executables are in the folder `bin` of the build folder. Visual Studio adds 
 
 ## Gate
 
-The gate is one command for all checks of a change. Run it before each commit, in the top folder of your worktree:
+The gate is one command for all checks of a change. Run it in the top folder of your worktree.
+
+The full mode runs each check. Use it for the rebased branch, before the merge:
 
 ```sh
 cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -P tools/sueve_gate.cmake
 ```
 
-The gate does these checks in this order. It stops at the first check that fails.
+The fast mode runs fewer checks. Use it before each commit:
+
+```sh
+cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -DMODE=fast -P tools/sueve_gate.cmake
+```
+
+The fast mode does not run these checks:
+
+- The `clang-analyzer-*` checks of clang-tidy.
+- `compile`.
+- `pierzu`.
+
+A fast pass ends with `sueve gate: PASSED (fast)`. Only `sueve gate: PASSED` is a pass of all checks.
+A different value of `MODE` is a failure.
+
+The full mode does these checks in this order. It stops at the first check that fails.
 
 ```mermaid
 flowchart LR
@@ -62,7 +79,7 @@ flowchart LR
 
 | Check | What it checks |
 | --- | --- |
-| `arguments` | The build folder, the configuration and the current folder. No other gate runs in this worktree |
+| `arguments` | The build folder, the configuration, the mode and the current folder. No other gate runs in this worktree |
 | `tree` | The branch `main` exists. The files, `HEAD` and the base are the same at the start and at the end |
 | `main` | The gate makes a copy of the base to compare with |
 | `build` | A fresh configuration and a clean build, with no warning |
@@ -75,7 +92,8 @@ flowchart LR
 The base is the newest commit of `main` that your branch has. Rebase before you merge, and run the gate again.
 
 The gate finds the tools. A tool that it cannot find is a failure.
-The last line is `sueve gate: PASSED` or `sueve gate: FAILED (<check>)`. The exit code is 0 only when all checks passed.
+The last line is `sueve gate: PASSED`, `sueve gate: PASSED (fast)` or `sueve gate: FAILED (<check>)`.
+The exit code is 0 only when all checks of the mode passed.
 After a failure, the gate prints 40 lines of the check or fewer.
 After a pass, one line gives the number of files or checks of each check.
 A note in this line is a limit of the result. Tell it to the reviewer:

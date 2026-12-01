@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.29)
 
 foreach(script IN LISTS SCRIPTS)
   execute_process(
-    COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${BUILD_DIR}" "-DCONFIG=${CONFIG}"
+    COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${BUILD_DIR}" "-DCONFIG=${CONFIG}" "-DMODE=${MODE}"
             -P "${CMAKE_CURRENT_LIST_DIR}/${script}.cmake"
     TIMEOUT ${SECONDS}
     RESULT_VARIABLE exit_code

@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.29)
 
 #   cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -P tools/sueve_gate.cmake
+#   cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -DMODE=fast -P tools/sueve_gate.cmake
+#
+# The fast mode is for each commit. It does not run the analyzer of clang-tidy,
+# the compile script and Pierzu, and its last line says that it is fast.
 #
 # Each check is a script of its own. It passes only with exit code 0 and with
 # the line that the script prints at its end: a script that stops early, or
@@ -25,7 +29,7 @@ function(run_scripts)
   foreach(scripts IN LISTS ARGN)
     string(REPLACE "+" "\\;" scripts "${scripts}")
     list(APPEND stages COMMAND "${CMAKE_COMMAND}"
-      "-DBUILD_DIR=${BUILD_DIR}" "-DCONFIG=${CONFIG}" "-DSCRIPTS=${scripts}"
+      "-DBUILD_DIR=${BUILD_DIR}" "-DCONFIG=${CONFIG}" "-DMODE=${MODE}" "-DSCRIPTS=${scripts}"
       "-DLOG_DIR=${LOG_DIR}" "-DSECONDS=${CHECK_TIMEOUT_SECONDS}"
       -P "${GATE_ROOT}/tools/sueve_gate_stage.cmake")
   endforeach()
@@ -75,6 +79,12 @@ endmacro()
 if(NOT "${BUILD_DIR}" STREQUAL "build/vs2026" OR NOT "${CONFIG}" MATCHES "^(Debug|Release)$")
   fail(arguments "pass -DBUILD_DIR=build/vs2026 and -DCONFIG=Debug (or Release)")
 endif()
+if(NOT DEFINED MODE)
+  set(MODE full)
+endif()
+if(NOT "${MODE}" MATCHES "^(full|fast)$")
+  fail(arguments "MODE is '${MODE}': pass -DMODE=fast, or no MODE for all checks")
+endif()
 if(NOT "${CMAKE_CURRENT_SOURCE_DIR}" STREQUAL "${GATE_ROOT}")
   fail(arguments "run the gate in the top folder of its own worktree: ${GATE_ROOT}")
 endif()
@@ -98,14 +108,21 @@ run_check(names sueve_check_names)
 run_check(clang-format sueve_gate_format)
 # clang-tidy only reads, so it runs beside the test scripts. The scripts use one
 # build folder, so they run one after the other.
-run_scripts(sueve_gate_tidy
-  sueve_check_test_count+sueve_check_smoke+sueve_check_process+sueve_check_compile)
+set(scripts sueve_check_test_count+sueve_check_smoke+sueve_check_process)
+if(NOT MODE STREQUAL "fast")
+  string(APPEND scripts +sueve_check_compile)
+endif()
+run_scripts(sueve_gate_tidy ${scripts})
 require_passed(clang-tidy sueve_gate_tidy)
 require_passed(test_count sueve_check_test_count)
 require_passed(smoke sueve_check_smoke)
 require_passed(process sueve_check_process)
-require_passed(compile sueve_check_compile)
-run_check(pierzu sueve_gate_pierzu)
+set(passed "PASSED (fast)")
+if(NOT MODE STREQUAL "fast")
+  require_passed(compile sueve_check_compile)
+  run_check(pierzu sueve_gate_pierzu)
+  set(passed "PASSED")
+endif()
 set(result "${summary}")
 run_check(tree sueve_gate_tree)
 if(NOT first_tree STREQUAL last_line)
@@ -116,4 +133,4 @@ string(TIMESTAMP end "%s" UTC)
 math(EXPR seconds "${end} - ${start}")
 string(REGEX MATCH "tree [0-9a-f]+, base [0-9a-f]+" tree "${last_line}")
 message("${CONFIG}, ${tree}: ${result}${seconds} s")
-message("sueve gate: PASSED")
+message("sueve gate: ${passed}")

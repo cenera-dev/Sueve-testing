@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.29)
 list(TRANSFORM DEFINITIONS PREPEND -D)
 execute_process(
   COMMAND "${CLANG_TIDY}" "--config-file=${ROOT}/.clang-tidy"
-          "--warnings-as-errors=*" --quiet "${ROOT}/${SOURCE}"
+          ${CHECKS} "--warnings-as-errors=*" --quiet "${ROOT}/${SOURCE}"
           -- -std=c++20 -H ${DEFINITIONS}
           "-I${ROOT}/include" "-I${ROOT}/src/include" "-I${ROOT}/test"
   TIMEOUT ${SECONDS}
