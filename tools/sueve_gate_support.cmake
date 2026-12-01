@@ -5,7 +5,7 @@ set(GATE_CANARY_DIR "${GATE_WORK_DIR}/canary/test")
 
 # Build output, private folders and settings that a session can write.
 set(GATE_IGNORED_FOLDERS
-  "^([.]git|[.]claude|[.]vs|out|spec|reports|[Bb]uild|[Bb]uild-.*|cmake-build-.*)$")
+  "^([.](git|claude|vs|vscode|idea|cache)|out|spec|reports|Testing|vcpkg_installed|[Bb]uild|[Bb]uild-.*|cmake-build-.*)$")
 set(GATE_CPP_REGEX "[.](h|hh|hpp|hxx|c|cc|cpp|cxx|ipp|inl|tpp|ixx|cppm|mpp)$")
 set(GATE_HEADER_REGEX "[.](h|hh|hpp|hxx|ipp|inl|tpp)$")
 

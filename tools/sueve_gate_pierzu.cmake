@@ -31,7 +31,8 @@ function(read_number out json)
   set(${out} "${value}" PARENT_SCOPE)
 endfunction()
 
-# Each finding that is not Info. A key has no bracket and no semicolon, which
+# Each finding that is not Info. Pierzu prints each path from the top folder of
+# git, also for the copy of main, so the folder of the copy is removed. A key has no bracket and no semicolon, which
 # would change the list.
 function(warnings_of json out_keys out_texts)
   read_number(count "${json}" summary findings)
@@ -48,6 +49,7 @@ function(warnings_of json out_keys out_texts)
     endforeach()
     math(EXPR index "${index} + 1")
     if(NOT severity STREQUAL "Info")
+      string(REGEX REPLACE "^build/vs2026/sueve_gate/main/" "" file "${file}")
       set(key "${severity} ${metric} ${file} ${unit} ${message}")
       string(REGEX REPLACE "[0-9]+" "N" key "${key}")
       string(REGEX REPLACE "[];[\\]" "," key "${key}")
@@ -72,6 +74,18 @@ function(report_new_warnings json main_json)
       list(REMOVE_AT main_keys ${position})
     endif()
   endforeach()
+endfunction()
+
+# Not a failure: Pierzu reads no code near some macros, and the rule is not to
+# change code for the parser. The result of the gate shows it.
+function(note_unreadable_code json main_json)
+  string(REGEX MATCHALL "\"unreadable_code\"" findings "${json}")
+  string(REGEX MATCHALL "\"unreadable_code\"" main_findings "${main_json}")
+  list(LENGTH findings count)
+  list(LENGTH main_findings main_count)
+  if(count GREATER main_count)
+    message(STATUS "note: unreadable_code ${count}, base ${main_count}")
+  endif()
 endfunction()
 
 function(check_score json)
@@ -126,4 +140,5 @@ run_pierzu("${GATE_ROOT}" json)
 check_all_files_were_read("${json}")
 check_score("${json}")
 report_new_warnings("${json}" "${main_json}")
+note_unreadable_code("${json}" "${main_json}")
 finish_checks(sueve_gate_pierzu)

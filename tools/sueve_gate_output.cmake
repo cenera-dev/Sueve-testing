@@ -1,7 +1,8 @@
 set(MAX_OUTPUT_LINES 40)
 set(MAX_LINE_LENGTH 240)
 set(CONTEXT_LINES 4)
-set(PROBLEM_REGEX "error|warning|FAILED|[Ff]ailure|CMake Error|not found|exit code")
+set(PROBLEM_REGEX
+  "(^|[ :])(fatal )?error[ :]|: warning[ :]|FAILED|only in|CMake ([A-Za-z]+ )?(Error|Warning)|: expected |exit code")
 
 # These characters would break a CMake list of lines.
 string(ASCII 1 OPEN_BRACKET)
@@ -43,6 +44,9 @@ function(shorten_comparison text first_title second_title out)
   endif()
   lines_only_in("${first_text}" "${second_text}" "${first_title}" first_lines)
   lines_only_in("${second_text}" "${first_text}" "${second_title}" second_lines)
+  if("${first_lines}${second_lines}" STREQUAL "")
+    set(first_lines "only in the order, the number or the spaces of the lines")
+  endif()
   set(${out}
     "${head}\nFAILED: the two texts are different\n${first_lines}\n${second_lines}${tail}"
     PARENT_SCOPE)

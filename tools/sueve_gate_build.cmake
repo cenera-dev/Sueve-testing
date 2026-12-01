@@ -6,16 +6,18 @@ cmake_minimum_required(VERSION 3.29)
 
 include("${CMAKE_CURRENT_LIST_DIR}/sueve_check_support.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/sueve_gate_support.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/sueve_gate_sources.cmake")
 
 function(require_no_problem name exit_code output)
   count_check()
-  if(NOT exit_code STREQUAL "0" OR output MATCHES "(: |CMake )[Ww]arning[ :]")
+  if(NOT exit_code STREQUAL "0" OR output MATCHES ": warning[ :]|CMake ([A-Za-z]+ )?Warning")
     message("${output}")
     message(FATAL_ERROR "${name}: exit code ${exit_code}, expected 0 without warnings")
   endif()
 endfunction()
 
 cmake_path(GET BUILD_DIR FILENAME preset)
+ask_for_built_sources()
 run_tool(exit_code output "${CMAKE_COMMAND}" --fresh --preset ${preset})
 require_no_problem(configure "${exit_code}" "${output}")
 
