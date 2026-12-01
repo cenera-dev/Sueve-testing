@@ -478,18 +478,33 @@ Lines lines_outside_runs() {
 
 struct OutsideRuns {
   Lines lines;
+  Lines planted;
   Lines given_back;
 };
 
-// The inner guard keeps only the planted failure. The last step takes it, so
-// that it does not fail the run.
+std::string text_of(const sueve::Failure& failure) {
+  return std::string{failure.file} + ":" + std::to_string(failure.line) +
+         (failure.fatal ? " fatal " : " nonfatal ") + failure.message;
+}
+
+std::string plant(bool fatal, const std::string& message) {
+  const std::source_location here = std::source_location::current();
+  sueve::report_failure(here, fatal, message);
+  return text_of({.file = here.file_name(),
+                  .line = here.line(),
+                  .fatal = fatal,
+                  .message = message});
+}
+
+// The inner guard keeps only the planted failures. The last step takes them, so
+// that they do not fail the run.
 OutsideRuns see_outside_runs() {
   const EarlyFailureGuard failures_of_other_files;
   OutsideRuns seen;
-  sueve::report_failure(std::source_location{}, false, "planted");
+  seen.planted = {plant(false, "planted"), plant(true, "planted fatal")};
   seen.lines = lines_outside_runs();
   for (const sueve::Failure& failure : sueve_test::take_early_failures()) {
-    seen.given_back.push_back(failure.message);
+    seen.given_back.push_back(text_of(failure));
   }
   return seen;
 }
@@ -522,7 +537,8 @@ TEST(RunAccessTest, OutsideARunThereIsNoCurrentRun) {
 }
 
 TEST(RunAccessTest, TheRunsBeforeMainGiveTheEarlyFailuresBack) {
-  EXPECT_EQ(OUTSIDE_RUNS.given_back, Lines{"planted"});
+  EXPECT_EQ(OUTSIDE_RUNS.planted.size(), 2U);
+  EXPECT_EQ(OUTSIDE_RUNS.given_back, OUTSIDE_RUNS.planted);
 }
 
 }  // namespace
