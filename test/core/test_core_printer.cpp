@@ -343,11 +343,17 @@ T read_value(const char* text, char** end) {
   }
 }
 
+// The functions of the C library also read other texts.
+bool is_plain_decimal(std::string_view text) {
+  return !text.starts_with('+') &&
+         text.find_first_not_of("0123456789.e+-") == std::string_view::npos;
+}
+
 template <std::floating_point T>
 bool converts_back(T value) {
   const std::string text = printed_value(value);
   char* end = nullptr;
-  return read_value<T>(text.c_str(), &end) == value &&
+  return is_plain_decimal(text) && read_value<T>(text.c_str(), &end) == value &&
          end == text.c_str() + text.size();
 }
 

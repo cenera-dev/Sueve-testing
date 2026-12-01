@@ -83,15 +83,17 @@ class CommaLocale {
 
 class Rounding {
  public:
-  explicit Rounding(int mode) : _previous(std::fegetround()) {
-    std::fesetround(mode);
-  }
+  explicit Rounding(int mode)
+      : _previous(std::fegetround()), _is_set(std::fesetround(mode) == 0) {}
   Rounding(const Rounding&) = delete;
   Rounding& operator=(const Rounding&) = delete;
   ~Rounding() { std::fesetround(_previous); }
 
+  [[nodiscard]] bool is_set() const { return _is_set; }
+
  private:
   int _previous;
+  bool _is_set;
 };
 
 TEST(NumberTest, AnIntegerIsReadCompletely) {
@@ -262,6 +264,7 @@ TEST(NumberTest, TheLocaleHasNoEffect) {
 TEST(NumberTest, TheRoundingModeHasNoEffect) {
   for (const int mode : {FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO}) {
     const Rounding rounding(mode);
+    ASSERT_TRUE(rounding.is_set());
     expect_double("0.1", 0x1.999999999999ap-4);
     expect_double("0.3", 0x1.3333333333333p-2);
     expect_double("-0.1", -0x1.999999999999ap-4);
