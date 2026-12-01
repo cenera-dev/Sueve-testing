@@ -323,6 +323,8 @@ TEST(RunAccessTest, AnEarlyStopHasTheSeedOfTheConfig) {
   EXPECT_EQ(seed_lines_of_stop(ONE_TEST_WITHOUT_RUN, {.seed = 9}),
             seed_lines(REGISTRATION_ERROR, 9));
   EXPECT_EQ(seed_lines_of_stop({}, {.seed = 10}), seed_lines(NO_TESTS, 10));
+  EXPECT_EQ(seed_lines_of_stop(ONE_TEST, {.seed = 11, .bench = true}),
+            seed_lines(NO_BENCHMARKS, 11));
 }
 
 TEST(RunAccessTest, AnEarlyStopHasNoRandomSeed) {
