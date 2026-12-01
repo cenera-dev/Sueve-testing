@@ -248,7 +248,8 @@ gate: only_succeed: Strict.HasOnlySucceed
 - The skips after a failure with `--fail-fast` are not a reason.
 - A benchmark needs no check.
 - With `--repeat`, each repeat can add reasons. One reason of a test case comes one time.
-- A run that stops early keeps its exit code 2 or 3. Its gate fails without a reason.
+- A run that stops early with the exit code 2 or 3 keeps that code. Its gate fails without a reason.
+- A run that `--fail-fast` stopped has a gate that failed, also without a reason.
 
 ### Number of checks
 

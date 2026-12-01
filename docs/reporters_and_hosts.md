@@ -87,7 +87,7 @@ You cannot remove the console reporter. To send its text to a different place, w
 | `on_iteration_end` | At the end of each repeat, with the results of that repeat |
 | `on_run_end` | One time, with the results of the last repeat and the exit code. A failure in this event can still change the result of `run_all()` to 1 |
 | `on_warning` | There are no test cases. In a run, also when the filter matches nothing |
-| `on_error` | The filter is incorrect, there is a registration error, sueve cannot read the file of allowed skips, or sueve cannot write the results file |
+| `on_error` | The filter or the `RunConfig` is incorrect, or there is a registration error. Also when sueve cannot use the baseline, read the file of allowed skips or write the results file |
 
 ```mermaid
 sequenceDiagram
@@ -125,7 +125,8 @@ A run that stops early sends no `on_run_start` and no `on_run_end`.
 It sends `on_warning`, `on_error` or both. It can also send `on_run_level_failure`.
 A list of the test cases sends no events when it succeeds. An error, or a program without test cases, still sends its event.
 
-No event has the reasons of a failed gate. The exit code of `on_run_end` contains the gate. See [Strict mode](running.md#strict-mode).
+No event has the reasons of a failed gate. The exit code of `on_run_end` contains the gate.
+A run that stops early sends no `on_run_end`, so no event then shows the gate. See [Strict mode](running.md#strict-mode).
 `TestResult::checks` and `TestResult::succeeds` have the [number of checks](running.md#number-of-checks).
 
 ### Rules for reporters

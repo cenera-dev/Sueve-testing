@@ -348,14 +348,15 @@ That check can then fail, although the property passes. Let the runner call the 
 | --- | --- |
 | 0 | All passed, `--help` or `--list-tests`. Without `--strict`, also all skipped or a filter that matches nothing |
 | 1 | A failed test case, only a run-level failure, or only a regression with `--fail-on-regression`. Also only a failed gate with `--strict`, or only a results file that sueve cannot write after the run. A run without a failed test case can print no `FAILED` line |
-| 2 | An incorrect flag, variable or filter, a left argument, or a registration error. Also a results file that sueve cannot write before the run, a baseline that sueve cannot use, or a file of allowed skips that it cannot read |
+| 2 | An incorrect flag, variable or filter, a left argument, or a registration error. Also a results file that sueve cannot write before the run, or a baseline that sueve cannot use. Also a file of allowed skips that sueve cannot read, and an error in the `RunConfig` |
 | 3 | No test cases, no benchmarks with `--bench`, or with MSVC also `abort()` when the crash dialogs are off |
 
 - `--help` and `--list-tests` can return 0 after a failure before `main()`.
 - `--list-tests` still returns 2 for a registration error and 3 for no test cases.
   With `--bench`, it returns 0 when there are test cases but no benchmarks.
 - A crash gives the exit code of the operating system or of the runtime library. It can be equal to a code above.
-- In continuous integration, use `--strict`. Without it, look for the line `[  PASSED  ]` with a number above 0 too.
+- In continuous integration, look for the line `[  PASSED  ]` with a number above 0 too, also with `--strict`.
+  A test case that calls `exit(0)` ends the process with the code 0, without a summary and without a gate.
 
 ### Flags and filter
 
@@ -375,18 +376,22 @@ That check can then fail, although the property passes. Let the runner call the 
 - The gate does not know a benchmark whose `NDEBUG` state is not recorded, for example a direct `register_test()`.
 - A filter that selects too few test cases is not a reason. Only a filter that matches nothing is one.
 - `--fail-fast` does not react to a reason of the gate.
-- After a stop by `--fail-fast`, the gate does not judge the remaining test cases.
+- After a stop by `--fail-fast`, the gate does not judge the remaining test cases and repeats. It then fails, also without a reason.
+- The gate changes only the result of `run_all()`. A `main()` that does not return this result hides a failed gate.
+- A passing check also writes to the context, so do not use one in another thread. Such a check can give an incorrect count or a data race.
+- A check in the loop of a benchmark takes more time than in older builds without the strict mode. Record such a baseline again.
+- `Host::file_system()` and `FileSystem::read()` of a nested run operate in the outer test case. Their checks count for it.
 - A gate that passed does not mean that the run passed: a failed test case is not a reason.
 - A run that stops before its test cases has a gate that failed, also without a reason. Its exit code stays 2 or 3.
 - No flag and no environment variable makes `--strict` the default. Put it in each call.
 - A name with a `#`, a line end, or blanks at its start or end cannot be in the file of allowed skips. Only a direct `register_test()` can make such a name.
+- A direct `register_test()` can use a dot in a name. Then two test cases can have one full name, and one line allows the skips of both.
 - The file has no byte order mark. With one, the first name does not match, and its skip fails the gate.
 - Equal paths of the file of allowed skips and of the results are an error. sueve compares only the text of the paths.
   With two different texts for one file, the results replace the list.
 - A list checks the path and `strict`, but does not read the file. A nested run reads it.
 - A nested run with `strict` has its own gate. The gate changes only its exit code.
 - When sueve cannot read the file, an executable without test cases has the exit code 2, not 3.
-- An output sink must not report a failure while the console prints the gate. Without a results file, the next run then gets that failure.
 
 ### Crashes
 
