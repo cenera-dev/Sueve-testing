@@ -142,8 +142,8 @@ void run_property(void (*body)(Params...), const TestCase& property,
                   "a parameter of a type that cannot move must be a const&");
     if constexpr ((arbitrary<ArgumentType<Params>> && ...) &&
                   (passable<Params> && ...)) {
-      run_property_cases(TypedPropertyFunction<Params...>(body), property,
-                         parameters);
+      detail::run_property_cases(TypedPropertyFunction<Params...>(body),
+                                 property, parameters);
     }
   }
 }

@@ -24,9 +24,10 @@ struct CaseResult {
 // prints them and calls the body. The result has all that a test case would
 // report.
 //
-// A fatal failure, a skip or a discard in a generator stops the case. Of the
-// failures of the generators, the result keeps the first one, which tells how
-// many follow. A failure of the printer is not a failure of the case.
+// A fatal failure, a skip or a discard in a generator stops the case, and its
+// arguments are not printed. Of the failures of the generators, the result
+// keeps the first one and the first fatal one. The first one tells how many
+// others there are. A failure of the printer is not a failure of the case.
 //
 // SKIPPED also skips the test case. A FAILED case can do so too, so do not run
 // another case when is_skipped() is true.

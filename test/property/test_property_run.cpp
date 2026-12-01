@@ -349,7 +349,7 @@ TEST(PropertyRunTest, AWrongGeneratorFailsTheProperty) {
       messages[0].find("fatal Source: the low bound is above the high bound.\n"
                        "The generators reported 1 more failure.\n"
                        "Property falsified after 1 case and 0 shrinks:\n"
-                       "  argument 1 = "),
+                       "Reproduce: "),
       0U)
       << messages[0];
 }

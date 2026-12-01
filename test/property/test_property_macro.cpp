@@ -4,6 +4,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 
 #include "sueve/sueve_core_registry.hpp"
@@ -40,6 +41,25 @@ PROPERTY(PropertyMacroFixed, AStringHasTheLengthOfItsParts,
   ASSUME(first.size() != second.first.size());
   EXPECT_EQ((first + second.first).size(), first.size() + second.first.size());
   EXPECT_NE(first, second.first);
+}
+
+namespace game {
+
+struct Player {};
+
+Player generate(std::type_identity<Player> /*type*/,
+                sueve::Source& /*source*/) {
+  return {};
+}
+
+// Argument-dependent lookup would find it for a property with a Player.
+template <typename... Ts>
+[[maybe_unused]] void run_property_cases(const Ts&... /*values*/) {}
+
+}  // namespace game
+
+PROPERTY(PropertyMacroPlain, WithAFunctionOfTheUser, game::Player) {
+  ++body_calls;
 }
 
 sueve::TestCase registered_test(std::string_view suite, std::string_view name) {
@@ -88,6 +108,10 @@ TEST(PropertyMacroTest, TheRunFunctionOfEachMacroCallsTheBody) {
   expect_cases("PropertyMacroPlain", "Long");
   expect_cases("PROPERTY_SUITE", "PROPERTY_NAME");
   expect_cases("PROPERTY_SUITE", "PROPERTY_SUITE");
+}
+
+TEST(PropertyMacroTest, AFunctionOfTheUserDoesNotReplaceOneOfSueve) {
+  expect_cases("PropertyMacroPlain", "WithAFunctionOfTheUser");
 }
 
 TEST(PropertyMacroTest, TheClassNameHasTheFormOfATest) {

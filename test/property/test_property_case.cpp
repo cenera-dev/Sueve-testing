@@ -254,8 +254,18 @@ TEST(PropertyCaseTest, AFatalFailureOfAGeneratorStopsTheCase) {
   const CaseRun run = run_wrong([] { fail_fatally("wrong"); });
   EXPECT_EQ(run.result.status, CaseStatus::FAILED);
   EXPECT_EQ(messages_of(run.result.failures), Lines{"fatal wrong"});
-  EXPECT_EQ(run.result.argument_texts.size(), 1U);
   EXPECT_EQ(body_calls, 0);
+}
+
+TEST(PropertyCaseTest, TheArgumentsOfAStoppedGeneratorAreNotPrinted) {
+  const CaseRun failed = run_wrong([] { fail_fatally("wrong"); });
+  const CaseRun discarded = run_wrong([] { discard_trial(); });
+  const CaseRun skipped = run_wrong(skip);
+  const CaseRun nonfatal = run_wrong([] { fail("wrong"); });
+  EXPECT_EQ(failed.result.argument_texts, Lines{});
+  EXPECT_EQ(discarded.result.argument_texts, Lines{});
+  EXPECT_EQ(skipped.result.argument_texts, Lines{});
+  EXPECT_EQ(nonfatal.result.argument_texts.size(), 1U);
 }
 
 TEST(PropertyCaseTest, AnotherFailureOfAGeneratorDoesNotStopTheCase) {
@@ -266,7 +276,7 @@ TEST(PropertyCaseTest, AnotherFailureOfAGeneratorDoesNotStopTheCase) {
             (Lines{"nonfatal wrong", "nonfatal body"}));
 }
 
-TEST(PropertyCaseTest, AGeneratorKeepsOnlyItsFirstFailure) {
+TEST(PropertyCaseTest, TheGeneratorsKeepTheFirstFailureAndTheFirstFatalOne) {
   const CaseRun two = run_wrong([] {
     fail("first");
     fail("second");
@@ -275,13 +285,21 @@ TEST(PropertyCaseTest, AGeneratorKeepsOnlyItsFirstFailure) {
     for (int count = 0; count < 5000; ++count) {
       fail("wrong");
     }
+    fail_fatally("fatal");
     fail_fatally("last");
+  });
+  const CaseRun fatal_first = run_wrong([] {
+    fail_fatally("first");
+    fail_fatally("second");
   });
   EXPECT_EQ(messages_of(two.result.failures),
             Lines{"nonfatal first\nThe generators reported 1 more failure."});
   EXPECT_EQ(
       messages_of(many.result.failures),
-      Lines{"nonfatal wrong\nThe generators reported 5000 more failures."});
+      (Lines{"nonfatal wrong\nThe generators reported 5000 more failures.",
+             "fatal fatal"}));
+  EXPECT_EQ(messages_of(fatal_first.result.failures),
+            Lines{"fatal first\nThe generators reported 1 more failure."});
   EXPECT_EQ(body_calls, 0);
 }
 

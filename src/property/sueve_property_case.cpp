@@ -21,17 +21,26 @@ namespace sueve::detail {
 
 namespace {
 
-// One wrong generator can fail for each element of a container.
-void keep_first_failure(std::vector<Failure>& failures) {
-  if (failures.size() < 2) {
-    return;
+std::string more_failures_text(std::size_t count) {
+  return count == 1 ? "\nThe generators reported 1 more failure."
+                    : "\nThe generators reported " + std::to_string(count) +
+                          " more failures.";
+}
+
+// One wrong generator can fail for each element of a container. The first fatal
+// failure is the reason that the body is not called.
+std::vector<Failure> first_failures(std::vector<Failure> failures) {
+  std::vector<Failure> kept;
+  for (Failure& failure : failures) {
+    const bool has_fatal = std::ranges::any_of(kept, &Failure::fatal);
+    if (kept.empty() || (failure.fatal && !has_fatal)) {
+      kept.push_back(std::move(failure));
+    }
   }
-  const std::size_t others = failures.size() - 1;
-  failures.resize(1);
-  failures.front().message +=
-      others == 1 ? "\nThe generators reported 1 more failure."
-                  : "\nThe generators reported " + std::to_string(others) +
-                        " more failures.";
+  if (failures.size() > kept.size()) {
+    kept.front().message += more_failures_text(failures.size() - kept.size());
+  }
+  return kept;
 }
 
 class CaseRun {
@@ -69,20 +78,22 @@ class CaseRun {
   bool is_stopped() const { return _discarded || is_skipped(); }
 
   void generate_arguments() {
-    _result.failures = failures_of([this] {
+    _result.failures = first_failures(failures_of([this] {
       run_guarded(
           [this] {
             Source source(_choices);
             _arguments = _function.generate(source);
           },
           "generate()");
-    });
+    }));
     _generated = !std::ranges::any_of(_result.failures, &Failure::fatal);
-    keep_first_failure(_result.failures);
   }
 
+  bool may_use_arguments() const { return _generated && !is_stopped(); }
+
+  // The value of a generator that stopped the case can be incomplete.
   void print_arguments() {
-    if (_arguments == nullptr) {
+    if (!may_use_arguments()) {
       return;
     }
     const TrialScope dropped;
@@ -94,7 +105,7 @@ class CaseRun {
   // The arguments end in the trial, because a destructor can fail too.
   void call_body() {
     std::vector<Failure> failures = failures_of([this] {
-      if (_generated && !is_stopped()) {
+      if (may_use_arguments()) {
         run_guarded([this] { _arguments->call_body(); }, "body()");
       }
       _arguments.reset();
