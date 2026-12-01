@@ -34,6 +34,20 @@ class Pinned {
   return {};
 }
 
+struct ThrowingDestructor {
+  std::optional<int> number;
+  ThrowingDestructor() = default;
+  ThrowingDestructor(const ThrowingDestructor&) = default;
+  ThrowingDestructor& operator=(const ThrowingDestructor&) = default;
+  ~ThrowingDestructor() noexcept(false) { number.reset(); }
+};
+
+[[maybe_unused]] ThrowingDestructor generate(
+    std::type_identity<ThrowingDestructor> /*type*/,
+    sueve::Source& /*source*/) {
+  return {};
+}
+
 class Abstract {
  public:
   Abstract() = default;
@@ -135,6 +149,16 @@ SUEVE_PROPERTY(Parameters, WithoutGenerator, int, Alone) { SUEVE_SUCCEED(); }
 // COMPILE_ERROR THAT_CANNOT_MOVE: that cannot move must be a const&
 #ifdef THAT_CANNOT_MOVE
 SUEVE_PROPERTY(Parameters, ThatCannotMove, Pinned) { SUEVE_SUCCEED(); }
+#endif
+
+// COMPILE_ERROR THROWING_DESTRUCTOR: needs a noexcept destructor
+#ifdef THROWING_DESTRUCTOR
+SUEVE_PROPERTY(Parameters, Throwing, const ThrowingDestructor& value) {}
+#endif
+
+// COMPILE_ERROR THROWING_DESTRUCTOR_VALUE: needs a noexcept destructor
+#ifdef THROWING_DESTRUCTOR_VALUE
+SUEVE_PROPERTY(Parameters, ThrowingValue, ThrowingDestructor value) {}
 #endif
 
 // COMPILE_ERROR DEFAULT_ARGUMENT: default argument

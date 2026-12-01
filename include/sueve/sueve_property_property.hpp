@@ -1,7 +1,6 @@
 #ifndef SUEVE_PROPERTY_PROPERTY_HPP
 #define SUEVE_PROPERTY_PROPERTY_HPP
 
-#include <concepts>
 #include <cstddef>
 #include <memory>
 #include <source_location>
@@ -123,7 +122,13 @@ concept value_or_const_reference =
     one_of<Param, ArgumentType<Param>, const ArgumentType<Param>&>;
 
 template <typename Param>
-concept passable = std::is_reference_v<Param> || std::move_constructible<Param>;
+concept passable =
+    std::is_reference_v<Param> || std::is_convertible_v<Param&&, Param>;
+
+// The class of a case has a virtual destructor, which is noexcept.
+template <typename Param>
+concept safely_destructible =
+    std::is_nothrow_destructible_v<ArgumentType<Param>>;
 
 // The checks come before the types that need them, so that their errors are the
 // only ones.
@@ -138,9 +143,12 @@ void run_property(void (*body)(Params...), const TestCase& property,
                 "a parameter of a property must be a value or a const&");
   if constexpr (has_parameters && has_valid_parameters) {
     static_assert((missing_generator_explained<ArgumentType<Params>>() && ...));
+    static_assert((safely_destructible<Params> && ...),
+                  "the type of a parameter needs a noexcept destructor");
     static_assert((passable<Params> && ...),
                   "a parameter of a type that cannot move must be a const&");
     if constexpr ((arbitrary<ArgumentType<Params>> && ...) &&
+                  (safely_destructible<Params> && ...) &&
                   (passable<Params> && ...)) {
       detail::run_property_cases(TypedPropertyFunction<Params...>(body),
                                  property, parameters);
