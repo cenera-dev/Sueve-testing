@@ -239,6 +239,7 @@ rules() {
   line_rule 'target_compile_options(a /W0)' blocked CMakeLists.txt
   line_rule '  SKIP("later");' blocked
   line_rule '  SUEVE_SKIP ("later");' blocked
+  line_rule '    /w)' blocked CMakeLists.txt
   line_rule 'return {-x, -y, -z, -w} / h /w;' passed
   line_rule 'SKIPPED, skip(1), #pragma once, /W4, nolint' passed
   line_rule 'The text // NOLINT and SKIP("a")' passed docs.md

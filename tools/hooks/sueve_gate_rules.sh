@@ -21,7 +21,8 @@ export GIT_NO_REPLACE_OBJECTS=1
 
 WEAK_LINE='NOLINT|[Pp]ragma[^[:alnum:]]+warning|diagnostic[[:space:]]+ignored|system_header'
 WEAK_LINE="$WEAK_LINE"'|_CRT_SECURE_NO|[/-]wd[0-9]|-Wno-|[/-]external:'
-WEAK_LINE="$WEAK_LINE"'|(^|[^[:alnum:]])[/-]W[0-3]([^[:alnum:]]|$)|(compile_options|FLAGS).*[/-]w([^[:alnum:]]|$)'
+WEAK_LINE="$WEAK_LINE"'|(^|[^[:alnum:]])[/-]W[0-3]([^[:alnum:]]|$)'
+WEAK_LINE="$WEAK_LINE"'|(compile_options|COMPILE_OPTIONS|FLAGS).*[/-]w([^[:alnum:]]|$)|^[[:space:]]*[/-]w[[:space:])]*$'
 WEAK_LINE="$WEAK_LINE"'|SKIP[[:space:]]*\('
 
 # Prints what the user must accept between two commits or trees. Nothing: no reason.

@@ -18,10 +18,9 @@ require JSON::PP;
 my $call = JSON::PP::decode_json($input);
 my $is_powershell = $call->{tool_name} eq 'PowerShell';
 
-my %PREFIX = map { $_ => 1 } qw(env command exec time nohup xargs sudo if then else elif do while until ! export
-  timeout nice);
-my %OPTION_WITH_VALUE = (timeout => qr/^-[ks]$/, nice => qr/^-n$/, env => qr/^-[uC]$/, xargs => qr/^-[nPILsd]$/);
-my %SHELL = map { $_ => 1 } qw(sh bash eval powershell pwsh cmd iex invoke-expression);
+my %PREFIX = map { $_ => 1 } qw(if then else elif do while until ! export);
+my %WRAPPER = map { $_ => 1 } qw(env command exec time nohup xargs sudo timeout nice
+  sh bash eval powershell pwsh cmd iex invoke-expression);
 my %WRITER = map { $_ => 1 } qw(rm mv ln chmod touch truncate tee unlink rmdir del erase rd ren
   remove-item ri move-item mi rename-item rni new-item ni set-content sc add-content ac
   out-file clear-content clc);
@@ -52,14 +51,14 @@ sub without_here_documents {
 sub simple_commands {
   my ($text) = @_;
   my $escape = $is_powershell ? qr/`/ : qr/\\/;
-  my $inner = qr/(?<inner>\((?:[^()]++|(?&inner))*+\))/;
+  my $inner = qr/(?<inner>\((?:[^()'"\\]++|\\.|'[^']*'|"[^"]*"|(?&inner))*+\))/s;
   my $in_quotes = $is_powershell ? qr/[^"`\$]++|`.|""|\$$inner?/s : qr/[^"\\`\$]++|\\.|`[^`]*`|`|\$$inner?/s;
   my (@commands, @words, $word);
   my $add_quoted = sub {
     my ($quoted) = @_;
     $word = ($word // '') . $quoted;
     my @inner;
-    push @inner, $+{inner} while $quoted =~ /(?<!$escape)\$$inner/g;
+    push @inner, $+{inner} // $+{rest} while $quoted =~ /(?<!$escape)\$(?:$inner|(?<rest>\(.*))/gs;
     push @inner, $quoted =~ /(?<!\\)`([^`]*)`/g unless $is_powershell;
     check_text($_) for @inner;
   };
@@ -69,7 +68,8 @@ sub simple_commands {
       if (/\G$escape\n/gc) { }
       elsif (/\G$escape(.)/gcs || /\G'([^']*)'/gc) { $word = ($word // '') . $1 }
       elsif (/\G"((?:$in_quotes)*+)"/gc) { $add_quoted->($1) }
-      elsif (/\G(?<![^\s;&|(])#[^\n]*/gc) { }      elsif (/\G\d?&?>[>|]?(?!&)/gc) { $end_word->(); push @words, '>' }
+      elsif (/\G(?<![^\s;&|(])#[^\n]*/gc) { }
+      elsif (/\G\d?&?>[>|]?(?!&)/gc) { $end_word->(); push @words, '>' }
       elsif (/\G\d?>&\d?/gc) { $end_word->() }
       elsif (/\G(?:[\n;|&(){}]|`)/gc) { $end_word->(); push @commands, [@words]; @words = () }
       elsif (/\G[ \t]+/gc) { $end_word->() }
@@ -108,38 +108,41 @@ sub check_command {
   for my $index (0 .. $#words - 1) {
     check_write($words[$index + 1]) if $words[$index] eq '>';
   }
-  my ($name, $prefix) = ('', '');
+  my $name = '';
   while (@words) {
     my $word = shift @words;
     check_assignment($word);
     if ($is_powershell && $word =~ s/^\$[\w:]+(=|$)//) {
       shift @words if @words && $words[0] =~ /^\+?=$/;
       unshift @words, $word if $word ne '';
-    } elsif ($word =~ /^-/) {
-      shift @words if $word =~ ($OPTION_WITH_VALUE{$prefix} // qr/(?!)/);
-    } elsif ($word !~ /^\w+=/ && !($prefix eq 'timeout' && $word =~ /^[\d.]+[smhd]?$/)) {
-      $name = program($word);
-      last unless $PREFIX{$name};
-      $prefix = $name;
+      next;
     }
+    $name = program($word);
+    last unless $PREFIX{$name} || $word =~ /^\w+=/ || $word =~ /^-/;
   }
-  return check_shell(@words) if $SHELL{$name};
+  return check_each_start(@words) if $WRAPPER{$name};
   return check_git(@words) if $name eq 'git';
   block('installs or removes the hooks')
     if $name eq 'sueve_hooks.sh' && grep { /^(un)?install$/ } @words;
   check_write(@words) if $WRITER{$name} || ($name =~ /^(sed|perl)$/ && grep { /^-\w*i/ } @words);
-  check_write($words[-1]) if $COPIER{$name} && @words && $words[-1] !~ m{\.claude/?$};
+  check_copy(@words) if $COPIER{$name} && @words > 1;
   check_write(map { /^of=(.*)/ } @words) if $name eq 'dd';
 }
 
-sub check_shell {
+sub check_copy {
+  my $target = pop(@_) =~ s{[/\\]+$}{}r;
+  check_write($target) unless $target =~ /\.claude$/;
+  check_write(map { "$target/" . s{.*[/\\]}{}sr } @_);
+}
+
+# The options of these programs differ too much to know which word is the
+# command, so each word can be its start, or a complete script.
+sub check_each_start {
   my @words = @_;
-  while (@words && $words[0] =~ m{^(-|//?c$)}i) {
-    my $option = shift @words;
-    last if $option =~ m{^(-\w*c|-command|//?c)$}i;
-    shift @words if $option =~ /^-(\w*o|ex\w*)$/i;
+  for my $index (0 .. $#words) {
+    check_text($words[$index]) if $words[$index] =~ /\s/;
+    check_command(@words[$index .. $#words]) if $words[$index] !~ /^-/;
   }
-  check_text("@words") if @words;
 }
 
 sub check_git {
