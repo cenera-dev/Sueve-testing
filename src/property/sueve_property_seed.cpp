@@ -28,10 +28,14 @@ std::uint64_t full_name_hash(const TestCase& test_case) {
 
 }  // namespace
 
+std::uint64_t repeat_seed(std::uint64_t run_seed, int repeat_index) {
+  const std::uint64_t sum = run_seed + static_cast<std::uint64_t>(repeat_index);
+  return sum == 0 ? 1 : sum;
+}
+
 std::uint64_t case_stream_seed(const TestCase& test_case,
-                               std::uint64_t run_seed, int repeat_index) {
-  return full_name_hash(test_case) ^
-         (run_seed + static_cast<std::uint64_t>(repeat_index));
+                               std::uint64_t seed_of_repeat) {
+  return full_name_hash(test_case) ^ seed_of_repeat;
 }
 
 }  // namespace sueve::detail

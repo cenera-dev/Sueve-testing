@@ -7,11 +7,14 @@
 
 namespace sueve::detail {
 
-// The hash of the full name, exclusive-or the sum of the run seed and the
-// repeat index. The sum can wrap around. Run seed s + i with repeat index 0
-// gives the seed of run seed s with repeat index i.
+// The run seed whose first repeat is the same as the repeat with this index.
+// The sum can wrap around. A sum of 0 gives 1, because --seed=0 selects a
+// random seed.
+std::uint64_t repeat_seed(std::uint64_t run_seed, int repeat_index);
+
+// The hash of the full name, exclusive-or the seed of the repeat.
 std::uint64_t case_stream_seed(const TestCase& test_case,
-                               std::uint64_t run_seed, int repeat_index);
+                               std::uint64_t seed_of_repeat);
 
 }  // namespace sueve::detail
 
