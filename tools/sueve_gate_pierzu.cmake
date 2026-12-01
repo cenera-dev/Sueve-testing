@@ -32,8 +32,8 @@ function(read_number out json)
 endfunction()
 
 # Each finding that is not Info. Pierzu prints each path from the top folder of
-# git, also for the copy of main, so the folder of the copy is removed. A key has no bracket and no semicolon, which
-# would change the list.
+# git, also for the copy of main, so the folder of the copy is removed. A key
+# has no bracket and no semicolon, which would change the list.
 function(warnings_of json out_keys out_texts)
   read_number(count "${json}" summary findings)
   string(JSON length LENGTH "${json}" findings)
