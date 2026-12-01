@@ -207,13 +207,13 @@ engine_tests.cpp:9: error: Expected equality of these values:
 
 ## Strict mode
 
-A run without a failure can still prove nothing. With `--strict`, the run has a gate.
+A run without a failure can still prove nothing. With `--strict`, the run has a strict gate.
 The gate fails for each of these reasons, and a failed gate changes the exit code 0 to 1:
 
 | Reason | When |
 | --- | --- |
 | `no_match` | The filter matches nothing |
-| `no_tests_ran` | All selected test cases are skipped |
+| `no_tests_ran` | In a repeat, all selected test cases are skipped |
 | `no_checks` | A test case passed without a check |
 | `only_succeed` | A test case passed, and all its checks are `SUCCEED()` |
 | `skip_not_allowed` | A test case is skipped, and the file of allowed skips does not have its full name |
@@ -260,6 +260,7 @@ Each `EXPECT_*`, `ASSERT_*`, `ADD_FAILURE()`, `FAIL()` and `SUCCEED()` counts as
 In a property, each case that ran counts as one check. A discarded case and the checks in a case do not count.
 
 The checks in suite hooks, in a nested run and in the failure events of a reporter do not count.
+The checks in a thread that does not run the test cases also do not count.
 
 ### Allowed skips
 
@@ -300,8 +301,11 @@ Each result has `"checks"` and `"succeeds"`. `succeeds` is the part of `checks` 
 | --- | --- |
 | 0 | No failure. Also for `--help`, `--list-tests` and, without `--strict`, a filter that matches nothing |
 | 1 | One or more failed test cases or run-level failures, in any repeat. Also a failed gate with `--strict` |
-| 2 | Usage error or registration error |
+| 2 | Usage error, registration error or setup error |
 | 3 | The executable has no test cases |
+
+A setup error is an error in the `RunConfig`, or a file that sueve needs before the run and cannot use.
+These files are the baseline, the file of allowed skips and the results file.
 
 ```mermaid
 flowchart TD
@@ -309,7 +313,9 @@ flowchart TD
   help -- yes --> zero_help["0"]
   help -- no --> usage{"Error in a flag<br>or a variable?"}
   usage -- yes --> two_usage["2"]
-  usage -- no --> names{"Registration error?"}
+  usage -- no --> setup{"Setup error?"}
+  setup -- yes --> two_setup["2"]
+  setup -- no --> names{"Registration error?"}
   names -- yes --> two_names["2"]
   names -- no --> none{"No test cases?"}
   none -- yes --> three["3"]

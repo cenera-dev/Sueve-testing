@@ -89,4 +89,5 @@ The real output shows the file path that the compiler gives. This guide shows on
 | Fatal failure | The failure of an `ASSERT_*` or of `FAIL()`. It also stops the current function |
 | Run-level failure | A failure outside a test case, for example in a suite hook |
 | Run | One call of `sueve::run_all()` |
+| Strict gate | The verdict of a run with `--strict`. In the pages for users, "gate" is this verdict. [Work on sueve](development.md) has a different gate: a script |
 | Module | One executable or one shared library |

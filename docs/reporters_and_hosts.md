@@ -126,6 +126,8 @@ It sends `on_warning`, `on_error` or both. It can also send `on_run_level_failur
 A list of the test cases sends no events when it succeeds. An error, or a program without test cases, still sends its event.
 
 No event has the reasons of a failed gate. The exit code of `on_run_end` contains the gate.
+The exit code of `on_iteration_end` contains the reasons of this repeat and of the earlier repeats.
+A failure of the output sink while the gate prints becomes `on_run_level_failure`, after `on_run_end`.
 A run that stops early sends no `on_run_end`, so no event then shows the gate. See [Strict mode](running.md#strict-mode).
 `TestResult::checks` and `TestResult::succeeds` have the [number of checks](running.md#number-of-checks).
 

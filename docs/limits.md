@@ -380,10 +380,11 @@ That check can then fail, although the property passes. Let the runner call the 
 - After a stop by `--fail-fast`, the gate does not judge the remaining test cases and repeats. It then fails, also without a reason.
   This is also true when the last test case of the last repeat failed, so that nothing remained.
 - The gate changes only the result of `run_all()`. A `main()` that does not return this result hides a failed gate.
-- A passing check also writes to the context, with and without `--strict`, so do not use one in another thread. Such a check can give an incorrect count or a data race.
-- A check in the loop of a benchmark takes more time than in older builds without the strict mode. Record such a baseline again.
+- A check in a thread that does not run the test cases does not count. A test case with only such checks has the reason `no_checks`.
+- A check in the loop of a benchmark takes some nanoseconds more than in older builds without the strict mode. Record such a baseline again.
 - A nested run calls some functions of its host before its own context starts. Their checks count for the outer test case.
   They are `Host::file_system()`, `FileSystem::read()`, `Host::output()`, `OutputSink::supports_color()` and `Host::default_location_style()`.
+- A check in `Host::timer()` or `Timer::now_ns()` can count for the test case that runs, for example for a benchmark.
 - A gate that passed does not mean that the run passed: a failed test case is not a reason.
 - A run that stops early with the exit code 2 or 3 keeps that code. Its gate fails without a reason.
 - No flag and no environment variable makes `--strict` the default. Put it in each call.
@@ -394,7 +395,7 @@ That check can then fail, although the property passes. Let the runner call the 
   With two different texts for one file, the results replace the list.
   Equal paths are also an error for a list and for a nested run, although they write no results file.
 - A list checks the path and `strict`, but does not read the file. A nested run reads it.
-- A nested run with `strict` has its own gate. The gate changes only its exit code.
+- A nested run with `strict` has its own gate. Its reasons change only the exit code of the nested run.
 - When sueve cannot read the file, an executable without test cases has the exit code 2, not 3.
 
 ### Crashes
@@ -413,6 +414,7 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 - sueve counts a failure that a reporter causes during a failure event, but sends no event for it.
 - In a nested run, a failure in `on_run_start`, `on_iteration_end` or `on_run_end` gives its exit code 1. The outer context does not receive it.
 - A reporter of a nested run can cause a failure during a failure event, `on_warning` or `on_error`. The outer context also receives it.
+- The outer context also receives a failure that the output sink of a nested run causes while the gate prints.
 - The outer context is the test case, the suite hook or the run that called the nested run.
 
 ## Results file
