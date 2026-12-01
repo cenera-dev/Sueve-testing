@@ -95,12 +95,21 @@ TestResult end_test_case();
 bool attach_bench_result(BenchResult result);
 bool attach_property_result(PropertyResult result);
 
+struct Trial {
+  std::vector<Failure> failures;
+  bool failed = false;
+  bool stopped = false;
+  bool discarded = false;
+};
+
 // While a trial is active, the failures of the test case go to the trial
 // without events, and the trial is the source of has_fatal_failure() and
 // fatal_failure_count(). To report the failures of an ended trial, give them to
 // record_failures(): recorded_fatal_failures() then counts them again.
 //
 // A skip in a trial skips the test case, so stop the trials at is_skipped().
+// The first skip or discard stops a trial: only a failure from before makes it
+// fail. It still collects the later failures.
 //
 // A trial outside a test case or in another trial is not active and changes
 // nothing. A trial that is destroyed before its end() drops its failures.
@@ -114,12 +123,18 @@ class TrialScope {
   TrialScope& operator=(const TrialScope&) = delete;
 
   bool is_active() const;
+  // Both stay the same after end().
+  bool is_discarded() const;
+  bool has_failed() const;
   std::vector<Failure> end();
 
  private:
   ContextState& _state;
-  std::vector<Failure> _failures;
+  Trial _trial;
 };
+
+// False when the current context has no active trial. It then does nothing.
+bool discard_trial();
 
 // Between these calls, a failure outside a test case belongs to the suite
 // scope, not to the run-level list, and goes to on_run_level_failure at once.

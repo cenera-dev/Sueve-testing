@@ -1,5 +1,6 @@
 #include <array>
 #include <cstddef>
+#include <initializer_list>
 #include <optional>
 #include <ranges>
 #include <source_location>
@@ -32,6 +33,7 @@ using sueve::TestResult;
 using sueve::TestStatus;
 using sueve::detail::begin_suite_scope;
 using sueve::detail::begin_test_case;
+using sueve::detail::discard_trial;
 using sueve::detail::EarlierFailures;
 using sueve::detail::end_suite_scope;
 using sueve::detail::end_test_case;
@@ -461,6 +463,69 @@ TEST(TrialScopeTest, AReportedFailureWinsOverASkipInATrial) {
   EXPECT_EQ(result.status, TestStatus::FAILED);
 }
 
+using Step = void (*)();
+
+void skip_trial() { sueve::report_skip(std::source_location{}, "reason"); }
+void discard_current_trial() { discard_trial(); }
+void fail_trial() { fail("text"); }
+
+struct TrialState {
+  bool failed = false;
+  bool discarded = false;
+  std::size_t failures = 99;
+
+  bool operator==(const TrialState&) const = default;
+};
+
+TrialState state_after(std::initializer_list<Step> steps) {
+  const TestedCase tested;
+  TrialScope trial;
+  for (const Step step : steps) {
+    step();
+  }
+  const std::size_t failures = trial.end().size();
+  return {.failed = trial.has_failed(),
+          .discarded = trial.is_discarded(),
+          .failures = failures};
+}
+
+TEST(TrialScopeTest, AFailureMakesATrialFail) {
+  const std::array states{state_after({}), state_after({fail_trial})};
+  EXPECT_EQ(states[0], TrialState{.failures = 0});
+  EXPECT_EQ(states[1], (TrialState{.failed = true, .failures = 1}));
+}
+
+TEST(TrialScopeTest, OnlyAFailureFromBeforeASkipMakesATrialFail) {
+  const std::array states{state_after({skip_trial, fail_trial}),
+                          state_after({fail_trial, skip_trial, fail_trial})};
+  EXPECT_EQ(states[0], TrialState{.failures = 1});
+  EXPECT_EQ(states[1], (TrialState{.failed = true, .failures = 2}));
+}
+
+TEST(TrialScopeTest, OnlyAFailureFromBeforeADiscardMakesATrialFail) {
+  const std::array states{
+      state_after({discard_current_trial}),
+      state_after({discard_current_trial, fail_trial}),
+      state_after({fail_trial, discard_current_trial, fail_trial})};
+  EXPECT_EQ(states[0], (TrialState{.discarded = true, .failures = 0}));
+  EXPECT_EQ(states[1], (TrialState{.discarded = true, .failures = 1}));
+  EXPECT_EQ(states[2],
+            (TrialState{.failed = true, .discarded = true, .failures = 2}));
+}
+
+TEST(TrialScopeTest, OnlyAnActiveTrialCanBeDiscarded) {
+  std::array<bool, 3> discarded{};
+  {
+    const TestedCase tested;
+    discarded[0] = discard_trial();
+    TrialScope trial;
+    discarded[1] = discard_trial();
+    trial.end();
+    discarded[2] = discard_trial();
+  }
+  EXPECT_EQ(discarded, (std::array{false, true, false}));
+}
+
 void expect_no_fatal_failure_in_trial() {
   TrialScope trial;
   EXPECT_NO_FATAL_FAILURE(fail("not fatal"));
@@ -720,6 +785,20 @@ TEST(TrialScopeTest, ANestedRunInATrialCanHaveItsOwnTrials) {
   EXPECT_EQ(inner_events,
             (Lines{"failure chosen", "test_end Inner.Case FAILED"}));
   EXPECT_EQ(ended, Lines{"nonfatal outer"});
+}
+
+bool nested_discard = true;
+
+TEST(TrialScopeTest, ANestedRunCannotDiscardTheOuterTrial) {
+  bool outer_discarded = true;
+  {
+    const TestedCase tested;
+    const TrialScope trial;
+    inner_test_events([] { nested_discard = discard_trial(); });
+    outer_discarded = trial.is_discarded();
+  }
+  EXPECT_FALSE(std::exchange(nested_discard, true));
+  EXPECT_FALSE(outer_discarded);
 }
 
 TEST(TrialScopeTest, TheRunnerGivesTheNextTestCaseItsOwnState) {

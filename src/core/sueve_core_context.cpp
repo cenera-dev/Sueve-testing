@@ -30,7 +30,7 @@ struct ActiveTest {
   std::span<Reporter* const> reporters;
   TestResult result;
   bool skipped = false;
-  std::vector<Failure>* trial_failures = nullptr;
+  Trial* trial = nullptr;
 };
 
 struct SuiteScope {
@@ -75,8 +75,8 @@ std::span<const Failure> current_failures(const ContextState& state) {
   if (!in_test_case(state) && state.suite.active) {
     return state.suite.failures;
   }
-  if (state.active.trial_failures != nullptr) {
-    return *state.active.trial_failures;
+  if (state.active.trial != nullptr) {
+    return state.active.trial->failures;
   }
   return state.active.result.failures;
 }
@@ -154,12 +154,17 @@ void record_suite_failure(ContextState& state, Failure failure) {
   send_run_level_failure(state, state.suite.reporters, notified);
 }
 
+void record_trial_failure(detail::Trial& trial, Failure failure) {
+  trial.failed = trial.failed || !trial.stopped;
+  trial.failures.push_back(std::move(failure));
+}
+
 void record_failure(ContextState& state, Failure failure) {
   if (failure.fatal) {
     ++state.recorded_fatal_failures;
   }
-  if (state.active.trial_failures != nullptr) {
-    state.active.trial_failures->push_back(std::move(failure));
+  if (state.active.trial != nullptr) {
+    record_trial_failure(*state.active.trial, std::move(failure));
     return;
   }
   if (in_test_case(state)) {
@@ -219,6 +224,9 @@ void report_skip(const std::source_location& location, std::string reason) {
   }
   if (state.active.skipped) {
     return;
+  }
+  if (state.active.trial != nullptr) {
+    state.active.trial->stopped = true;
   }
   state.active.result.skip_file = detail::kept_file_name(location.file_name());
   state.active.skipped = true;
@@ -329,22 +337,34 @@ void record_failures(std::span<const Failure> failures) {
 }
 
 TrialScope::TrialScope() : _state(context_state()) {
-  if (in_test_case(_state) && _state.active.trial_failures == nullptr) {
-    _state.active.trial_failures = &_failures;
+  if (in_test_case(_state) && _state.active.trial == nullptr) {
+    _state.active.trial = &_trial;
   }
 }
 
 TrialScope::~TrialScope() { end(); }
 
-bool TrialScope::is_active() const {
-  return _state.active.trial_failures == &_failures;
-}
+bool TrialScope::is_active() const { return _state.active.trial == &_trial; }
+
+bool TrialScope::is_discarded() const { return _trial.discarded; }
+
+bool TrialScope::has_failed() const { return _trial.failed; }
 
 std::vector<Failure> TrialScope::end() {
   if (is_active()) {
-    _state.active.trial_failures = nullptr;
+    _state.active.trial = nullptr;
   }
-  return std::exchange(_failures, {});
+  return std::exchange(_trial.failures, {});
+}
+
+bool discard_trial() {
+  Trial* const trial = context_state().active.trial;
+  if (trial == nullptr) {
+    return false;
+  }
+  trial->stopped = true;
+  trial->discarded = true;
+  return true;
 }
 
 bool is_skipped() { return context_state().active.skipped; }
