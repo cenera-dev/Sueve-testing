@@ -247,13 +247,19 @@ TEST(BenchBaselineRunTest, EachRepeatIsCompared) {
   EXPECT_EQ(result.results[1].verdict, BenchVerdict::REGRESSION);
 }
 
+void measure_and_fail() {
+  measure_100_ns();
+  must_not_run();
+}
+
 TEST(BenchBaselineRunTest, ABenchmarkThatFailsIsNotCompared) {
   MemoryHost host;
   host.files().set_file(BASELINE_PATH, results_with(50));
-  const Run result =
-      run_on(host, {benchmark("1", must_not_run)}, with_baseline());
+  const Run result = run_on(host, {benchmark("1", measure_and_fail)},
+                            with_baseline({.results_path = RESULTS_PATH}));
   EXPECT_EQ(result.exit_code, 1);
   EXPECT_TRUE(result.results.empty());
+  expect_json(host.files().file(RESULTS_PATH), "'payload':null");
 }
 
 TEST(BenchBaselineRunTest, TheResultsFileHasTheComparison) {
