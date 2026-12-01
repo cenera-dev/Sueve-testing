@@ -63,6 +63,12 @@ check_process(bench_list PROBE sueve_process_benchmark EXIT 0
   ARGUMENTS --bench --list-tests)
 check_process(bench_with_value PROBE sueve_process_benchmark EXIT 2
   CONTAINS "--bench takes no value" LACKS "[ RUN      ]" ARGUMENTS --bench=1)
+check_process(bench_samples_without_bench PROBE sueve_process_benchmark EXIT 2
+  CONTAINS "sueve: error: --bench-samples needs --bench\n" LACKS "[ RUN      ]"
+  ARGUMENTS --bench-samples=7)
+check_process(bench_time_without_bench PROBE sueve_process_benchmark EXIT 2
+  CONTAINS "sueve: error: --bench-time needs --bench\n" LACKS "[ RUN      ]"
+  ARGUMENTS --bench-time=1)
 check_process(no_benchmarks PROBE sueve_process_passing EXIT 3
   CONTAINS "No benchmarks registered." LACKS "[ RUN      ]" ARGUMENTS --bench)
 

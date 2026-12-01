@@ -373,34 +373,72 @@ TEST(CliTest, RepeatRefusesOtherValues) {
   EXPECT_TRUE(is_refused("--repeat=many"));
 }
 
+RunConfig accepted_bench_config(const char* argument) {
+  return accepted_config({"--bench", argument});
+}
+
+bool is_refused_with_bench(const char* argument) {
+  return is_usage_error(parse({"--bench", argument}));
+}
+
 TEST(CliTest, BenchSamplesSetsOnlyBenchSamples) {
-  expect_config(accepted_config({"--bench-samples=7"}), {.bench_samples = 7});
+  expect_config(accepted_bench_config("--bench-samples=7"),
+                {.bench = true, .bench_samples = 7});
 }
 
 TEST(CliTest, BenchTimeSetsOnlyBenchTime) {
-  expect_config(accepted_config({"--bench-time=7"}), {.bench_time_ms = 7});
+  expect_config(accepted_bench_config("--bench-time=7"),
+                {.bench = true, .bench_time_ms = 7});
 }
 
 TEST(CliTest, BenchSamplesAcceptsIntegersOfFiveOrMore) {
-  EXPECT_EQ(accepted_config({"--bench-samples=5"}).bench_samples, 5);
-  EXPECT_EQ(accepted_config({"--bench-samples=2147483647"}).bench_samples,
+  EXPECT_EQ(accepted_bench_config("--bench-samples=5").bench_samples, 5);
+  EXPECT_EQ(accepted_bench_config("--bench-samples=2147483647").bench_samples,
             INT32_MAX);
-  EXPECT_TRUE(is_refused("--bench-samples=4"));
-  EXPECT_TRUE(is_refused("--bench-samples=-5"));
-  EXPECT_TRUE(is_refused("--bench-samples="));
-  EXPECT_TRUE(is_refused("--bench-samples=5x"));
-  EXPECT_TRUE(is_refused("--bench-samples=2147483648"));
+  EXPECT_TRUE(is_refused_with_bench("--bench-samples=4"));
+  EXPECT_TRUE(is_refused_with_bench("--bench-samples=-5"));
+  EXPECT_TRUE(is_refused_with_bench("--bench-samples="));
+  EXPECT_TRUE(is_refused_with_bench("--bench-samples=5x"));
+  EXPECT_TRUE(is_refused_with_bench("--bench-samples=2147483648"));
 }
 
 TEST(CliTest, BenchTimeAcceptsIntegersOfOneOrMore) {
-  EXPECT_EQ(accepted_config({"--bench-time=1"}).bench_time_ms, 1);
-  EXPECT_EQ(accepted_config({"--bench-time=2147483647"}).bench_time_ms,
+  EXPECT_EQ(accepted_bench_config("--bench-time=1").bench_time_ms, 1);
+  EXPECT_EQ(accepted_bench_config("--bench-time=2147483647").bench_time_ms,
             INT32_MAX);
-  EXPECT_TRUE(is_refused("--bench-time=0"));
-  EXPECT_TRUE(is_refused("--bench-time=-1"));
-  EXPECT_TRUE(is_refused("--bench-time="));
-  EXPECT_TRUE(is_refused("--bench-time=1.5"));
-  EXPECT_TRUE(is_refused("--bench-time=2147483648"));
+  EXPECT_TRUE(is_refused_with_bench("--bench-time=0"));
+  EXPECT_TRUE(is_refused_with_bench("--bench-time=-1"));
+  EXPECT_TRUE(is_refused_with_bench("--bench-time="));
+  EXPECT_TRUE(is_refused_with_bench("--bench-time=1.5"));
+  EXPECT_TRUE(is_refused_with_bench("--bench-time=2147483648"));
+}
+
+TEST(CliTest, AFlagOfTheMeasurementNeedsBench) {
+  EXPECT_EQ(usage_error({"--bench-samples=7"}),
+            "--bench-samples needs --bench");
+  EXPECT_EQ(usage_error({"--bench-time=7"}), "--bench-time needs --bench");
+  EXPECT_EQ(usage_error({"--bench-time=7", "--bench-samples=7"}),
+            "--bench-samples needs --bench");
+}
+
+TEST(CliTest, ADefaultValueOfAFlagOfTheMeasurementAlsoNeedsBench) {
+  EXPECT_EQ(usage_error({"--bench-samples=30"}),
+            "--bench-samples needs --bench");
+  EXPECT_EQ(usage_error({"--list-tests", "--bench-time=10"}),
+            "--bench-time needs --bench");
+}
+
+TEST(CliTest, BenchCanComeAfterTheFlagsOfTheMeasurement) {
+  expect_config(
+      accepted_config({"--bench-samples=7", "--bench-time=8", "--bench"}),
+      {.bench = true, .bench_samples = 7, .bench_time_ms = 8});
+}
+
+TEST(CliTest, AMissingFlagIsTheLastErrorAndHelpWins) {
+  EXPECT_EQ(usage_error({"--bench-samples=7", "--seed=x"}),
+            "invalid value 'x' for --seed: "
+            "expected an unsigned 64-bit integer");
+  EXPECT_TRUE(is_help(parse({"--bench-samples=7", "--help"})));
 }
 
 TEST(CliTest, AnErrorOfABenchFlagTellsTheExpectedValue) {
@@ -649,6 +687,26 @@ TEST(CliTest, UsageListsAllFlags) {
   EXPECT_TRUE(usage_lists("--bench-samples=N"));
   EXPECT_TRUE(usage_lists("--bench-time=MS"));
   EXPECT_TRUE(usage_lists("--help"));
+}
+
+std::string_view usage_entry(const std::string& name) {
+  const std::string_view usage = usage_text();
+  const std::size_t start = usage.find("\n  " + name + " ");
+  if (start == std::string_view::npos) {
+    return {};
+  }
+  const std::size_t end = usage.find("\n  --", start + 1);
+  return usage.substr(start, end == std::string_view::npos ? end : end - start);
+}
+
+bool usage_says(const std::string& name, std::string_view text) {
+  return usage_entry(name).find(text) != std::string_view::npos;
+}
+
+TEST(CliTest, UsageSaysThatTheFlagsOfTheMeasurementNeedBench) {
+  EXPECT_TRUE(usage_says("--bench-samples=N", " Needs --bench."));
+  EXPECT_TRUE(usage_says("--bench-time=MS", " Needs --bench."));
+  EXPECT_FALSE(usage_says("--results=FILE", "Needs"));
 }
 
 TEST(CliTest, UsageListsTheFlagOfTheResults) {

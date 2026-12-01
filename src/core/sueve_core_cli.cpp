@@ -11,6 +11,7 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 #include "core/sueve_core_filter.hpp"
 #include "core/sueve_core_run_minimums.hpp"
@@ -41,8 +42,10 @@ constexpr std::string_view USAGE =
     "  --bench                  Measure the benchmarks and run no other test "
     "cases.\n"
     "  --bench-samples=N        Take N samples of each benchmark (N >= 5).\n"
+    "                           Needs --bench.\n"
     "  --bench-time=MS          Measure each sample for about MS ms (MS >= "
     "1).\n"
+    "                           Needs --bench.\n"
     "  --results=FILE           Write the results to FILE in the JSON format.\n"
     "  --help                   Print this usage.\n"
     "\n"
@@ -221,6 +224,27 @@ constexpr const Flag* find_flag(const std::array<Flag, Count>& flags,
   return found == flags.end() ? nullptr : &*found;
 }
 
+struct Requirement {
+  std::string_view flag;
+  std::string_view needed;
+};
+
+constexpr std::array REQUIREMENTS{
+    Requirement{.flag = "--bench-samples", .needed = "--bench"},
+    Requirement{.flag = "--bench-time", .needed = "--bench"},
+};
+
+constexpr bool is_flag(std::string_view name) {
+  return find_flag(SWITCH_FLAGS, name) != nullptr ||
+         find_flag(VALUE_FLAGS, name) != nullptr;
+}
+
+static_assert(std::ranges::all_of(REQUIREMENTS,
+                                  [](const Requirement& requirement) {
+                                    return is_flag(requirement.flag) &&
+                                           is_flag(requirement.needed);
+                                  }));
+
 struct EnvironmentVariable {
   std::string_view name;
   std::string Environment::* value;
@@ -280,6 +304,7 @@ class Parser {
   }
 
   CliResult finish() {
+    check_requirements();
     if (_help_requested) {
       _result.status = InitStatus::HELP_SHOWN;
       _result.error.clear();
@@ -301,10 +326,12 @@ class Parser {
       if (accepts_switch(argument)) {
         _result.config.*flag->member = true;
       }
+      _used_flags.push_back(flag->name);
       return true;
     }
     if (const ValueFlag* flag = find_flag(VALUE_FLAGS, argument.name)) {
       apply_value(*flag, argument);
+      _used_flags.push_back(flag->name);
       return true;
     }
     return false;
@@ -346,7 +373,21 @@ class Parser {
     }
   }
 
+  bool is_used(std::string_view flag) const {
+    return std::ranges::find(_used_flags, flag) != _used_flags.end();
+  }
+
+  void check_requirements() {
+    for (const Requirement& requirement : REQUIREMENTS) {
+      if (is_used(requirement.flag) && !is_used(requirement.needed)) {
+        report_error(std::string(requirement.flag) + " needs " +
+                     std::string(requirement.needed));
+      }
+    }
+  }
+
   ExtraArgs _extra;
+  std::vector<std::string_view> _used_flags;
   CliResult _result;
   bool _help_requested = false;
 };
