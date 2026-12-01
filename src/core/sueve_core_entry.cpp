@@ -29,6 +29,7 @@
 #include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_core_test_case.hpp"
 #include "sueve/sueve_host.hpp"
+#include "sueve/sueve_unit_compare.hpp"
 
 namespace sueve {
 
@@ -115,13 +116,19 @@ detail::ConsoleReporter make_console_reporter(const RunConfig& config,
           seed_note(config)};
 }
 
+// With fast math, std::max() can give another number for NaN.
+double raised_threshold(const double& threshold) {
+  return detail::is_nan(threshold)
+             ? threshold
+             : std::max(threshold, detail::MIN_BENCH_THRESHOLD);
+}
+
 RunConfig raised_to_minimums(RunConfig config) {
   config.bench_samples =
       std::max(config.bench_samples, detail::MIN_BENCH_SAMPLES);
   config.bench_time_ms =
       std::max(config.bench_time_ms, detail::MIN_BENCH_TIME_MS);
-  config.bench_threshold =
-      std::max(config.bench_threshold, detail::MIN_BENCH_THRESHOLD);
+  config.bench_threshold = raised_threshold(config.bench_threshold);
   return config;
 }
 
