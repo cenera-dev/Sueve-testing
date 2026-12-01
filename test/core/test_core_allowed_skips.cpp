@@ -81,7 +81,6 @@ void skip_and_count() {
   skip();
 }
 
-// A.Skips and A.Passes.
 Run run_on(MemoryHost& host, const RunConfig& config,
            RunPlace place = RunPlace::OUTERMOST) {
   const sueve_test::EmptyRegistry registry;
@@ -109,6 +108,15 @@ int exit_code_with_list(const std::string& text) {
 
 TEST(AllowedSkipsRunTest, ASkipInTheFilePasses) {
   EXPECT_EQ(exit_code_with_list("A.Skips\n"), 0);
+}
+
+TEST(AllowedSkipsRunTest, ARunWithOnlyAllowedSkipsRanNothing) {
+  MemoryHost host;
+  host.files().set_file(SKIPS_PATH, "A.Skips");
+  const Run result = run_on(host, with_skips({.filter = "A.Skips"}));
+  EXPECT_EQ(result.exit_code, 1);
+  EXPECT_TRUE(host.text().ends_with("\n\ngate: no_tests_ran\n GATE FAILED\n"))
+      << host.text();
 }
 
 TEST(AllowedSkipsRunTest, ASkipThatIsNotInTheFileFails) {
