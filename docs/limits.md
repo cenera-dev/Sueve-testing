@@ -394,6 +394,7 @@ See also [Reporters and hosts](reporters_and_hosts.md).
   When only a part of the first write succeeds, the file can be empty or damaged.
 - A file system can report a failure in the second write. The exit code 0 then becomes 1, but the file has the code 0.
 - A file system must not call `run_all()`.
+- An error message has the bytes of the path. On Windows, a path that is not ASCII can give text that is not UTF-8.
 
 ## Files
 
