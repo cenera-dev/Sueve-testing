@@ -24,4 +24,5 @@ sueve_add_process_cases(
     test_process_exit_codes.cmake
     test_process_property.cmake
     test_process_results.cmake
+    test_process_strict.cmake
 )

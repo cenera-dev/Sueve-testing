@@ -93,6 +93,56 @@ TEST(StrictTest, TheWarningOfANoMatchIsTheOnlyEvent) {
             Lines{"warning No tests matched the filter 'None.*'."});
 }
 
+std::string console_of(const Tests& tests, const RunConfig& config) {
+  MemoryHost host;
+  run_on(host, tests, config);
+  return host.text();
+}
+
+TEST(StrictConsoleTest, TheGateComesAfterTheSummaryOneTime) {
+  const std::string text =
+      console_of(one_test(do_nothing), {.repeat = 2, .strict = true});
+  EXPECT_TRUE(
+      text.ends_with("ran. (0 ms total)\n[  PASSED  ] 1 test.\n"
+                     "\ngate: no_checks: A.1\n GATE FAILED\n"))
+      << text;
+  EXPECT_EQ(text.find("GATE FAILED"), text.rfind("GATE FAILED")) << text;
+}
+
+TEST(StrictConsoleTest, AGoodRunAndAUsualRunHaveNoGate) {
+  EXPECT_TRUE(console_of(one_test(check), {.strict = true})
+                  .ends_with("[  PASSED  ] 1 test.\n"));
+  EXPECT_TRUE(
+      console_of(one_test(do_nothing), {}).ends_with("[  PASSED  ] 1 test.\n"));
+}
+
+TEST(StrictConsoleTest, TheGateUsesTheColorOfTheRun) {
+  EXPECT_TRUE(console_of(one_test(do_nothing),
+                         {.color = sueve::ColorMode::ALWAYS, .strict = true})
+                  .ends_with("\x1b[31m GATE FAILED\x1b[0m\n"));
+}
+
+TEST(StrictConsoleTest, TheGateComesAfterTheMessageOfAnEarlyStop) {
+  EXPECT_EQ(console_of(one_test(check), {.filter = "None.*", .strict = true}),
+            "No tests matched the filter 'None.*'.\n"
+            "\ngate: no_match\n GATE FAILED\n");
+  EXPECT_EQ(console_of({}, {.strict = true}),
+            "No tests registered. Check that the test sources are linked into "
+            "this executable.\n\n GATE FAILED\n");
+  EXPECT_EQ(console_of(one_test(check), {.results_path = "", .strict = true}),
+            "The path of the results file is empty.\n\n GATE FAILED\n");
+}
+
+TEST(StrictConsoleTest, AListHasNoGate) {
+  EXPECT_EQ(
+      console_of(one_test(do_nothing), {.list_tests = true, .strict = true}),
+      "A.1\n");
+  EXPECT_EQ(
+      console_of(one_test(do_nothing),
+                 {.filter = "None.*", .list_tests = true, .strict = true}),
+      "");
+}
+
 bool in_nested_run = false;
 
 TEST(StrictTarget, HasNoCheckInANestedRun) {

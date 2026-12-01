@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/sueve_core_console_reporter.hpp"
+#include "core/sueve_core_gate.hpp"
 #include "core/test_core_fake_host.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_run_config.hpp"
@@ -24,6 +25,8 @@ using sueve::TestCase;
 using sueve::TestResult;
 using sueve::TestStatus;
 using sueve::detail::ConsoleReporter;
+using sueve::detail::GateReasonKind;
+using sueve::detail::GateResult;
 using sueve::detail::resolve_location_style;
 using sueve::detail::use_color;
 
@@ -912,6 +915,78 @@ TEST(ConsoleFlushTest, AtTheEndOfEachIteration) {
   console.reporter().on_iteration_end(1, sample_summary());
   EXPECT_TRUE(console.has_flushed_text());
   console.reporter().on_iteration_end(2, {});
+  EXPECT_TRUE(console.has_flushed_text());
+}
+
+GateResult failed_gate(std::size_t reason_count) {
+  GateResult gate;
+  for (std::size_t index = 1; index <= reason_count; ++index) {
+    gate.reasons.push_back({.kind = GateReasonKind::NO_CHECKS,
+                            .suite = "S",
+                            .name = std::to_string(index)});
+  }
+  return gate;
+}
+
+std::string gate_text(const GateResult& gate, bool color = false) {
+  Console console(color);
+  console.reporter().write_gate(gate);
+  return console.text();
+}
+
+TEST(ConsoleGateTest, AGateThatPassedGivesNoText) {
+  EXPECT_EQ(gate_text({.passed = true}, true), "");
+}
+
+TEST(ConsoleGateTest, EachReasonHasALine) {
+  const GateResult gate{
+      .reasons = {
+          {.kind = GateReasonKind::NO_CHECKS, .suite = "S", .name = "N"},
+          {.kind = GateReasonKind::SKIP_NOT_ALLOWED,
+           .suite = "Other",
+           .name = "Test"},
+          {.kind = GateReasonKind::NO_TESTS_RAN}}};
+  EXPECT_EQ(gate_text(gate),
+            "\n"
+            "gate: no_checks: S.N\n"
+            "gate: skip_not_allowed: Other.Test\n"
+            "gate: no_tests_ran\n"
+            " GATE FAILED\n");
+}
+
+TEST(ConsoleGateTest, AFailedGateCanHaveNoReason) {
+  EXPECT_EQ(gate_text({}), "\n GATE FAILED\n");
+}
+
+TEST(ConsoleGateTest, TenReasonsHaveALine) {
+  const std::string text = gate_text(failed_gate(10));
+  EXPECT_TRUE(text.starts_with("\ngate: no_checks: S.1\n")) << text;
+  EXPECT_TRUE(text.ends_with("\ngate: no_checks: S.10\n GATE FAILED\n"))
+      << text;
+}
+
+TEST(ConsoleGateTest, MoreThanTenReasonsGiveTheirNumber) {
+  EXPECT_TRUE(gate_text(failed_gate(11))
+                  .ends_with("\ngate: no_checks: S.10\n... and 1 more.\n GATE "
+                             "FAILED\n"));
+  EXPECT_TRUE(
+      gate_text(failed_gate(123))
+          .ends_with("\ngate: no_checks: S.10\n... and 113 more.\n GATE "
+                     "FAILED\n"));
+}
+
+TEST(ConsoleGateTest, EachLineIsRed) {
+  EXPECT_EQ(gate_text(failed_gate(1), true),
+            "\n\x1b[31mgate: no_checks: S.1\x1b[0m\n"
+            "\x1b[31m GATE FAILED\x1b[0m\n");
+  EXPECT_TRUE(gate_text(failed_gate(11), true)
+                  .ends_with("\n\x1b[31m... and 1 more.\x1b[0m\n"
+                             "\x1b[31m GATE FAILED\x1b[0m\n"));
+}
+
+TEST(ConsoleFlushTest, AfterTheGate) {
+  Console console(false);
+  console.reporter().write_gate(failed_gate(1));
   EXPECT_TRUE(console.has_flushed_text());
 }
 

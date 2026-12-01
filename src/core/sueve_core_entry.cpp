@@ -298,6 +298,9 @@ int run_and_write_results(const RunConfig& config, Host& host,
           : stop_at_setup_errors(tests, {.config = raised, .host = host},
                                  reporters, setup.errors);
   const std::optional<GateResult> gate_result = result_of(gate.get());
+  if (gate_result.has_value()) {
+    console.write_gate(*gate_result);
+  }
   const std::optional<std::string> error =
       results.finish(exit_code, gate_result);
   const bool failed =

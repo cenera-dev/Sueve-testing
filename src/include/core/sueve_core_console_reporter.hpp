@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/sueve_core_gate.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_host.hpp"
@@ -47,6 +48,10 @@ class ConsoleReporter final : public Reporter {
   void on_iteration_end(int iteration, const RunSummary& summary) override;
   void on_warning(std::string_view text) override;
   void on_error(std::string_view text) override;
+
+  // No event has the gate. Call it after the run. A gate that passed gives no
+  // text.
+  void write_gate(const GateResult& gate);
 
  private:
   void write(std::string_view text);
