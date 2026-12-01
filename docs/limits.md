@@ -332,6 +332,8 @@ That check can then fail, although the property passes. Let the runner call the 
 - A volatile object of a class type uses only a `print_to()` or `operator<<` that accepts a volatile object.
 - A volatile enumeration or pointer does not use a `print_to()` that takes `const T&`.
 - A volatile object without its own rule prints `<unprintable object>`. Also a volatile member pointer does.
+- With libc++, a `long double` prints as a `double`. When it has more bits, it can print rounded or as `inf`.
+- With libc++, the elements of a constant `std::vector<bool>` can print as `1` and `0`.
 
 ### Text after a check
 
@@ -527,4 +529,7 @@ These limits apply to `StdFileSystem`.
 ## Other platforms
 
 - sueve cannot see a terminal there, so `auto` turns colour off.
+- With the Android NDK, sueve and its tests compile and link. The tests did not run on a device.
+- Two tests of the value printer fail with the NDK on a platform with a `long double` of 128 bits. See [Value printing](#value-printing).
+- The test of the number locale uses a C locale with a decimal comma only when the platform has one.
 - For Clang, ARM64, 32-bit platforms and macOS, see [Supported compilers](configuration.md#supported-compilers).

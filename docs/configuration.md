@@ -57,10 +57,11 @@ All names that start with `SUEVE_` or `sueve_` belong to sueve. Do not use names
 | --- | --- |
 | MSVC 19.5x (Visual Studio 2026), Windows x64 | Tested |
 | GCC 13.3, Linux x64 | Tested |
-| Clang and clang-cl | Never built |
+| Clang of the Android NDK 27 and 29, `arm64-v8a` and `armeabi-v7a` | Compiles and links, not tested on a device |
+| Other Clang and clang-cl | Never built |
 | Other versions of MSVC and GCC | Not tested |
-| 32-bit platforms | Not tested |
-| ARM64 | Not tested |
+| Other 32-bit platforms | Not tested |
+| Other ARM64 platforms | Not tested |
 | macOS | Not tested |
 
 - sueve needs CMake 3.24 or later. The presets of sueve need CMake 4.2 or later.
