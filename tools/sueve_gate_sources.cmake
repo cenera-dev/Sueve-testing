@@ -77,6 +77,9 @@ function(load_built_sources build_failures config out)
   set(${out} "${sources}" PARENT_SCOPE)
 endfunction()
 
+# These belong to an option of cl, and clang would not compile the file.
+set(CL_ONLY_DEFINITIONS "^SUEVE_TEST_IS_(PERMISSIVE|TRADITIONAL)$")
+
 # A source of another platform or option is not built here. It gets the
 # definitions of a source in its folder.
 function(definitions_of source out)
@@ -91,5 +94,6 @@ function(definitions_of source out)
     endforeach()
     list(REMOVE_DUPLICATES definitions)
   endif()
+  list(FILTER definitions EXCLUDE REGEX "${CL_ONLY_DEFINITIONS}")
   set(${out} "${definitions}" PARENT_SCOPE)
 endfunction()

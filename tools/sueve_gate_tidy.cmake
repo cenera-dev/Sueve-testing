@@ -20,19 +20,16 @@ function(clang_tidy_log root source out)
 endfunction()
 
 # One clang-tidy process for each source. A pipeline of CMake runs its stages
-# at the same time, and each stage keeps its output in a file of its own.
+# at the same time, and each stage keeps its output in a file of its own. The
+# root selects the headers only: a new source has no file in main.
 function(run_clang_tidy root sources)
   set(stages "")
   foreach(source IN LISTS sources)
     clang_tidy_log("${root}" "${source}" log)
     definitions_of("${source}" definitions)
     string(REPLACE ";" "\\;" definitions "${definitions}")
-    set(file "${root}/${source}")
-    if(source MATCHES "${GENERATED_REGEX}")
-      set(file "${GATE_ROOT}/${source}")
-    endif()
     list(APPEND stages COMMAND "${CMAKE_COMMAND}"
-      "-DCLANG_TIDY=${clang_tidy}" "-DROOT=${root}" "-DFILE=${file}"
+      "-DCLANG_TIDY=${clang_tidy}" "-DROOT=${root}" "-DFILE=${GATE_ROOT}/${source}"
       "-DDEFINITIONS=${definitions}" "-DCONFIG_FILE=${GATE_ROOT}/.clang-tidy"
       "-DLOG=${log}" "-DSECONDS=${CLANG_TIDY_TIMEOUT_SECONDS}"
       -P "${GATE_ROOT}/tools/sueve_gate_tidy_file.cmake")
@@ -68,6 +65,7 @@ endfunction()
 # A list of "<path from the root>:<line>:<column>: error: <text>".
 function(diagnostics_of root output out)
   string(REPLACE "${root}/" "" output "${output}")
+  string(REPLACE "${GATE_ROOT}/" "" output "${output}")
   string(REPLACE "[" "(" output "${output}")
   string(REPLACE "]" ")" output "${output}")
   string(REPLACE ";" "," output "${output}")
@@ -82,7 +80,8 @@ function(without_numbers diagnostics out)
 endfunction()
 
 # A file that did not change can have an old warning, and the source of another
-# header can include it. Only then, clang-tidy also checks the source of main.
+# header can include it. Only then, clang-tidy also checks the source with the
+# headers of main.
 function(diagnostics_of_main source out)
   clang_tidy_log("${GATE_MAIN_DIR}" "${source}" log)
   if(NOT EXISTS "${log}.exit")
@@ -125,23 +124,43 @@ function(check_source source changed_files)
   endforeach()
 endfunction()
 
-# An #include in an inactive branch does not count: clang must have read it.
-function(check_headers_were_read headers sources)
-  set(all_includes "")
+function(was_header_read header sources out)
+  set(${out} FALSE PARENT_SCOPE)
   foreach(source IN LISTS sources)
     clang_tidy_result("${GATE_ROOT}" "${source}" exit_code output includes)
-    string(APPEND all_includes "${includes}\n")
-  endforeach()
-  foreach(header IN LISTS headers)
-    count_check()
-    if(NOT header MATCHES "${FILTERED_HEADER_REGEX}")
-      report_check_failure("${header}" "it is not in a folder of HeaderFilterRegex")
-    endif()
-    contains("${all_includes}" "${GATE_ROOT}/${header}\n" was_read)
-    if(NOT was_read)
-      report_check_failure("${header}" "clang-tidy did not read this header")
+    contains("${includes}" "${GATE_ROOT}/${header}\n" was_read)
+    if(was_read)
+      set(${out} TRUE PARENT_SCOPE)
+      return()
     endif()
   endforeach()
+endfunction()
+
+# An #include in an inactive branch does not count: clang must have read it.
+# Until then, each other source that includes the header has its turn.
+function(read_header header sources all_sources out)
+  was_header_read("${header}" "${sources}" was_read)
+  sort_by_size("${all_sources}" candidates)
+  while(NOT was_read AND candidates)
+    list(POP_FRONT candidates source)
+    all_included_files("${source}" included)
+    if(header IN_LIST included AND NOT source IN_LIST sources)
+      run_clang_tidy("${GATE_ROOT}" "${source}")
+      list(APPEND sources "${source}")
+      was_header_read("${header}" "${source}" was_read)
+    endif()
+  endwhile()
+  if(NOT was_read)
+    report_check_failure("${header}" "clang-tidy did not read this header")
+  endif()
+  set(${out} "${sources}" PARENT_SCOPE)
+endfunction()
+
+function(check_header_folder header)
+  count_check()
+  if(NOT header MATCHES "${FILTERED_HEADER_REGEX}")
+    report_check_failure("${header}" "it is not in a folder of HeaderFilterRegex")
+  endif()
 endfunction()
 
 # The gate does not look at these files, so a target must not compile them.
@@ -191,8 +210,11 @@ list(FILTER sources EXCLUDE REGEX "${GATE_HEADER_REGEX}")
 cover_headers("${sources}" "${headers}" "${built_sources}" sources)
 run_clang_tidy_in_groups("${CANARY};${sources}")
 check_canary()
+foreach(header IN LISTS headers)
+  check_header_folder("${header}")
+  read_header("${header}" "${sources}" "${built_sources}" sources)
+endforeach()
 foreach(source IN LISTS sources)
   check_source("${source}" "${changed_files}")
 endforeach()
-check_headers_were_read("${headers}" "${sources}")
 finish_checks(sueve_gate_tidy)
