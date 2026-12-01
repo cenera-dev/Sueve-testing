@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "core/sueve_core_context_impl.hpp"
-#include "core/sueve_core_filter.hpp"
 #include "core/sueve_core_runner.hpp"
 #include "core/test_core_event_recorder.hpp"
 #include "core/test_core_fake_host.hpp"
@@ -31,7 +30,6 @@
 namespace {
 
 using sueve::Failure;
-using sueve::PropertyArgument;
 using sueve::PropertyResult;
 using sueve::RunConfig;
 using sueve::Source;
@@ -64,7 +62,6 @@ void run_current_body() {
                               "std::uint64_t value");
 }
 
-// Each result of the test case, and all events.
 class Recorder final : public sueve::Reporter {
  public:
   void on_test_end(const TestResult& result) override {
