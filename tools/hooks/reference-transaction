@@ -33,9 +33,7 @@ require_may_become_main() {
 # git merge changes the files before it moves main. This refuses before that.
 require_merge_may_become_main() {
   [ "$(git symbolic-ref -q HEAD)" = refs/heads/main ] || return 0
-  for commit in $(merged_commits); do
-    git merge-base --is-ancestor "$commit" HEAD || require_may_become_main "$commit"
-  done
+  for commit in $(merged_commits); do require_may_become_main "$commit"; done
 }
 
 # pack-refs and gc remove the file of a branch after they packed the same value.

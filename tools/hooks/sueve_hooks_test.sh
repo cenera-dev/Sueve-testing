@@ -228,6 +228,7 @@ rules() {
       rule "$file" $branch "mkdir -p \"\$(dirname $file)\"; echo 1 >$file; g add ." $expected
     done
   done
+  rule 'TOOLS in the index' work/a 'g update-index --add --cacheinfo "100644,$(git rev-parse HEAD:f.txt),TOOLS/new.txt"' blocked
   rule 'move out of tools' work/a 'g mv tools/sueve_gate_record.cmake moved.txt' blocked
   rule 'delete a protected file' work/a 'g rm -q tools/hooks/commit-msg' blocked
   rule 'unstaged change of the gate' work/a 'stage; echo "#" >>tools/sueve_gate_record.cmake' blocked
@@ -486,13 +487,15 @@ working_day() {
   cd "$main"
   step git merge --ff-only work/other
   step git worktree remove ../w2
-  step git branch -d work/other
   cd "$wt"
   step git rebase main
   step run_gate "$wt"
   cd "$main"
   step git merge --ff-only work/day
   step git merge --ff-only work/day
+  step git merge --ff-only HEAD~1
+  step git merge HEAD~2
+  step git merge --no-ff --no-edit work/other
   step git status
   step git tag t1
   step git init -q --bare ../remote.git
@@ -502,7 +505,7 @@ working_day() {
   step git gc -q
   step git reset --hard HEAD
   step git worktree remove "$wt"
-  step git branch -d work/day
+  step git branch -d work/day work/other
   step git worktree prune
   step sh tools/hooks/sueve_hooks.sh check
   report 'day: main is clean' '' "$(git status --porcelain)"
