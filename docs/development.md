@@ -61,12 +61,12 @@ flowchart LR
 | Check | What it checks |
 | --- | --- |
 | `arguments` | The build folder, the configuration and the current folder. No other gate runs in this worktree |
-| `tree` | The same files, `HEAD` and base at the start and at the end |
-| `main` | The branch `main` exists. The gate makes a copy of the base to compare with |
+| `tree` | The branch `main` exists. The files, `HEAD` and the base are the same at the start and at the end |
+| `main` | The gate makes a copy of the base to compare with |
 | `build` | A fresh configuration and a clean build, with no warning |
 | `names` | File names and header guards |
 | `clang-format` | The format of each C++ file that differs from the base |
-| `clang-tidy` | No warning in these files. A header needs a `.cpp` file that includes it |
+| `clang-tidy` | No warning in these files, and no new warning in the files that they include. A header needs a `.cpp` file that includes it. This check runs beside the next four checks |
 | `test_count`, `smoke`, `process`, `compile` | The check scripts below |
 | `pierzu` | A score of 90 or more, and no warning that the base does not have |
 
@@ -76,6 +76,7 @@ The gate finds the tools. A tool that it cannot find is a failure.
 The last line is `sueve gate: PASSED` or `sueve gate: FAILED (<check>)`. The exit code is 0 only when all checks passed.
 After a failure, the gate prints 40 lines of the check or fewer.
 After a pass, one line gives the number of files or checks of each check.
+When Pierzu cannot read more code than in the base, this line has a note. Tell it to the reviewer: Pierzu did not measure that code.
 
 The gate needs Windows, `git` and `pierzu`. It also needs Visual Studio 2026 with its Clang tools.
 You can also pass `-DCONFIG=Release`. The other variants are not part of the gate.
