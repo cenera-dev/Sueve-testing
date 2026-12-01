@@ -660,9 +660,10 @@ TEST(CliTest, TheDescriptionsOfTheUsageStartInOneColumn) {
   std::size_t count = 0;
   std::size_t start = usage_text().find("\n  ");
   while (start != std::string_view::npos) {
-    const std::string_view line = usage_text().substr(start + 1);
-    EXPECT_EQ(line.substr(column - 1, 1), " ") << line;
-    EXPECT_NE(line.substr(column, 1), " ") << line;
+    const std::size_t end = usage_text().find('\n', start + 1);
+    const std::string_view line =
+        usage_text().substr(start + 1, end - start - 1);
+    EXPECT_EQ(line.find_first_not_of(' ', line.find(' ', 2)), column) << line;
     ++count;
     start = usage_text().find("\n  ", start + 1);
   }
