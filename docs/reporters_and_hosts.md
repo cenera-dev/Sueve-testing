@@ -115,6 +115,9 @@ sequenceDiagram
   end
 ```
 
+The diagram shows `on_run_level_failure` only after the end of the run.
+It can also come after `on_run_start`, in a suite, and before `on_iteration_end` or `on_run_end`.
+
 When sueve cannot write the results file after the run, it sends `on_error` after `on_run_end`.
 A failure that the file system reports in that write becomes `on_run_level_failure`. Both change the exit code 0 of `run_all()` to 1.
 
