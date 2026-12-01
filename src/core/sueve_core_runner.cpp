@@ -376,9 +376,14 @@ class Runner {
     notify(_reporters, &Reporter::on_test_end, result);
   }
 
-  void compare_with_baseline(TestResult& result) const {
-    if (_baseline != nullptr && result.bench.has_value()) {
-      _baseline->compare(*result.test_case, *result.bench);
+  void compare_with_baseline(TestResult& result) {
+    if (_baseline == nullptr || !result.bench.has_value()) {
+      return;
+    }
+    _baseline->compare(*result.test_case, *result.bench);
+    if (_config.fail_on_regression &&
+        result.bench->verdict == BenchVerdict::REGRESSION) {
+      _failed = true;
     }
   }
 

@@ -14,7 +14,7 @@ This page lists all known limits of this version. Most limits have a simple solu
 - CTest discovery. Add the complete executable as one CTest test.
 - Parallel runs. All test cases run on one thread. Do not use checks in other threads.
 - Install rules. See [Build and use](build.md).
-- These `RunConfig` members have no effect yet: `fail_on_regression` and `property_cases`.
+- The `RunConfig` member `property_cases` has no effect yet.
 
 ## Executables and libraries
 
@@ -338,8 +338,8 @@ These are failures during a failure event, and failures during `on_warning` or `
 | Code | Causes that you cannot separate by the code |
 | --- | --- |
 | 0 | All passed, all skipped, a filter that matches nothing, `--help` or `--list-tests` |
-| 1 | A failed test case, only a run-level failure, or only a results file that sueve cannot write after the run. A run with a run-level failure can print no `FAILED` line |
-| 2 | An incorrect flag, variable or filter, a left argument, a registration error, or a results file that sueve cannot write before the run |
+| 1 | A failed test case, only a run-level failure, only a regression with `--fail-on-regression`, or only a results file that sueve cannot write after the run. A run without a failed test case can print no `FAILED` line |
+| 2 | An incorrect flag, variable or filter, a left argument, a registration error, a results file that sueve cannot write before the run, or a baseline file that sueve cannot use |
 | 3 | No test cases, no benchmarks with `--bench`, or with MSVC also `abort()` when the crash dialogs are off |
 
 - `--help` and `--list-tests` can return 0 after a failure before `main()`.
@@ -394,6 +394,25 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 - A file system can report a failure in the second write. The exit code 0 then becomes 1, but the file has the code 0.
 - A file system must not call `run_all()`.
 - An error message has the bytes of the path. On Windows, a path that is not ASCII can give text that is not UTF-8.
+
+## Baseline
+
+- sueve compares the compiler, the pointer size and `NDEBUG` with the baseline. It does not compare the machine.
+- A benchmark that the baseline does not have is `NEW`. It does not fail the run, also with `--fail-on-regression`.
+  A new name of a benchmark thus removes its comparison.
+- A filter that matches nothing gives the exit code 0, also with `--fail-on-regression`.
+- The last repeat in the baseline file counts.
+- A benchmark that did not pass, has no measurement or has a number that is not finite, is not in the baseline.
+- Two benchmarks with one name in the file are not compared. Names with bytes that are not UTF-8 can become equal.
+- A change that is equal to the threshold is not a regression. Intervals that touch overlap.
+- With a threshold of 100 percent or more, no benchmark is `FASTER`.
+- A benchmark with a minimum above 0 is slower than a baseline with the minimum 0.
+- The largest change is `1e300`. A larger change has this value.
+- `--fail-fast` does not react to a regression.
+- The baseline and the results can be one file. Then each run replaces the baseline, also a run with a regression.
+  A run that stops early, for example with a baseline error, replaces it with a file without benchmarks.
+  The next run finds only `NEW` benchmarks and passes. For a check in continuous integration, use two files.
+- A list does not read the baseline file. A nested run reads it and compares.
 
 ## Files
 

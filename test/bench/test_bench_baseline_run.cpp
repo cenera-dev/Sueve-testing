@@ -390,6 +390,105 @@ TEST(BenchBaselineRunTest, TheSameBuildGivesNoWarning) {
   EXPECT_EQ(count_of(run_after(50), OTHER_BUILD_EVENT), 0);
 }
 
+RunConfig with_failing_regression(RunConfig config = {}) {
+  config.fail_on_regression = true;
+  return with_baseline(config);
+}
+
+TEST(BenchBaselineRunTest, WithFailOnRegressionARegressionFailsTheRun) {
+  const Run result = run_after(50, with_failing_regression());
+  EXPECT_EQ(result.exit_code, 1);
+  EXPECT_EQ(count_of(result, "test_end A.1 PASSED"), 1);
+  EXPECT_EQ(count_of(result, "run_end 1"), 1);
+}
+
+TEST(BenchBaselineRunTest, WithFailOnRegressionTheOtherVerdictsPass) {
+  EXPECT_EQ(run_after(100, with_failing_regression()).exit_code, 0);
+  EXPECT_EQ(run_after(200, with_failing_regression()).exit_code, 0);
+  MemoryHost host;
+  host.files().set_file(BASELINE_PATH, results_with(50));
+  EXPECT_EQ(
+      run_on(host, {benchmark("New")}, with_failing_regression()).exit_code, 0);
+}
+
+int measured_runs = 0;
+
+// Slow in the first repeat only.
+void measure_slow_then_fast() {
+  ++measured_runs;
+  sueve::detail::attach_bench_result(result_of(measured_runs == 1 ? 100 : 50));
+}
+
+TEST(BenchBaselineRunTest, ARegressionInAnyRepeatFailsTheRun) {
+  MemoryHost host;
+  host.files().set_file(BASELINE_PATH, results_with(50));
+  measured_runs = 0;
+  const Run result = run_on(host, {benchmark("1", measure_slow_then_fast)},
+                            with_failing_regression({.repeat = 2}));
+  EXPECT_EQ(result.exit_code, 1);
+  ASSERT_EQ(result.results.size(), 2U);
+  EXPECT_EQ(result.results[0].verdict, BenchVerdict::REGRESSION);
+  EXPECT_EQ(result.results[1].verdict, BenchVerdict::SAME);
+}
+
+TEST(BenchBaselineRunTest, ARegressionDoesNotStopAFailFastRun) {
+  MemoryHost host;
+  host.files().set_file(BASELINE_PATH, results_with(50));
+  const Run result = run_on(host, {benchmark("1"), benchmark("2")},
+                            with_failing_regression({.fail_fast = true}));
+  EXPECT_EQ(result.exit_code, 1);
+  EXPECT_EQ(count_of(result, "test_end A.2 PASSED"), 1);
+}
+
+TEST(BenchBaselineRunTest, TheExitCodeOfARegressionIsInTheResultsFile) {
+  MemoryHost host;
+  host.files().set_file(BASELINE_PATH, results_with(50));
+  run_on(host, {benchmark()},
+         with_failing_regression({.results_path = RESULTS_PATH}));
+  const std::string results = host.files().file(RESULTS_PATH);
+  expect_json(results, "'state':'complete','exit_code':1,");
+  expect_json(results, "'name':'1','status':'passed'");
+}
+
+TEST(BenchBaselineRunTest, FailOnRegressionNeedsBenchAndABaseline) {
+  MemoryHost host;
+  const Tests tests{benchmark("1", must_not_run)};
+  expect_stop(run_on(host, tests, {.bench = true, .fail_on_regression = true}),
+              {"error 'fail_on_regression' needs a baseline."});
+  expect_stop(
+      run_on(host, tests,
+             {.fail_on_regression = true, .baseline_path = BASELINE_PATH}),
+      {NEEDS_BENCH_EVENT, "error 'fail_on_regression' needs 'bench'."});
+  expect_stop(run_on(host, tests, {.fail_on_regression = true}),
+              {"error 'fail_on_regression' needs 'bench'.",
+               "error 'fail_on_regression' needs a baseline."});
+  EXPECT_TRUE(host.files().calls().empty());
+}
+
+constexpr const char* OTHER_BUILD_ERROR_EVENT =
+    "error The baseline has a different compiler, pointer size or NDEBUG. No "
+    "test cases ran.";
+
+TEST(BenchBaselineRunTest, WithFailOnRegressionADifferentBuildIsAnError) {
+  MemoryHost host;
+  host.files().set_file(BASELINE_PATH, results_with(50, true));
+  expect_stop(run_on(host, {benchmark("1", must_not_run)},
+                     with_failing_regression({.results_path = RESULTS_PATH})),
+              {OTHER_BUILD_ERROR_EVENT});
+  expect_json(host.files().file(RESULTS_PATH),
+              "'state':'complete','exit_code':2,");
+}
+
+TEST(BenchBaselineRunTest, AListWithFailOnRegressionDoesNotCheckTheBuild) {
+  MemoryHost host;
+  host.files().set_file(BASELINE_PATH, results_with(50, true));
+  EXPECT_EQ(
+      run_on(host, {benchmark()}, with_failing_regression({.list_tests = true}))
+          .exit_code,
+      0);
+  EXPECT_EQ(host.text(), "A.1\n");
+}
+
 void register_benchmark_with_ndebug() {
   const TestCase test_case = benchmark("BaselineWithNdebug");
   sueve::detail::record_ndebug(test_case, true);

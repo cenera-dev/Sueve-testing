@@ -52,6 +52,9 @@ constexpr std::string_view USAGE =
     "                           Needs --bench.\n"
     "  --bench-threshold=N      Ignore a change of N percent or less (N >= "
     "0).\n"
+    "  --fail-on-regression     Fail the run when a benchmark is slower than "
+    "in the\n"
+    "                           baseline. Needs --bench and --baseline.\n"
     "  --results=FILE           Write the results to FILE in the JSON format.\n"
     "  --help                   Print this usage.\n"
     "\n"
@@ -239,6 +242,8 @@ constexpr std::array SWITCH_FLAGS{
     SwitchFlag{.name = "--fail-fast", .member = &RunConfig::fail_fast},
     SwitchFlag{.name = "--list-tests", .member = &RunConfig::list_tests},
     SwitchFlag{.name = "--bench", .member = &RunConfig::bench},
+    SwitchFlag{.name = "--fail-on-regression",
+               .member = &RunConfig::fail_on_regression},
 };
 
 template <typename Flag, std::size_t Count>
@@ -257,6 +262,8 @@ constexpr std::array REQUIREMENTS{
     Requirement{.flag = "--bench-samples", .needed = "--bench"},
     Requirement{.flag = "--bench-time", .needed = "--bench"},
     Requirement{.flag = "--baseline", .needed = "--bench"},
+    Requirement{.flag = "--fail-on-regression", .needed = "--bench"},
+    Requirement{.flag = "--fail-on-regression", .needed = "--baseline"},
 };
 
 constexpr bool is_flag(std::string_view name) {

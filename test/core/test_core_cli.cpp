@@ -470,6 +470,26 @@ TEST(CliTest, BaselineRefusesAnEmptyPath) {
             "--baseline needs a value: --baseline=FILE");
 }
 
+TEST(CliTest, FailOnRegressionSetsOnlyItsMember) {
+  expect_config(
+      accepted_config({"--fail-on-regression", "--baseline=a", "--bench"}),
+      {.bench = true, .fail_on_regression = true, .baseline_path = "a"});
+}
+
+TEST(CliTest, FailOnRegressionNeedsBenchAndABaseline) {
+  EXPECT_EQ(usage_error({"--fail-on-regression"}),
+            "--fail-on-regression needs --bench");
+  EXPECT_EQ(usage_error({"--fail-on-regression", "--bench"}),
+            "--fail-on-regression needs --baseline");
+  EXPECT_EQ(usage_error({"--fail-on-regression", "--baseline=a"}),
+            "--baseline needs --bench");
+}
+
+TEST(CliTest, FailOnRegressionTakesNoValue) {
+  EXPECT_EQ(usage_error({"--bench", "--baseline=a", "--fail-on-regression=1"}),
+            "--fail-on-regression takes no value");
+}
+
 TEST(CliTest, BenchThresholdSetsOnlyTheThreshold) {
   expect_config(accepted_config({"--bench-threshold=2.5"}),
                 {.bench_threshold = 2.5});
@@ -760,6 +780,9 @@ TEST(CliTest, UsageSaysThatTheFlagsOfTheMeasurementNeedBench) {
 TEST(CliTest, UsageListsTheFlagsOfTheComparison) {
   EXPECT_TRUE(usage_lists("--baseline=FILE"));
   EXPECT_TRUE(usage_lists("--bench-threshold=N"));
+  EXPECT_TRUE(usage_lists("--fail-on-regression"));
+  EXPECT_TRUE(
+      usage_says("--fail-on-regression", " Needs --bench and --baseline."));
 }
 
 TEST(CliTest, UsageListsTheFlagOfTheResults) {

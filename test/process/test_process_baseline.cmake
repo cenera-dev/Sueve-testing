@@ -71,6 +71,22 @@ check_process(negative_threshold PROBE sueve_process_benchmark EXIT 2
   CONTAINS "invalid value '-1' for --bench-threshold: expected" LACKS "[ RUN      ]"
   ARGUMENTS --bench --bench-threshold=-1)
 
+check_baseline(fail_on_regression "${fast_baseline}" EXIT 1
+  CONTAINS "[  PASSED  ] 1 test.\n" LACKS "FAILED" ARGUMENTS --fail-on-regression)
+check_baseline(fail_on_regression_and_repeat "${fast_baseline}" EXIT 1
+  CONTAINS "(iteration 2)" ARGUMENTS --fail-on-regression --repeat=2)
+check_baseline(fail_on_regression_without_a_regression "${slow_baseline}" EXIT 0
+  CONTAINS "[  PASSED  ] 1 test.\n" ARGUMENTS --fail-on-regression)
+check_baseline(fail_on_regression_and_another_build "${other_baseline}" EXIT 2
+  CONTAINS "The baseline has a different compiler, pointer size or NDEBUG. No test cases ran.\n"
+  LACKS "[ RUN      ]" ARGUMENTS --fail-on-regression)
+check_process(fail_on_regression_without_bench PROBE sueve_process_benchmark EXIT 2
+  CONTAINS "sueve: error: --fail-on-regression needs --bench\n" LACKS "[ RUN      ]"
+  ARGUMENTS --fail-on-regression)
+check_process(fail_on_regression_without_a_baseline PROBE sueve_process_benchmark EXIT 2
+  CONTAINS "sueve: error: --fail-on-regression needs --baseline\n" LACKS "[ RUN      ]"
+  ARGUMENTS --bench --fail-on-regression)
+
 check_process(missing_baseline PROBE sueve_process_benchmark EXIT 2
   CONTAINS "/missing.json'. No test cases ran.\n" LACKS "[ RUN      ]"
   ARGUMENTS --bench "--baseline=${sueve_binary_dir}/missing.json")

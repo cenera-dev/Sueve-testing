@@ -39,6 +39,10 @@ constexpr int EXIT_CODE_HELP_SHOWN = 0;
 constexpr int EXIT_CODE_FAILED = 1;
 constexpr int EXIT_CODE_USAGE_ERROR = 2;
 
+constexpr const char* OTHER_BUILD_ERROR =
+    "The baseline has a different compiler, pointer size or NDEBUG. No test "
+    "cases ran.";
+
 struct EntryState {
   RunConfig config;
   InitStatus status = InitStatus::READY;
@@ -157,15 +161,19 @@ RunSetup set_up(const RunConfig& config, Host& host,
   return setup;
 }
 
+// A comparison that does not occur must not pass, so it is then an error.
 std::unique_ptr<const detail::Baseline> make_baseline(
-    const RunSetup& setup, const RunConfig& config,
-    std::span<const TestCase> tests) {
+    RunSetup& setup, const RunConfig& config, std::span<const TestCase> tests) {
   if (!setup.recorded.has_value()) {
     return nullptr;
   }
-  return std::make_unique<const detail::Baseline>(
+  auto baseline = std::make_unique<const detail::Baseline>(
       *setup.recorded, detail::build_environment(detail::ndebug_of(tests)),
       config.bench_threshold);
+  if (config.fail_on_regression && !baseline->is_comparable()) {
+    setup.errors.emplace_back(OTHER_BUILD_ERROR);
+  }
+  return baseline;
 }
 
 }  // namespace
@@ -208,7 +216,7 @@ int run_and_write_results(const RunConfig& config, Host& host,
                           RunPlace place) {
   const RunConfig raised = raised_to_minimums(config);
   ResultsOutput results(raised, host, place);
-  const RunSetup setup = set_up(raised, host, results);
+  RunSetup setup = set_up(raised, host, results);
   ConsoleReporter console = make_console_reporter(raised, host);
   const std::vector<Reporter*> reporters =
       existing_reporters({&console, results.collector()}, extra_reporters);
