@@ -801,6 +801,33 @@ TEST(CliTest, UsageListsTheFlagsOfTheComparison) {
       usage_says("--fail-on-regression", " Needs --bench and --baseline."));
 }
 
+TEST(CliTest, PropertyCasesSetsOnlyPropertyCases) {
+  expect_config(accepted_config({"--property-cases=7"}), {.property_cases = 7});
+}
+
+TEST(CliTest, PropertyCasesAcceptsIntegersOfOneOrMore) {
+  EXPECT_EQ(accepted_config({"--property-cases=1"}).property_cases, 1);
+  EXPECT_EQ(accepted_config({"--property-cases=2147483647"}).property_cases,
+            INT32_MAX);
+  EXPECT_TRUE(is_refused("--property-cases=0"));
+  EXPECT_TRUE(is_refused("--property-cases=-1"));
+  EXPECT_TRUE(is_refused("--property-cases="));
+  EXPECT_TRUE(is_refused("--property-cases=1.5"));
+  EXPECT_TRUE(is_refused("--property-cases=2147483648"));
+}
+
+TEST(CliTest, AnErrorOfPropertyCasesTellsTheExpectedValue) {
+  EXPECT_EQ(usage_error({"--property-cases"}),
+            "--property-cases needs a value: --property-cases=N");
+  EXPECT_EQ(usage_error({"--property-cases=0"}),
+            "invalid value '0' for --property-cases: "
+            "expected an integer of 1 or more");
+}
+
+TEST(CliTest, UsageListsTheFlagOfTheProperties) {
+  EXPECT_TRUE(usage_lists("--property-cases=N"));
+}
+
 TEST(CliTest, UsageListsTheFlagOfTheResults) {
   EXPECT_TRUE(usage_lists("--results=FILE"));
 }

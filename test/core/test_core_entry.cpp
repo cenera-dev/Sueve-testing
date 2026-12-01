@@ -407,6 +407,31 @@ TEST(EntryRunWithHostTest, KeepsTheBenchNumbersFromTheirMinimumUp) {
   EXPECT_EQ(numbers_seen_with(6, 2).bench_time_ms, 2);
 }
 
+int seen_property_cases = 0;
+
+void see_property_cases() {
+  if (const sueve::detail::CurrentRun* run = sueve::detail::current_run()) {
+    seen_property_cases = run->config.property_cases;
+  }
+}
+
+int property_cases_seen_with(int property_cases) {
+  sueve_test::FakeHost host;
+  seen_property_cases = 0;
+  captured_run(see_property_cases, [&] {
+    return sueve::run_all(
+        {.filter = TARGET_FILTER, .property_cases = property_cases}, host);
+  });
+  return seen_property_cases;
+}
+
+TEST(EntryRunWithHostTest, RaisesThePropertyCasesToTheirMinimum) {
+  EXPECT_EQ(property_cases_seen_with(std::numeric_limits<int>::min()), 1);
+  EXPECT_EQ(property_cases_seen_with(0), 1);
+  EXPECT_EQ(property_cases_seen_with(1), 1);
+  EXPECT_EQ(property_cases_seen_with(2), 2);
+}
+
 class OrderReporter final : public sueve::Reporter {
  public:
   OrderReporter(std::string name, const sueve_test::FakeHost& host,

@@ -6,6 +6,7 @@ sueve_add_library_test_executable(sueve_process_duplicate test_process_duplicate
 sueve_add_library_test_executable(sueve_process_benchmark test_process_benchmark.cpp)
 sueve_add_library_test_executable(sueve_process_equal_benchmark
     test_process_equal_benchmark.cpp test_process_passing.cpp)
+sueve_add_library_test_executable(sueve_process_property test_process_property.cpp)
 sueve_add_library_test_executable(sueve_process_equal_property
     test_process_equal_property.cpp test_process_passing.cpp)
 sueve_add_library_test_executable(sueve_process_equal_kinds
@@ -21,5 +22,6 @@ sueve_add_library_test_executable(sueve_process_own_file_system
 sueve_add_process_cases(
     test_process_baseline.cmake
     test_process_exit_codes.cmake
+    test_process_property.cmake
     test_process_results.cmake
 )

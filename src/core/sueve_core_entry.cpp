@@ -131,6 +131,8 @@ RunConfig raised_to_minimums(RunConfig config) {
   config.bench_time_ms =
       std::max(config.bench_time_ms, detail::MIN_BENCH_TIME_MS);
   config.bench_threshold = raised_threshold(config.bench_threshold);
+  config.property_cases =
+      std::max(config.property_cases, detail::MIN_PROPERTY_CASES);
   return config;
 }
 

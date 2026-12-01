@@ -41,6 +41,7 @@ constexpr std::string_view USAGE =
     "  --location-style=STYLE   Set the location style: auto, msvc or gcc.\n"
     "  --fail-fast              Stop after the first failed test case.\n"
     "  --list-tests             Print the test case names and run nothing.\n"
+    "  --property-cases=N       Run N cases of each property (N >= 1).\n"
     "  --bench                  Measure the benchmarks and run no other test "
     "cases.\n"
     "  --bench-samples=N        Take N samples of each benchmark (N >= 5).\n"
@@ -191,7 +192,8 @@ bool parse_location_style(std::string_view value, RunConfig& config) {
 }
 
 static_assert(MIN_REPEAT == 1 && MIN_BENCH_SAMPLES == 5 &&
-                  MIN_BENCH_TIME_MS == 1 && MIN_BENCH_THRESHOLD == 0,
+                  MIN_BENCH_TIME_MS == 1 && MIN_BENCH_THRESHOLD == 0 &&
+                  MIN_PROPERTY_CASES == 1,
               "the usage and the expected values have these numbers");
 
 constexpr std::array VALUE_FLAGS{
@@ -215,6 +217,11 @@ constexpr std::array VALUE_FLAGS{
               .placeholder = "STYLE",
               .expected = "auto, msvc or gcc",
               .parse = parse_location_style},
+    ValueFlag{
+        .name = "--property-cases",
+        .placeholder = "N",
+        .expected = "an integer of 1 or more",
+        .parse = parse_integer<&RunConfig::property_cases, MIN_PROPERTY_CASES>},
     ValueFlag{
         .name = "--bench-samples",
         .placeholder = "N",
