@@ -368,6 +368,7 @@ That check can then fail, although the property passes. Let the runner call the 
 ### Strict mode
 
 - The gate counts the checks. It does not know if they are useful: `EXPECT_TRUE(true)` is a usual check.
+- `NO_FATAL_FAILURE` is a usual check, also around a statement without a check or with only `SUCCEED()`.
 - A check that stops with an exception in its operand does not count.
 - A check in a test case that is not the active one does not count for it, for example in a nested run.
 - A direct `report_failure()` is not a check.
@@ -377,10 +378,12 @@ That check can then fail, although the property passes. Let the runner call the 
 - A filter that selects too few test cases is not a reason. Only a filter that matches nothing is one.
 - `--fail-fast` does not react to a reason of the gate.
 - After a stop by `--fail-fast`, the gate does not judge the remaining test cases and repeats. It then fails, also without a reason.
+  This is also true when the last test case of the last repeat failed, so that nothing remained.
 - The gate changes only the result of `run_all()`. A `main()` that does not return this result hides a failed gate.
-- A passing check also writes to the context, so do not use one in another thread. Such a check can give an incorrect count or a data race.
+- A passing check also writes to the context, with and without `--strict`, so do not use one in another thread. Such a check can give an incorrect count or a data race.
 - A check in the loop of a benchmark takes more time than in older builds without the strict mode. Record such a baseline again.
-- `Host::file_system()` and `FileSystem::read()` of a nested run operate in the outer test case. Their checks count for it.
+- A nested run calls some functions of its host before its own context starts. Their checks count for the outer test case.
+  They are `Host::file_system()`, `FileSystem::read()`, `Host::output()`, `OutputSink::supports_color()` and `Host::default_location_style()`.
 - A gate that passed does not mean that the run passed: a failed test case is not a reason.
 - A run that stops before its test cases has a gate that failed, also without a reason. Its exit code stays 2 or 3.
 - No flag and no environment variable makes `--strict` the default. Put it in each call.
