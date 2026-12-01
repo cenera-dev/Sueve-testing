@@ -127,6 +127,100 @@ You can also pass `-DCONFIG=Release`. The other variants are not part of the gat
 
 Do not change a file while the gate runs. The check `tree` finds the change and fails.
 
+## Hooks
+
+The hooks run the gate without a decision of the person or the agent that makes the change.
+They protect against mistakes. They do not stop a person who wants to bypass them.
+A clone does not have the hooks. Only the maintainer installs them, in one repository and all its worktrees.
+
+```mermaid
+flowchart LR
+  commit["git commit"] --> pre["pre-commit: fast gate"]
+  pre --> stamp["stamp"]
+  stamp --> msg["commit-msg"]
+  msg --> branch["work branch"]
+  branch --> full["full gate"]
+  full --> record["record"]
+  record --> main_hook["reference-transaction"]
+  main_hook --> main["main"]
+  user["the user accepts"] -.-> main_hook
+```
+
+| File in `tools/hooks/` | What it does |
+| --- | --- |
+| `pre-commit`, `pre-merge-commit` | Runs the fast gate of the worktree. After a pass, it writes a stamp with the hash of the files |
+| `commit-msg` | Refuses the commit without this stamp. git ignores a `pre-commit` hook that a signal stops |
+| `reference-transaction` | Refuses to move `main` to a commit without a record of the full gate |
+| `sueve_gate_rules.sh` | The rules that the hooks share |
+| `sueve_claude_guard.pl` | Refuses commands of Claude Code that switch off the hooks |
+| `sueve_hooks.sh` | Installs, checks and removes the hooks |
+| `sueve_hooks_test.sh`, `sueve_claude_guard_test.sh` | The tests of the hooks and of the guard |
+
+A full pass with `CONFIG=Debug` writes a record for `HEAD` in the folder `.git/sueve-gate`.
+It writes no record when a file is not committed, when `HEAD` is detached, or when `HEAD` moved.
+The line `record:` in the output gives the result. An amended or rebased commit needs a new full pass.
+
+### Install the hooks
+
+Run these commands in Git Bash, in the main worktree. `install` and `check` read the committed files of `main`.
+
+```sh
+sh tools/hooks/sueve_hooks.sh install
+sh tools/hooks/sueve_hooks.sh check
+sh tools/hooks/sueve_hooks.sh uninstall
+```
+
+`install` does not replace a hook of another tool. `check` compares the installed hooks with `main`.
+Run `install` again after each change of a hook on `main`.
+
+### Work with the hooks
+
+1. Commit on a work branch. The fast gate runs. Give the command a long timeout.
+2. Rebase onto `main`. A rebase, a cherry-pick and a revert do not run the gate.
+3. Run the full gate in the worktree of the branch. Read the line `record:`.
+4. Run `git merge --ff-only` in the main worktree. When the hook refuses it, no file changes.
+
+### Changes that need the user
+
+The hook of `main` refuses these changes, also with a record:
+
+- A change of `tools/`, `cmake/`, `.claude/` or `test/bootstrap/expected_smoke_output.txt`.
+- A change of a `.clang-tidy`, `.clang-format` or `.gitattributes` file.
+- A new line with `NOLINT`, a disabled warning or `SKIP(`. A moved line is also a new line. Markdown files are free.
+
+The branch `review/<name>` is for these changes. On other branches, `pre-commit` refuses them early.
+The hook of `main` does not use the branch name, because each agent can make a branch.
+
+The user reads the change. Then the user accepts one commit. This is only for the user, and not for an agent:
+
+```sh
+git diff main review/tools-example
+SUEVE_USER_ACCEPTS=$(git rev-parse review/tools-example) git merge --ff-only review/tools-example
+```
+
+The value is the hash of the commit, with 7 characters or more. For another commit, the variable has no effect.
+The commit also needs its record. The gate that checks the change is the gate of the change:
+read changes of `tools/` and `cmake/` with care.
+
+To move `main` without the hooks, for example after a fetch from a server:
+
+```sh
+git -c core.hooksPath=/dev/null merge --ff-only origin/main
+```
+
+### Limits of the hooks
+
+- `git commit --no-verify` skips the fast gate, but not the hook of `main`.
+- `core.hooksPath`, also in a variable or a configuration file, switches off all hooks.
+- A program can write the files of `.git`: a record, a stamp, a hook or the hash of `main`.
+- When the system kills `reference-transaction`, git moves `main`. When it kills `commit-msg`, git makes the commit.
+- When a signal stops `pre-commit`, the gate can continue. Wait for its end before the next commit.
+- The fast gate checks the files on disk. They can be different from the staged files.
+- Only the last commit of a merge has a record. The commits before it can be broken.
+- The guard of Claude Code reads only the text of a command. It does not read scripts and other programs.
+- The rules find new lines. They do not find a removed test or a lower limit in other files.
+- The hooks do not let you make or delete `main`. Use the command without the hooks.
+
 ## Check scripts
 
 Each script builds sueve first, except the name check. A script that finds a problem prints it and returns an error.
