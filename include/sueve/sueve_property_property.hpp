@@ -4,6 +4,7 @@
 #include <concepts>
 #include <cstddef>
 #include <memory>
+#include <source_location>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -12,9 +13,11 @@
 
 #include "sueve/sueve_core_export.hpp"
 #include "sueve/sueve_core_printer.hpp"
+#include "sueve/sueve_core_registry.hpp"
 #include "sueve/sueve_core_test_case.hpp"
 #include "sueve/sueve_property_generate.hpp"
 #include "sueve/sueve_unit_compare.hpp"
+#include "sueve/sueve_unit_test.hpp"
 
 namespace sueve::detail {
 
@@ -145,6 +148,67 @@ void run_property(void (*body)(Params...), const TestCase& property,
   }
 }
 
+template <boolean_convertible T>
+bool is_assumed(const T& condition) {
+  return static_cast<bool>(condition);
+}
+
+SUEVE_API void discard_case(const std::source_location& location);
+
 }  // namespace sueve::detail
+
+// A parameter is a value or a const&, and its type needs a generator.
+#define SUEVE_PROPERTY(suite_name, property_name, ...)                         \
+  SUEVE_DETAIL_PROPERTY(suite_name##_##property_name##_SueveTest, #suite_name, \
+                        #property_name, "" #__VA_ARGS__, __VA_ARGS__)
+
+#define SUEVE_ASSUME(condition)                 \
+  if (::sueve::detail::is_assumed((condition))) \
+    ;                                           \
+  else                                          \
+    return ::sueve::detail::discard_case(::std::source_location::current())
+
+// The members have other names than those of TEST and BENCHMARK. With equal
+// ones, a test and a property with one name in two sources would share their
+// registration. The run function is not inline, so that two properties with one
+// name and other parameters do not link.
+#define SUEVE_DETAIL_PROPERTY(test_class, suite_text, property_text,          \
+                              parameters_text, ...)                           \
+  class test_class final {                                                    \
+   public:                                                                    \
+    static void sueve_detail_run_property();                                  \
+                                                                              \
+   private:                                                                   \
+    static_assert(sizeof(suite_text) > 1, "empty suite name");                \
+    static_assert(sizeof(property_text) > 1, "empty property name");          \
+    static void sueve_detail_property_body(__VA_ARGS__);                      \
+    static ::sueve::TestCase sueve_detail_property_case() noexcept {          \
+      return {.kind = ::sueve::Kind::PROPERTY,                                \
+              .suite = (suite_text),                                          \
+              .name = (property_text),                                        \
+              .location = ::std::source_location::current(),                  \
+              .run = &sueve_detail_run_property,                              \
+              .suite_hooks = {},                                              \
+              .fixture_id = ::sueve::detail::fixture_id_of<::sueve::Test>()}; \
+    }                                                                         \
+    static bool sueve_detail_register_property() noexcept {                   \
+      return ::sueve::register_test(sueve_detail_property_case());            \
+    }                                                                         \
+    static inline const bool _sueve_detail_property_registered =              \
+        sueve_detail_register_property();                                     \
+  };                                                                          \
+  void test_class::sueve_detail_run_property() {                              \
+    ::sueve::detail::run_property(&sueve_detail_property_body,                \
+                                  sueve_detail_property_case(),               \
+                                  (parameters_text));                         \
+  }                                                                           \
+  void test_class::sueve_detail_property_body(__VA_ARGS__)
+
+#ifndef SUEVE_NO_SHORT_MACROS
+#define PROPERTY(suite_name, property_name, ...)                               \
+  SUEVE_DETAIL_PROPERTY(suite_name##_##property_name##_SueveTest, #suite_name, \
+                        #property_name, "" #__VA_ARGS__, __VA_ARGS__)
+#define ASSUME(condition) SUEVE_ASSUME(condition)
+#endif
 
 #endif  // SUEVE_PROPERTY_PROPERTY_HPP

@@ -11,9 +11,10 @@ load_test_manifest()
 set(FOLDERS_WITHOUT_TESTS bootstrap compile process)
 set(NAME "[A-Za-z0-9_]+")
 set(SPACE "[ \t\n]*")
-set(TEST_MACRO "(SUEVE_)?(TEST|TEST_F|BENCHMARK)")
+set(TEST_MACRO "(SUEVE_)?(TEST|TEST_F|BENCHMARK|PROPERTY)")
+# After the names, PROPERTY has the parameters of its body.
 set(MACRO_ARGUMENTS
-  "\\(${SPACE}(${NAME})${SPACE},${SPACE}(${NAME})${SPACE}\\)")
+  "\\(${SPACE}(${NAME})${SPACE},${SPACE}(${NAME})${SPACE}[,)]")
 
 function(names_of_test_macros source out)
   file(READ "${source}" text)

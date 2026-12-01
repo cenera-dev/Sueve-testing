@@ -9,6 +9,7 @@ sueve_add_module(sueve_property
         sueve_property_run.cpp
         sueve_property_seed.cpp
     HEADERS
+        ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_property.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_property_generate.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_property_property.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/property/sueve_property_case.hpp

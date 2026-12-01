@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <iterator>
 #include <memory>
+#include <source_location>
 #include <string>
 #include <utility>
 #include <vector>
@@ -11,6 +12,7 @@
 #include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_exceptions.hpp"
 #include "property/sueve_property_choices.hpp"
+#include "sueve/sueve_core_context.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_property_generate.hpp"
 #include "sueve/sueve_property_property.hpp"
@@ -120,6 +122,12 @@ class CaseRun {
 CaseResult run_property_case(const PropertyFunction& function,
                              ChoiceStream& choices) {
   return CaseRun(function, choices).run();
+}
+
+void discard_case(const std::source_location& location) {
+  if (!discard_trial()) {
+    report_failure(location, true, "ASSUME() was called outside a property.");
+  }
 }
 
 }  // namespace sueve::detail

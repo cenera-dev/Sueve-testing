@@ -6,6 +6,7 @@ sueve_add_compile_cases(
     test_compile_compare.cpp
     test_compile_export.cpp
     test_compile_generate.cpp
+    test_compile_property.cpp
     test_compile_static_checks.cpp
     test_compile_suite_hooks.cpp
 )
@@ -27,6 +28,14 @@ target_sources(sueve_equal_benchmarks_two PRIVATE
 sueve_expect_build_failure(sueve_equal_benchmarks_two
     "EqualBenchmarks_Linked_SueveTest::sueve_detail_benchmark_body"
     "two equal benchmark names")
+
+sueve_add_library_test_executable(sueve_equal_properties_one test_compile_equal_property.cpp)
+sueve_add_library_test_executable(sueve_equal_properties_two test_compile_equal_property.cpp)
+target_sources(sueve_equal_properties_two PRIVATE
+    $<TARGET_OBJECTS:sueve_test_compile_property>)
+sueve_expect_build_failure(sueve_equal_properties_two
+    "EqualProperties_Linked_SueveTest::sueve_detail_run_property"
+    "two equal property names with other parameters")
 
 sueve_list_test_files(test_compile_permissive.cpp)
 sueve_add_normal_compile_target(sueve_test_compile_permissive test_compile_permissive.cpp)
@@ -66,6 +75,11 @@ if(WIN32)
         "#endif"
         "BENCHMARK(Windows, DELETE) { EXPECT_EQ(1, 1)\; }"
         "static_assert(sizeof(Windows_DELETE_SueveTest) > 0)\;"
+        "#ifndef near"
+        "#error \"this check needs the near macro of windows.h\""
+        "#endif"
+        "PROPERTY(Windows, near, int value) { ASSUME(value == 0)\; }"
+        "static_assert(sizeof(Windows_near_SueveTest) > 0)\;"
         "")
     list(JOIN windows_code "\n" windows_text)
     file(CONFIGURE OUTPUT "${windows_source}" CONTENT "${windows_text}" @ONLY)

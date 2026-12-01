@@ -1,6 +1,9 @@
 #include <concepts>
+#include <string>
 #include <type_traits>
+#include <utility>
 
+#include "sueve/sueve_property.hpp"
 #include "sueve/sueve_unit.hpp"
 
 namespace {
@@ -112,5 +115,11 @@ class WithUnrelatedHookFn : public sueve::Test {
 TEST_F(WithUnrelatedHookFn, UsesTheHooks) { SUCCEED(); }
 static_assert(hooks_are_found<WithUnrelatedHookFn>(),
               "an unrelated member named HookFn");
+
+PROPERTY(Permissive, APropertyWithParameters, const std::pair<int, bool>& pair,
+         const std::string& text) {
+  ASSUME(pair.second);
+  EXPECT_EQ(text.size() - text.size(), 0U);
+}
 
 }  // namespace

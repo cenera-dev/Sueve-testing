@@ -14,6 +14,7 @@
 #include "sueve/sueve_host.hpp"
 #include "sueve/sueve_host_std.hpp"
 #include "sueve/sueve_host_windows.hpp"
+#include "sueve/sueve_property.hpp"
 #include "sueve/sueve_unit.hpp"
 
 #endif  // SUEVE_HPP

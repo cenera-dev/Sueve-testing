@@ -1,6 +1,8 @@
 #include <string_view>
+#include <utility>
 
 #include "sueve/sueve_bench.hpp"
+#include "sueve/sueve_property.hpp"
 
 #ifdef SUEVE_TEST_IS_TRADITIONAL
 static_assert(_MSVC_TRADITIONAL == 1,
@@ -23,3 +25,9 @@ BENCHMARK(CompileTraditional, WithEmptyNdebug) { SUCCEED(); }
 static_assert(
     sueve::detail::is_ndebug_defined(SUEVE_DETAIL_EXPANDED_TEXT(NDEBUG)));
 BENCHMARK(CompileTraditional, WithNdebug) { SUCCEED(); }
+
+PROPERTY(CompileTraditional, OneParameter, int value) { ASSUME(value == 0); }
+PROPERTY(CompileTraditional, MoreParameters, const std::pair<int, bool>& pair,
+         bool flag) {
+  ASSUME(pair.second == flag);
+}
