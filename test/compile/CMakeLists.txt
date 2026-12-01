@@ -5,6 +5,7 @@ sueve_add_compile_cases(
     test_compile_benchmark.cpp
     test_compile_compare.cpp
     test_compile_export.cpp
+    test_compile_generate.cpp
     test_compile_static_checks.cpp
     test_compile_suite_hooks.cpp
 )

@@ -1,7 +1,9 @@
 sueve_add_tests(
     PUBLIC
+        test_property_arbitrary_public.cpp
         test_property_generate_public.cpp
     PRIVATE
+        test_property_arbitrary.cpp
         test_property_choices.cpp
         test_property_draw.cpp
         test_property_generate.cpp
