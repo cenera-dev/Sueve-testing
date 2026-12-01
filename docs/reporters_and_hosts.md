@@ -108,8 +108,10 @@ sequenceDiagram
     Run->>Reporter: on_iteration_end
   end
   Run->>Reporter: on_run_end
+  Run->>Reporter: on_run_level_failure (zero or more)
   opt the results file cannot be written after the run
     Run->>Reporter: on_error
+    Run->>Reporter: on_run_level_failure (zero or more)
   end
 ```
 
