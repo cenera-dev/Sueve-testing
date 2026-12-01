@@ -9,8 +9,7 @@
 
 namespace sueve::detail {
 
-// Collects the results of one run. A stop before on_run_start has the settings
-// of the config.
+// A stop before on_run_start has the settings of the config.
 class ResultsCollector final : public Reporter {
  public:
   explicit ResultsCollector(const RunConfig& config);

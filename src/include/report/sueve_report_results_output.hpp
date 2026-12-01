@@ -20,8 +20,8 @@ namespace sueve::detail {
 
 enum class RunPlace : std::uint8_t { OUTERMOST, NESTED };
 
-// The results file of one run. A list and a nested run write no file, but an
-// empty path is an error for them too.
+// A list and a nested run write no file, but an empty path is an error for them
+// too.
 class ResultsOutput {
  public:
   // The host must outlive the output.
