@@ -1,12 +1,11 @@
 set(baseline_file "${sueve_binary_dir}/sueve_process_baseline_${CONFIG}.json")
-set(baseline_flags
-  --bench --bench-samples=5 --bench-time=1 "--baseline=${baseline_file}")
+set(bench_flags --bench --bench-samples=5 --bench-time=1)
 
 # A run of the benchmark probe. Its times are then replaced, so that the
 # comparison does not depend on a real time.
 function(make_baseline out_text)
   run_probe("" sueve_process_benchmark exit_code output
-    --bench --bench-samples=5 --bench-time=1 "--results=${baseline_file}")
+    ${bench_flags} "--results=${baseline_file}")
   file(READ "${baseline_file}" text)
   file(REMOVE "${baseline_file}")
   if(NOT exit_code STREQUAL "0" OR NOT text MATCHES "\"median_ns\":[0-9]")
@@ -33,7 +32,7 @@ function(check_baseline name baseline)
   count_check()
   file(WRITE "${baseline_file}" "${baseline}")
   run_probe("" sueve_process_benchmark exit_code output
-    ${baseline_flags} ${arg_ARGUMENTS})
+    ${bench_flags} "--baseline=${baseline_file}" ${arg_ARGUMENTS})
   file(REMOVE "${baseline_file}")
   expect_exit_code(${name} "${exit_code}" ${arg_EXIT} "${output}")
   expect_contains(${name} "${output}" "${arg_CONTAINS}")
@@ -87,9 +86,10 @@ check_process(fail_on_regression_without_a_baseline PROBE sueve_process_benchmar
   CONTAINS "sueve: error: --fail-on-regression needs --baseline\n" LACKS "[ RUN      ]"
   ARGUMENTS --bench --fail-on-regression)
 
+# A relative path: check_process() accepts no bracket, and a build path can have one.
 check_process(missing_baseline PROBE sueve_process_benchmark EXIT 2
-  CONTAINS "/missing.json'. No test cases ran.\n" LACKS "[ RUN      ]"
-  ARGUMENTS --bench "--baseline=${sueve_binary_dir}/missing.json")
+  CONTAINS "'sueve_missing_folder/base.json'. No test cases ran.\n" LACKS "[ RUN      ]"
+  ARGUMENTS --bench --baseline=sueve_missing_folder/base.json)
 check_process(baseline_without_bench PROBE sueve_process_benchmark EXIT 2
   CONTAINS "sueve: error: --baseline needs --bench\n" LACKS "[ RUN      ]"
   ARGUMENTS --baseline=base.json)
@@ -103,7 +103,7 @@ function(check_baseline_and_results_in_one_file)
   count_check()
   file(WRITE "${baseline_file}" "${fast_baseline}")
   run_probe("" sueve_process_benchmark exit_code output
-    ${baseline_flags} "--results=${baseline_file}")
+    ${bench_flags} "--baseline=${baseline_file}" "--results=${baseline_file}")
   file(READ "${baseline_file}" results)
   file(REMOVE "${baseline_file}")
   expect_exit_code(${name} "${exit_code}" 0 "${output}")
