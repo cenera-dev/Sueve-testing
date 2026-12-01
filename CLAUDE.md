@@ -69,8 +69,8 @@ Header guard = file name in upper case, dot replaced by underscore:
 Formatting: `.clang-format` (Google style). Static analysis: `.clang-tidy`. "clang-tidy clean" means zero warnings in changed files.
 
 Check names and guards: `cmake -P tools/sueve_check_names.cmake`.
-Run the tests: `cmake -DBUILD_DIR=<build> -DCONFIG=<configuration> -P tools/sueve_check_<name>.cmake`,
-with the names `test_count`, `smoke`, `process` and `compile`.
+Run all checks: `cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -P tools/sueve_gate.cmake` (the gate, see `docs/development.md`).
+For each commit, add `-DMODE=fast` before `-P`. Only `sueve gate: PASSED` is a pass of all checks.
 
 ## 5. Build
 
@@ -95,14 +95,13 @@ cmake --build --preset release   # build Release
 
 1. Implement one small change with one purpose.
 2. Classify the change: **Low**, **Medium**, **High** or **Human review**.
-3. Build with Visual Studio: `cmake --build --preset debug`. Make sure there are no warnings.
-4. Run clang-format and clang-tidy.
-5. Check the file names and the header guards: `cmake -P tools/sueve_check_names.cmake`.
-6. Do the review steps for the level (table below).
-7. Run `pierzu check .`. Keep the score at 90 or more and add no new warning. Do not use suppressions yet: the Pierzu rule names will change.
-8. Commit on your `work/` branch. Use one line: `[TAG] Description`, for example `[CORE] Add test registry`. Then bring the commit to `main` as section 8 says.
+3. Before each commit, run the fast gate: `cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -DMODE=fast -P tools/sueve_gate.cmake`.
+4. Once for each step, on the rebased tip before the merge, run the full gate (no `MODE`) and one build with `SUEVE_EXCEPTIONS=OFF`.
+   Do not use Pierzu suppressions yet: the rule names will change.
+5. Do the review steps for the level (table below).
+6. Commit on your `work/` branch. Use one line: `[TAG] Description`, for example `[CORE] Add test registry`. Then bring the commit to `main` as section 8 says.
    Tags: `[CORE]`, `[UNIT]`, `[HOST]`, `[MAIN]`, `[BENCH]`, `[PROPERTY]`, `[CHAOS]`, `[REPORT]`, `[BUILD]`, `[TOOLS]`, `[DOCS]`, `[TEST]`. For a change across modules, use the main module's tag or split the change.
-9. Delete the temporary files and folders that you made for the change: probe sources, sample trees, extra build folders, scratch scripts. Do this when you no longer need them, at the latest before you report the change. Do not delete the folders that a held review branch still needs.
+7. Delete the temporary files and folders that you made for the change: probe sources, sample trees, extra build folders, scratch scripts. Do this when you no longer need them, at the latest before you report the change. Do not delete the folders that a held review branch still needs.
 
 `/code-review` and `/simplify` are the default Claude Code skills.
 
@@ -142,7 +141,7 @@ Several agents can work at the same time. Each agent uses its own git worktree.
 2. Create your worktree from the main checkout:
    `git worktree add ../Sueve-testing-<module>-<topic> -b work/<module>-<topic> main`
 3. Work, build and commit in your worktree. Keep build output in the worktree.
-4. When the step is ready: rebase onto `main`, build and check again, then go to the main checkout and run `git merge --ff-only work/<module>-<topic>`. If `main` moved, rebase and try again.
+4. When the step is ready: rebase onto `main`, run the full gate again, then go to the main checkout and run `git merge --ff-only work/<module>-<topic>`. If `main` moved, rebase and try again.
 5. If a rebase conflict is outside your step, stop. Write a Human review question.
 6. Update `spec/progress.md` after each commit to `main`. Then remove the worktree and delete the `work/` branch.
 
@@ -161,7 +160,7 @@ Never run `git push`. The human pushes.
 sueve tests itself with `sueve_tests`, `sueve_public_tests` and the check scripts in `tools/`.
 `spec/progress.md` gives the current phase. Work outside that phase is Human review.
 
-- Before each commit that changes code, tests or CMake, build the Debug preset and run the four scripts: `test_count`, `smoke`, `process` and `compile`.
+- Before each commit that changes code, tests or CMake, run the fast gate. Before the merge of a step, run the full gate.
 - Every behaviour change includes tests in the same commit. Show that each new test can fail: plant one fault. The only exceptions are gaps that the user accepted in the spec.
 - Use `static_assert` and concepts for compile-time checks.
 - Put a case in `test/compile/` for a compile or link error. Put a case in `test/process/` for behaviour that only a separate process shows. A change of the console layout also updates `test/bootstrap/expected_smoke_output.txt`.
