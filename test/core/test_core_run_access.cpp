@@ -35,7 +35,7 @@ using sueve::detail::EarlierFailures;
 using sueve::detail::RunScope;
 using sueve::detail::set_repeat_index;
 using sueve::detail::set_run_seed;
-using sueve_test::EarlyFailureGuard;
+using sueve_test::keep_early_failures;
 
 using Lines = std::vector<std::string>;
 
@@ -480,7 +480,6 @@ TEST(RunAccessTest, EachScopeHasItsOwnRunInItsOwnContext) {
 }
 
 Lines lines_outside_runs() {
-  const EarlyFailureGuard earlier_failures;
   std::vector<Seen> seen{look("before")};
   set_repeat_index(5);
   set_run_seed(5);
@@ -519,14 +518,13 @@ std::string plant(
                   .message = message});
 }
 
-// The inner guard keeps only the planted failures. The last step takes them, so
+// The inner call keeps only the planted failures. The last step takes them, so
 // that they do not fail the run.
 OutsideRuns see_outside_runs() {
-  const EarlyFailureGuard failures_of_other_files;
   OutsideRuns seen;
   seen.planted.push_back(plant(false, "planted"));
   seen.planted.push_back(plant(true, "planted fatal"));
-  seen.lines = lines_outside_runs();
+  seen.lines = keep_early_failures(lines_outside_runs);
   for (const sueve::Failure& failure : sueve_test::take_early_failures()) {
     seen.given_back.push_back(text_of(failure));
   }
@@ -538,7 +536,7 @@ OutsideRuns see_outside_runs() {
 // The values of a default object fail the tests.
 OutsideRuns see_outside_runs_at_start() noexcept {
   try {
-    return see_outside_runs();
+    return keep_early_failures(see_outside_runs);
   } catch (...) {
     return {};
   }
@@ -546,7 +544,9 @@ OutsideRuns see_outside_runs_at_start() noexcept {
 
 #else
 
-OutsideRuns see_outside_runs_at_start() noexcept { return see_outside_runs(); }
+OutsideRuns see_outside_runs_at_start() noexcept {
+  return keep_early_failures(see_outside_runs);
+}
 
 #endif
 

@@ -204,7 +204,6 @@ struct RunsBeforeMain {
 // The test executable is a run, so a run in a test case is nested. Only a run
 // before main() can get the failures from static initialization.
 RunsBeforeMain make_runs_before_main() {
-  const sueve_test::EarlyFailureGuard failures_of_other_files;
   return RunsBeforeMain{
       .after_static_failure = run_each_stop(run_after_static_failure),
       .after_failing_reporter = run_each_stop(next_run_after_failing_reporter),
@@ -217,7 +216,8 @@ RunsBeforeMain make_runs_before_main() {
 }
 
 const RunsBeforeMain& runs_before_main() {
-  static const RunsBeforeMain RUNS = make_runs_before_main();
+  static const RunsBeforeMain RUNS =
+      sueve_test::keep_early_failures(make_runs_before_main);
   return RUNS;
 }
 

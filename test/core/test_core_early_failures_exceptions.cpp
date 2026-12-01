@@ -10,7 +10,7 @@
 
 namespace {
 
-using sueve_test::EarlyFailureGuard;
+using sueve_test::keep_early_failures;
 
 using Lines = std::vector<std::string>;
 
@@ -22,24 +22,24 @@ Lines take_early_messages() {
   return messages;
 }
 
-struct GuardedException {
-  std::size_t left_by_guard = 99;
+struct KeptException {
+  std::size_t left_by_take = 99;
   Lines given_back;
 };
 
-void throw_in_guard(GuardedException& seen) {
-  const EarlyFailureGuard guard;
-  seen.left_by_guard = take_early_messages().size();
-  throw 1;
+void throw_in_step(KeptException& seen) {
+  keep_early_failures([&seen]() -> int {
+    seen.left_by_take = take_early_messages().size();
+    throw 1;
+  });
 }
 
 // The last step takes the planted failure, so that it does not fail the run.
-GuardedException see_guarded_exception() {
-  const EarlyFailureGuard failures_of_other_files;
-  GuardedException seen;
+KeptException see_exception() {
+  KeptException seen;
   sueve::report_failure(std::source_location{}, false, "planted");
   try {
-    throw_in_guard(seen);
+    throw_in_step(seen);
   } catch (int) {
     seen.given_back = take_early_messages();
   }
@@ -47,23 +47,23 @@ GuardedException see_guarded_exception() {
 }
 
 // The values of a default object fail the tests.
-GuardedException see_guarded_exception_at_start() noexcept {
+KeptException see_exception_at_start() noexcept {
   try {
-    return see_guarded_exception();
+    return keep_early_failures(see_exception);
   } catch (...) {
     return {};
   }
 }
 
 // Only code before main() is in no run and gets the early failures.
-const GuardedException GUARDED_EXCEPTION = see_guarded_exception_at_start();
+const KeptException KEPT_EXCEPTION = see_exception_at_start();
 
-TEST(EarlyFailureGuardTest, TakesTheEarlyFailures) {
-  EXPECT_EQ(GUARDED_EXCEPTION.left_by_guard, 0U);
+TEST(KeepEarlyFailuresTest, TakesTheEarlyFailures) {
+  EXPECT_EQ(KEPT_EXCEPTION.left_by_take, 0U);
 }
 
-TEST(EarlyFailureGuardTest, GivesTheEarlyFailuresBackAfterAnException) {
-  EXPECT_EQ(GUARDED_EXCEPTION.given_back, Lines{"planted"});
+TEST(KeepEarlyFailuresTest, GivesTheEarlyFailuresBackAfterAnException) {
+  EXPECT_EQ(KEPT_EXCEPTION.given_back, Lines{"planted"});
 }
 
 }  // namespace

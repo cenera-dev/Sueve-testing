@@ -304,7 +304,6 @@ void find_failures_in_next_run(OutermostRuns& seen) {
 }
 
 OutermostRuns outermost_runs() {
-  const sueve_test::EarlyFailureGuard failures_of_other_files;
   OutermostRuns seen;
   seen.recorded_at_start = recorded_fatal_failures();
   fail("early");
@@ -322,7 +321,7 @@ OutermostRuns outermost_runs() {
 // The values of a default object fail the tests.
 OutermostRuns see_outermost_runs() noexcept {
   try {
-    return outermost_runs();
+    return sueve_test::keep_early_failures(outermost_runs);
   } catch (...) {
     return {};
   }
@@ -330,7 +329,9 @@ OutermostRuns see_outermost_runs() noexcept {
 
 #else
 
-OutermostRuns see_outermost_runs() noexcept { return outermost_runs(); }
+OutermostRuns see_outermost_runs() noexcept {
+  return sueve_test::keep_early_failures(outermost_runs);
+}
 
 #endif
 

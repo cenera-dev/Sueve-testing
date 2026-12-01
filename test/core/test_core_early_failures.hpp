@@ -4,6 +4,7 @@
 #include <array>
 #include <vector>
 
+#include "core/sueve_core_config.hpp"
 #include "core/sueve_core_context_impl.hpp"
 #include "sueve/sueve_core_events.hpp"
 
@@ -29,18 +30,39 @@ inline std::vector<sueve::Failure> take_early_failures() {
   return keeper.failures();
 }
 
-// For code before main() that takes the early failures. Those of other files
-// must still fail the run, also when an exception ends that code.
-class EarlyFailureGuard {
- public:
-  EarlyFailureGuard() = default;
-  ~EarlyFailureGuard() { sueve::detail::record_failures(_failures); }
-  EarlyFailureGuard(const EarlyFailureGuard&) = delete;
-  EarlyFailureGuard& operator=(const EarlyFailureGuard&) = delete;
+#ifdef SUEVE_HAS_EXCEPTIONS
 
- private:
-  std::vector<sueve::Failure> _failures = take_early_failures();
-};
+template <typename Step>
+auto run_and_record_after_exception(
+    Step step, const std::vector<sueve::Failure>& failures) {
+  try {
+    return step();
+  } catch (...) {
+    sueve::detail::record_failures(failures);
+    throw;
+  }
+}
+
+#else
+
+template <typename Step>
+auto run_and_record_after_exception(
+    Step step, const std::vector<sueve::Failure>& /*failures*/) {
+  return step();
+}
+
+#endif
+
+// For code before main() that takes the early failures. Those of other files
+// must still fail the run, also when an exception ends that code. A destructor
+// cannot give them back: that can throw, which would end the process.
+template <typename Step>
+auto keep_early_failures(Step step) {
+  const std::vector<sueve::Failure> failures = take_early_failures();
+  auto value = run_and_record_after_exception(step, failures);
+  sueve::detail::record_failures(failures);
+  return value;
+}
 
 }  // namespace sueve_test
 
