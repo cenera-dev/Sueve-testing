@@ -21,7 +21,7 @@ my $is_powershell = $call->{tool_name} eq 'PowerShell';
 my %PREFIX = map { $_ => 1 } qw(if then else elif do while until ! export);
 my %WRAPPER = map { $_ => 1 } qw(env command exec time nohup xargs sudo timeout nice);
 my %SHELL = map { $_ => 1 } qw(sh bash eval powershell pwsh cmd iex invoke-expression);
-my %READER = map { $_ => 1 } qw(echo printf cat grep egrep rg awk head tail wc find ls diff);
+my %READER = map { $_ => 1 } qw(echo printf cat grep egrep rg head tail wc ls diff);
 my %WRITER = map { $_ => 1 } qw(rm mv ln chmod touch truncate tee unlink rmdir del erase rd ren
   remove-item ri move-item mi rename-item rni new-item ni set-content sc add-content ac
   out-file clear-content clc);
@@ -59,7 +59,7 @@ sub simple_commands {
     my ($quoted) = @_;
     $word = ($word // '') . $quoted;
     my @inner;
-    push @inner, $+{inner} // $+{rest} while $quoted =~ /(?<!$escape)\$(?:$inner|(?<rest>\(.*))/gs;
+    push @inner, $+{inner} while $quoted =~ /(?<!$escape)\$$inner/g;
     push @inner, $quoted =~ /(?<!\\)`([^`]*)`/g unless $is_powershell;
     check_text($_) for @inner;
   };
