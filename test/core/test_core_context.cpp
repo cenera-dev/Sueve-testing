@@ -15,6 +15,7 @@
 #include "core/sueve_core_config.hpp"
 #include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_runner.hpp"
+#include "core/test_core_early_failures.hpp"
 #include "core/test_core_event_recorder.hpp"
 #include "core/test_core_fake_host.hpp"
 #include "sueve/sueve_core_context.hpp"
@@ -302,19 +303,9 @@ void find_failures_in_next_run(OutermostRuns& seen) {
   seen.sent_in_next_run = send_run_level_failures({});
 }
 
-// Another file can report a failure before main() too. It must fail the run.
-std::list<Failure> take_failures_of_other_files() {
-  KeepingReporter keeping;
-  const std::array<Reporter*, 1> reporters{&keeping};
-  const RunScope run(EarlierFailures::TAKE);
-  send_run_level_failures(reporters);
-  return {keeping.failures().begin(), keeping.failures().end()};
-}
-
 OutermostRuns outermost_runs() {
+  const sueve_test::EarlyFailureGuard failures_of_other_files;
   OutermostRuns seen;
-  const std::list<Failure> failures_of_other_files =
-      take_failures_of_other_files();
   seen.recorded_at_start = recorded_fatal_failures();
   fail("early");
   fail_fatally("early fatal");
@@ -322,7 +313,6 @@ OutermostRuns outermost_runs() {
   take_earlier_failures_and_leave_them(seen);
   send_earlier_failures(seen);
   find_failures_in_next_run(seen);
-  record_failures(failures_of_other_files);
   seen.completed = true;
   return seen;
 }

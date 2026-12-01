@@ -1,13 +1,12 @@
 #include <array>
-#include <list>
 #include <source_location>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "core/sueve_core_config.hpp"
-#include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_runner.hpp"
+#include "core/test_core_early_failures.hpp"
 #include "core/test_core_event_recorder.hpp"
 #include "core/test_core_fake_host.hpp"
 #include "sueve/sueve_core_context.hpp"
@@ -193,18 +192,6 @@ FailingSinkRuns run_after_failing_sink() {
                          .next = run(passing_test())};
 }
 
-class EarlierFailureRecorder final : public sueve::Reporter {
- public:
-  void on_run_level_failure(const sueve::Failure& failure) override {
-    _failures.push_back(failure);
-  }
-
-  const std::list<sueve::Failure>& failures() const { return _failures; }
-
- private:
-  std::list<sueve::Failure> _failures;
-};
-
 struct RunsBeforeMain {
   StopRuns after_static_failure;
   StopRuns after_failing_reporter;
@@ -215,13 +202,10 @@ struct RunsBeforeMain {
 };
 
 // The test executable is a run, so a run in a test case is nested. Only a run
-// before main() can get the failures from static initialization. The earlier
-// failures of other files are put back for the run of the test executable.
+// before main() can get the failures from static initialization.
 RunsBeforeMain make_runs_before_main() {
-  EarlierFailureRecorder earlier;
-  const std::array<sueve::Reporter*, 1> reporters{&earlier};
-  sueve::detail::send_run_level_failures(reporters);
-  RunsBeforeMain runs{
+  const sueve_test::EarlyFailureGuard failures_of_other_files;
+  return RunsBeforeMain{
       .after_static_failure = run_each_stop(run_after_static_failure),
       .after_failing_reporter = run_each_stop(next_run_after_failing_reporter),
       .after_listing_with_failing_reporter =
@@ -230,8 +214,6 @@ RunsBeforeMain make_runs_before_main() {
       .failing_sink = run_after_failing_sink(),
       .normal_after_static_failure =
           run_after_static_failure(passing_test(), RunConfig{})};
-  sueve::detail::record_failures(earlier.failures());
-  return runs;
 }
 
 const RunsBeforeMain& runs_before_main() {

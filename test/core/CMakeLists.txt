@@ -24,6 +24,7 @@ sueve_add_tests(
         test_core_runner_stops.cpp
         test_core_trial_scope.cpp
     HEADERS
+        test_core_early_failures.hpp
         test_core_empty_registry.hpp
         test_core_event_recorder.hpp
         test_core_fake_host.hpp
@@ -36,10 +37,12 @@ set_source_files_properties(test_core_config.cpp
 
 if(SUEVE_EXCEPTIONS)
     sueve_add_tests(PRIVATE
+        test_core_early_failures_exceptions.cpp
         test_core_runner_exceptions.cpp
         test_core_trial_scope_exceptions.cpp)
 else()
     sueve_add_tests(NOT_BUILT
+        test_core_early_failures_exceptions.cpp
         test_core_runner_exceptions.cpp
         test_core_trial_scope_exceptions.cpp)
 endif()

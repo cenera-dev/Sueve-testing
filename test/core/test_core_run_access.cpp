@@ -10,6 +10,7 @@
 #include "core/sueve_core_config.hpp"
 #include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_runner.hpp"
+#include "core/test_core_early_failures.hpp"
 #include "core/test_core_fake_host.hpp"
 #include "sueve/sueve_core_context.hpp"
 #include "sueve/sueve_core_events.hpp"
@@ -34,6 +35,7 @@ using sueve::detail::EarlierFailures;
 using sueve::detail::RunScope;
 using sueve::detail::set_repeat_index;
 using sueve::detail::set_run_seed;
+using sueve_test::EarlyFailureGuard;
 
 using Lines = std::vector<std::string>;
 
@@ -455,34 +457,8 @@ TEST(RunAccessTest, EachScopeHasItsOwnRunInItsOwnContext) {
   EXPECT_EQ(seen[2].seed, 7U);
 }
 
-class KeepingReporter final : public Reporter {
- public:
-  void on_run_level_failure(const sueve::Failure& failure) override {
-    _failures.push_back(failure);
-  }
-  const std::vector<sueve::Failure>& failures() const { return _failures; }
-
- private:
-  std::vector<sueve::Failure> _failures;
-};
-
-std::vector<sueve::Failure> take_early_failures() {
-  KeepingReporter keeping;
-  const std::array<Reporter*, 1> reporters{&keeping};
-  const RunScope run(EarlierFailures::TAKE);
-  sueve::detail::send_run_level_failures(reporters);
-  return keeping.failures();
-}
-
-// Another file can report a failure before main() too. It must fail the run.
-template <typename Step>
-void keep_early_failures_around(Step step) {
-  const std::vector<sueve::Failure> failures = take_early_failures();
-  step();
-  sueve::detail::record_failures(failures);
-}
-
 Lines lines_outside_runs() {
+  const EarlyFailureGuard earlier_failures;
   std::vector<Seen> seen{look("before")};
   set_repeat_index(5);
   set_run_seed(5);
@@ -505,17 +481,16 @@ struct OutsideRuns {
   Lines given_back;
 };
 
-// The inner call keeps only the planted failure. The last step takes it, so
+// The inner guard keeps only the planted failure. The last step takes it, so
 // that it does not fail the run.
 OutsideRuns see_outside_runs() {
+  const EarlyFailureGuard failures_of_other_files;
   OutsideRuns seen;
-  keep_early_failures_around([&seen] {
-    sueve::report_failure(std::source_location{}, false, "planted");
-    keep_early_failures_around([&seen] { seen.lines = lines_outside_runs(); });
-    for (const sueve::Failure& failure : take_early_failures()) {
-      seen.given_back.push_back(failure.message);
-    }
-  });
+  sueve::report_failure(std::source_location{}, false, "planted");
+  seen.lines = lines_outside_runs();
+  for (const sueve::Failure& failure : sueve_test::take_early_failures()) {
+    seen.given_back.push_back(failure.message);
+  }
   return seen;
 }
 
