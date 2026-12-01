@@ -209,7 +209,7 @@ TEST(StrictConsoleTest, TheChecksOfTheSinkDoNotCountForTheOuterTestCase) {
   EXPECT_EQ(counter.checks(), 0U);
 }
 
-TEST(StrictConsoleTest, AFailureOfTheSinkIsARunLevelFailureOfItsRun) {
+TEST(StrictConsoleTest, BothRunsGetAFailureOfTheSink) {
   MemoryHost host;
   CheckCounter counter;
   sueve_test::EventRecorder recorder;
@@ -217,8 +217,13 @@ TEST(StrictConsoleTest, AFailureOfTheSinkIsARunLevelFailureOfItsRun) {
   const std::vector<TestCase> tests = one_test(run_nested_with_a_checking_sink);
   sink_passes = false;
   const int exit_code = sueve::detail::run_tests(tests, {}, host, reporters);
-  EXPECT_EQ(exit_code, 0);
-  EXPECT_EQ(counter.status(), sueve::TestStatus::PASSED);
+  EXPECT_EQ(exit_code, 1);
+  EXPECT_EQ(counter.status(), sueve::TestStatus::FAILED);
+  EXPECT_EQ(std::ranges::count_if(recorder.events(),
+                                  [](const std::string& event) {
+                                    return event.starts_with("failure Value");
+                                  }),
+            1);
   ASSERT_EQ(events_of_the_nested_run.size(), 2U);
   EXPECT_TRUE(
       events_of_the_nested_run[1].starts_with("run_level_failure Value of"))

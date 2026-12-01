@@ -42,9 +42,9 @@ int stop_at_setup_errors(std::span<const TestCase> tests, const CurrentRun& run,
                          std::span<Reporter* const> reporters,
                          const std::vector<std::string>& errors);
 
-// The context of a run keeps the checks and the failures of the sink away from
-// the test case that called a nested run. The failures do not change the exit
-// code: a failed gate already did.
+// The context of a run keeps the checks of the sink away from the test case
+// that called a nested run. The outer context still gets the failures of the
+// sink. They do not change the exit code: a failed gate already did.
 void print_gate(const CurrentRun& run, std::span<Reporter* const> reporters,
                 ConsoleReporter& console, const GateResult& failed_gate);
 

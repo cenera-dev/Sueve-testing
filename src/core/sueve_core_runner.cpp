@@ -637,6 +637,7 @@ void print_gate(const CurrentRun& run, std::span<Reporter* const> reporters,
                 ConsoleReporter& console, const GateResult& failed_gate) {
   run_in_new_context(run.config, run.host, [&](const RunConfig& /*copy*/) {
     console.write_gate(failed_gate);
+    copy_run_level_failures_for_outer_context();
     send_run_level_failures(reporters);
     return EXIT_CODE_FAILED;
   });
