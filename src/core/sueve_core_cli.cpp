@@ -59,6 +59,9 @@ constexpr std::string_view USAGE =
     "in the\n"
     "                           baseline. Needs --bench and --baseline.\n"
     "  --results=FILE           Write the results to FILE in the JSON format.\n"
+    "  --strict                 Fail the run when it proves too little: no "
+    "match,\n"
+    "                           nothing ran, no check, or a skip.\n"
     "  --help                   Print this usage.\n"
     "\n"
     "Environment variables:\n"
@@ -253,6 +256,7 @@ constexpr std::array SWITCH_FLAGS{
     SwitchFlag{.name = "--bench", .member = &RunConfig::bench},
     SwitchFlag{.name = "--fail-on-regression",
                .member = &RunConfig::fail_on_regression},
+    SwitchFlag{.name = "--strict", .member = &RunConfig::strict},
 };
 
 template <typename Flag, std::size_t Count>

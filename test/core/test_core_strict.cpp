@@ -1,0 +1,147 @@
+#include <source_location>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "bench/test_bench_baseline_host.hpp"
+#include "core/sueve_core_entry_impl.hpp"
+#include "core/test_core_empty_registry.hpp"
+#include "core/test_core_event_recorder.hpp"
+#include "report/sueve_report_results_output.hpp"
+#include "sueve/sueve_core_context.hpp"
+#include "sueve/sueve_core_entry.hpp"
+#include "sueve/sueve_core_events.hpp"
+#include "sueve/sueve_core_registry.hpp"
+#include "sueve/sueve_core_run_config.hpp"
+#include "sueve/sueve_core_test_case.hpp"
+#include "sueve/sueve_unit.hpp"
+
+// The assertions come after the end of each tested run: in the run, an
+// assertion counts for the tested test case.
+
+namespace {
+
+using sueve::RunConfig;
+using sueve::TestCase;
+using sueve::detail::RunPlace;
+using sueve_test::MemoryHost;
+using Lines = std::vector<std::string>;
+using Tests = std::vector<TestCase>;
+
+struct Run {
+  int exit_code = -1;
+  Lines events;
+};
+
+Run run_on(MemoryHost& host, const Tests& tests, const RunConfig& config,
+           RunPlace place = RunPlace::OUTERMOST) {
+  const sueve_test::EmptyRegistry registry;
+  for (const TestCase& test_case : tests) {
+    sueve::register_test(test_case);
+  }
+  sueve_test::EventRecorder recorder;
+  const std::vector<sueve::Reporter*> reporters{&recorder};
+  const int exit_code =
+      sueve::detail::run_and_write_results(config, host, reporters, place);
+  return {.exit_code = exit_code, .events = recorder.events()};
+}
+
+Run run(const Tests& tests, const RunConfig& config) {
+  MemoryHost host;
+  return run_on(host, tests, config);
+}
+
+void do_nothing() {}
+void check() { EXPECT_EQ(1, 1); }
+
+TestCase make_test(std::string_view name, sueve::RunFn body) {
+  return {.suite = "A", .name = name, .run = body};
+}
+
+Tests one_test(sueve::RunFn body) { return {make_test("1", body)}; }
+
+TEST(StrictTest, AStrictRunFailsForAReason) {
+  EXPECT_EQ(run(one_test(do_nothing), {.strict = true}).exit_code, 1);
+  EXPECT_EQ(
+      run(one_test(check), {.filter = "None.*", .strict = true}).exit_code, 1);
+  EXPECT_EQ(run(one_test(check), {.strict = true}).exit_code, 0);
+}
+
+TEST(StrictTest, ARunThatIsNotStrictPasses) {
+  EXPECT_EQ(run(one_test(do_nothing), {}).exit_code, 0);
+  EXPECT_EQ(run(one_test(check), {.filter = "None.*"}).exit_code, 0);
+}
+
+TEST(StrictTest, StrictHasNoEffectOnAList) {
+  EXPECT_EQ(
+      run(one_test(do_nothing), {.list_tests = true, .strict = true}).exit_code,
+      0);
+  EXPECT_EQ(run(one_test(check),
+                {.filter = "None.*", .list_tests = true, .strict = true})
+                .exit_code,
+            0);
+}
+
+TEST(StrictTest, AnEarlyStopOfAStrictRunKeepsItsExitCode) {
+  EXPECT_EQ(run({}, {.strict = true}).exit_code, 3);
+  EXPECT_EQ(
+      run(one_test(check), {.results_path = "", .strict = true}).exit_code, 2);
+}
+
+TEST(StrictTest, TheWarningOfANoMatchIsTheOnlyEvent) {
+  EXPECT_EQ(run(one_test(check), {.filter = "None.*", .strict = true}).events,
+            Lines{"warning No tests matched the filter 'None.*'."});
+}
+
+bool in_nested_run = false;
+
+TEST(StrictTarget, HasNoCheckInANestedRun) {
+  if (!in_nested_run) {
+    check();
+  }
+}
+
+// This test case is in a run, so this run_all() is nested.
+int nested_run(bool strict) {
+  MemoryHost host;
+  in_nested_run = true;
+  const int exit_code =
+      sueve::run_all({.filter = "StrictTarget.*", .strict = strict}, host);
+  in_nested_run = false;
+  return exit_code;
+}
+
+TEST(StrictTest, ANestedRunHasItsOwnGate) {
+  EXPECT_EQ(nested_run(true), 1);
+  EXPECT_EQ(nested_run(false), 0);
+}
+
+TEST(StrictTest, TheGateOfANestedRunDoesNotChangeTheOuterRun) {
+  static int nested_exit_code = -1;
+  const Run outer = run(one_test([] {
+                          MemoryHost host;
+                          nested_exit_code = sueve::run_all(
+                              {.filter = "None.*", .strict = true}, host);
+                          check();
+                        }),
+                        {.strict = true});
+  EXPECT_EQ(nested_exit_code, 1);
+  EXPECT_EQ(outer.exit_code, 0);
+}
+
+TEST(StrictTest, TheOuterGateDoesNotJudgeANestedRun) {
+  static int nested_exit_code = -1;
+  const Run outer = run({make_test("1",
+                                   [] {
+                                     MemoryHost host;
+                                     nested_exit_code = sueve::run_all(
+                                         {.filter = "A.2"}, host);
+                                     check();
+                                   }),
+                         make_test("2", do_nothing)},
+                        {.filter = "A.1", .strict = true});
+  EXPECT_EQ(nested_exit_code, 0);
+  EXPECT_EQ(outer.exit_code, 0);
+}
+
+}  // namespace

@@ -19,6 +19,7 @@
 #include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_exceptions.hpp"
 #include "core/sueve_core_filter.hpp"
+#include "core/sueve_core_gate.hpp"
 #include "core/sueve_core_ndebug.hpp"
 #include "core/sueve_core_run_minimums.hpp"
 #include "sueve/sueve_core_context.hpp"
@@ -210,10 +211,12 @@ bool has_property(const Plan& plan) {
   });
 }
 
+bool is_without_ndebug(const TestCase* test_case) {
+  return recorded_ndebug(*test_case) == false;
+}
+
 bool has_benchmark_without_ndebug(const Plan& plan) {
-  return any_test(plan, [](const TestCase* test_case) {
-    return recorded_ndebug(*test_case) == false;
-  });
+  return any_test(plan, is_without_ndebug);
 }
 
 std::uint64_t effective_seed(const Plan& plan, const RunConfig& config) {
@@ -246,7 +249,7 @@ struct Tally {
 struct RunTools {
   Host& host;
   Reporters reporters;
-  const Baseline* baseline = nullptr;
+  RunExtras extras;
 };
 
 class Runner {
@@ -256,13 +259,15 @@ class Runner {
         _seed(seed),
         _host(tools.host),
         _reporters(tools.reporters),
-        _baseline(tools.baseline) {}
+        _baseline(tools.extras.baseline),
+        _gate(tools.extras.gate) {}
 
   int run(const Plan& plan) {
     set_run_seed(_seed);
     const RunInfo info = run_info(plan);
     notify(_reporters, &Reporter::on_run_start, info);
     if (_config.bench && has_benchmark_without_ndebug(plan)) {
+      add_benchmarks_to_gate(plan);
       warn(WITHOUT_NDEBUG_WARNING);
     }
     if (_baseline != nullptr && !_baseline->is_comparable()) {
@@ -290,8 +295,28 @@ class Runner {
                    .filter = _config.filter};
   }
 
+  bool gate_failed() const {
+    return _gate != nullptr && !_gate->reasons().empty();
+  }
+
   int exit_code() const {
-    return _failed ? EXIT_CODE_FAILED : EXIT_CODE_PASSED;
+    return _failed || gate_failed() ? EXIT_CODE_FAILED : EXIT_CODE_PASSED;
+  }
+
+  void add_benchmarks_to_gate(const Plan& plan) const {
+    for (const Suite& suite : plan) {
+      for (const TestCase* test_case : suite.tests) {
+        if (_gate != nullptr && is_without_ndebug(test_case)) {
+          _gate->add(GateReasonKind::BENCH_WITHOUT_NDEBUG, *test_case);
+        }
+      }
+    }
+  }
+
+  void add_iteration_to_gate() const {
+    if (_gate != nullptr && _tally.passed == 0 && _tally.failed.empty()) {
+      _gate->add(GateReasonKind::NO_TESTS_RAN);
+    }
   }
 
   RunSummary take_iteration_summary(const RunInfo& info,
@@ -316,6 +341,7 @@ class Runner {
       run_suite(suite);
     }
     report_run_level_failures();
+    add_iteration_to_gate();
     RunSummary summary = take_iteration_summary(info, now_ns() - start_ns);
     notify(_reporters, &Reporter::on_iteration_end, iteration, summary);
     return summary;
@@ -370,10 +396,17 @@ class Runner {
     TestResult result = end_test_case();
     result.duration_ns = now_ns() - start_ns;
     result.duration_ms = result.duration_ns / NS_PER_MS;
+    add_result_to_gate(result);
     record(result);
     compare_with_baseline(result);
     notify_bench_result(result);
     notify(_reporters, &Reporter::on_test_end, result);
+  }
+
+  void add_result_to_gate(const TestResult& result) const {
+    if (_gate != nullptr && !_fail_fast_stopped) {
+      _gate->judge(result);
+    }
   }
 
   void compare_with_baseline(TestResult& result) {
@@ -435,6 +468,7 @@ class Runner {
   Host& _host;
   Reporters _reporters;
   const Baseline* _baseline;
+  Gate* _gate;
   Tally _tally;
   bool _failed = false;
   bool _fail_fast_stopped = false;
@@ -465,6 +499,15 @@ std::string no_match_warning(std::string_view filter) {
 bool warn_about_no_match(const RunConfig& config, Reporters reporters) {
   return notify_early_stop(reporters, &Reporter::on_warning,
                            no_match_warning(config.filter));
+}
+
+int stop_without_match(const RunConfig& config, const RunTools& tools) {
+  Gate* const gate = tools.extras.gate;
+  if (gate != nullptr) {
+    gate->add(GateReasonKind::NO_MATCH);
+  }
+  const bool failed = warn_about_no_match(config, tools.reporters);
+  return failed || gate != nullptr ? EXIT_CODE_FAILED : EXIT_CODE_PASSED;
 }
 
 std::string invalid_filter_error(std::string_view filter) {
@@ -525,8 +568,7 @@ int run_in_current_context(std::span<const TestCase> tests,
     return EXIT_CODE_PASSED;
   }
   if (plan.empty()) {
-    const bool failed = warn_about_no_match(config, reporters);
-    return failed ? EXIT_CODE_FAILED : EXIT_CODE_PASSED;
+    return stop_without_match(config, tools);
   }
   return Runner{config, effective_seed(plan, config), tools}.run(plan);
 }
@@ -556,16 +598,16 @@ bool selects_property(std::span<const TestCase> tests,
 
 int run_tests(std::span<const TestCase> tests, const RunConfig& config,
               Host& host, std::span<Reporter* const> reporters) {
-  return run_tests_with_baseline(tests, {.config = config, .host = host},
-                                 reporters, nullptr);
+  return run_tests_with_extras(tests, {.config = config, .host = host},
+                               reporters, {});
 }
 
-int run_tests_with_baseline(std::span<const TestCase> tests,
-                            const CurrentRun& run,
-                            std::span<Reporter* const> reporters,
-                            const Baseline* baseline) {
+int run_tests_with_extras(std::span<const TestCase> tests,
+                          const CurrentRun& run,
+                          std::span<Reporter* const> reporters,
+                          const RunExtras& extras) {
   const RunTools tools{
-      .host = run.host, .reporters = reporters, .baseline = baseline};
+      .host = run.host, .reporters = reporters, .extras = extras};
   return run_in_new_context(run.config, run.host, [&](const RunConfig& copy) {
     return run_in_current_context(tests, copy, tools);
   });

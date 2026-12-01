@@ -27,6 +27,7 @@ struct RunConfig {
   int property_cases = 100;
   std::optional<std::string> results_path = std::nullopt;
   std::optional<std::string> baseline_path = std::nullopt;
+  bool strict = false;
 };
 
 }  // namespace sueve

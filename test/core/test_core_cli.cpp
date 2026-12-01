@@ -125,6 +125,7 @@ void expect_measurement_options(const RunConfig& config,
   EXPECT_EQ(config.property_cases, expected.property_cases);
   EXPECT_EQ(config.results_path, expected.results_path);
   EXPECT_EQ(config.baseline_path, expected.baseline_path);
+  EXPECT_EQ(config.strict, expected.strict);
 }
 
 void expect_config(const RunConfig& config, const RunConfig& expected) {
@@ -830,6 +831,18 @@ TEST(CliTest, UsageListsTheFlagOfTheProperties) {
 
 TEST(CliTest, UsageListsTheFlagOfTheResults) {
   EXPECT_TRUE(usage_lists("--results=FILE"));
+}
+
+TEST(CliTest, StrictSetsOnlyStrict) {
+  expect_config(accepted_config({"--strict"}), {.strict = true});
+}
+
+TEST(CliTest, StrictTakesNoValue) {
+  EXPECT_EQ(usage_error({"--strict=1"}), "--strict takes no value");
+}
+
+TEST(CliTest, UsageListsTheFlagOfTheStrictMode) {
+  EXPECT_TRUE(usage_lists("--strict"));
 }
 
 TEST(CliTest, TheDescriptionsOfTheUsageStartInOneColumn) {

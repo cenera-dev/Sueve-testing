@@ -73,6 +73,7 @@ static_assert(!RunConfig{}.fail_on_regression);
 static_assert(RunConfig{}.property_cases == 100);
 static_assert(!RunConfig{}.results_path.has_value());
 static_assert(!RunConfig{}.baseline_path.has_value());
+static_assert(!RunConfig{}.strict);
 
 namespace {
 

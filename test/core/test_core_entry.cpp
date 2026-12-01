@@ -35,6 +35,11 @@ bool has_default_bench_options(const RunConfig& config) noexcept {
          !config.fail_on_regression;
 }
 
+bool has_default_output_options(const RunConfig& config) noexcept {
+  return !config.results_path.has_value() &&
+         !config.baseline_path.has_value() && !config.strict;
+}
+
 bool is_stored_state_default() noexcept {
   const RunConfig& config = stored_run_config();
   return stored_init_status() == InitStatus::READY && config.filter == "*" &&
@@ -42,8 +47,7 @@ bool is_stored_state_default() noexcept {
          config.color == ColorMode::AUTO &&
          config.location_style == LocationStyle::AUTO && !config.fail_fast &&
          !config.list_tests && has_default_bench_options(config) &&
-         config.property_cases == 100 && !config.results_path.has_value() &&
-         !config.baseline_path.has_value();
+         config.property_cases == 100 && has_default_output_options(config);
 }
 
 // Static initialization is the only time before the init() of main().

@@ -15,6 +15,8 @@ sueve_add_tests(
         test_core_early_failures.cpp
         test_core_entry.cpp
         test_core_filter.cpp
+        test_core_gate.cpp
+        test_core_strict.cpp
         test_core_ndebug.cpp
         test_core_payload.cpp
         test_core_registry.cpp

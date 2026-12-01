@@ -16,10 +16,11 @@ TEST(RunConfigTest, TheNewMembersFollowTheOldOnesInOrder) {
                                 .fail_on_regression = true,
                                 .property_cases = 15,
                                 .results_path = "results",
-                                .baseline_path = "baseline"};
+                                .baseline_path = "baseline",
+                                .strict = true};
   const auto& [filter, repeat, shuffle, seed, color, location_style, fail_fast,
                eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth,
-               fifteenth, sixteenth] = config;
+               fifteenth, sixteenth, seventeenth] = config;
   EXPECT_EQ(eighth, true);
   EXPECT_EQ(ninth, false);
   EXPECT_EQ(tenth, 11);
@@ -29,6 +30,7 @@ TEST(RunConfigTest, TheNewMembersFollowTheOldOnesInOrder) {
   EXPECT_EQ(fourteenth, 15);
   EXPECT_EQ(fifteenth, "results");
   EXPECT_EQ(sixteenth, "baseline");
+  EXPECT_EQ(seventeenth, true);
   static_assert(
       std::is_same_v<decltype(fifteenth), const std::optional<std::string>>);
   static_assert(

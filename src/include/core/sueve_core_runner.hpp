@@ -17,16 +17,22 @@ namespace sueve::detail {
 bool selects_property(std::span<const TestCase> tests, const RunConfig& config);
 
 class Baseline;
+class Gate;
+
+// Each of them can be null. Only a strict run has a gate.
+struct RunExtras {
+  const Baseline* baseline = nullptr;
+  Gate* gate = nullptr;
+};
 
 // Runs with a copy of config: a test case can change the object of the caller.
 int run_tests(std::span<const TestCase> tests, const RunConfig& config,
               Host& host, std::span<Reporter* const> reporters);
 
-// The baseline can be null.
-int run_tests_with_baseline(std::span<const TestCase> tests,
-                            const CurrentRun& run,
-                            std::span<Reporter* const> reporters,
-                            const Baseline* baseline);
+int run_tests_with_extras(std::span<const TestCase> tests,
+                          const CurrentRun& run,
+                          std::span<Reporter* const> reporters,
+                          const RunExtras& extras);
 
 // Runs no test case, but still checks the filter and the test cases, so that
 // the errors do not hide other messages. Gives the exit code of a usage error.

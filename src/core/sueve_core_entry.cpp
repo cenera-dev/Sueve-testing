@@ -18,6 +18,7 @@
 #include "core/sueve_core_console_reporter.hpp"
 #include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_entry_impl.hpp"
+#include "core/sueve_core_gate.hpp"
 #include "core/sueve_core_run_minimums.hpp"
 #include "core/sueve_core_runner.hpp"
 #include "host/sueve_host_environment.hpp"
@@ -208,6 +209,11 @@ std::unique_ptr<const detail::Baseline> make_baseline(
   return baseline;
 }
 
+std::unique_ptr<detail::Gate> make_gate(const RunConfig& config) {
+  return config.strict && !config.list_tests ? std::make_unique<detail::Gate>()
+                                             : nullptr;
+}
+
 }  // namespace
 
 InitStatus init(int& argc, char** argv, ExtraArgs extra) {
@@ -256,10 +262,12 @@ int run_and_write_results(const RunConfig& config, Host& host,
   results.set_tests(tests);
   const std::unique_ptr<const Baseline> baseline =
       make_baseline(setup, raised, tests);
+  const std::unique_ptr<Gate> gate = make_gate(raised);
   const int exit_code =
       setup.errors.empty()
-          ? run_tests_with_baseline(tests, {.config = raised, .host = host},
-                                    reporters, baseline.get())
+          ? run_tests_with_extras(
+                tests, {.config = raised, .host = host}, reporters,
+                {.baseline = baseline.get(), .gate = gate.get()})
           : stop_at_setup_errors(tests, {.config = raised, .host = host},
                                  reporters, setup.errors);
   const std::optional<std::string> error = results.finish(exit_code);
