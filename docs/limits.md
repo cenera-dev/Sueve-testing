@@ -8,13 +8,12 @@ This page lists all known limits of this version. Most limits have a simple solu
 
 - Parameterized tests, typed tests and death tests.
 - Built-in matchers.
-- Property tests, chaos tests, fuzz tests and image tests.
+- Chaos tests, fuzz tests and image tests.
 - Parameterized benchmarks and benchmarks with a fixture.
 - HTML reports and files attached to results.
 - CTest discovery. Add the complete executable as one CTest test.
 - Parallel runs. All test cases run on one thread. Do not use checks in other threads.
 - Install rules. See [Build and use](build.md).
-- The `RunConfig` member `property_cases` has no effect yet.
 
 ## Executables and libraries
 
