@@ -67,6 +67,13 @@ std::list<ContextState>& context_states() {
 
 ContextState& context_state() { return context_states().back(); }
 
+// Null in a thread that runs no test cases: a passing check there must not
+// touch the state of the run, because it has no lock.
+ContextState*& run_state_of_this_thread() {
+  thread_local ContextState* state = nullptr;
+  return state;
+}
+
 bool in_test_case(const ContextState& state) {
   return state.active.result.test_case != nullptr;
 }
@@ -264,13 +271,14 @@ std::string_view kept_file_name(std::string_view name) {
 }
 
 void record_check(CheckKind kind) {
-  ContextState& state = context_state();
-  if (state.active.trial != nullptr || state.sending_failure) {
+  ContextState* const state = run_state_of_this_thread();
+  if (state == nullptr || state->active.trial != nullptr ||
+      state->sending_failure) {
     return;
   }
-  ++state.active.result.checks;
+  ++state->active.result.checks;
   if (kind == CheckKind::DECLARED) {
-    ++state.active.result.succeeds;
+    ++state->active.result.succeeds;
   }
 }
 
@@ -278,10 +286,13 @@ std::size_t recorded_fatal_failures() {
   return context_state().recorded_fatal_failures;
 }
 
-RunScope::RunScope(EarlierFailures earlier) : _states(context_states()) {
+RunScope::RunScope(EarlierFailures earlier)
+    : _states(context_states()),
+      _outer_state_of_this_thread(run_state_of_this_thread()) {
   ContextState& outer = _states.back();
   const bool nested = _states.size() > 1;
   ContextState& state = _states.emplace_back();
+  run_state_of_this_thread() = &state;
   state.nested = nested;
   if (!nested && earlier == EarlierFailures::TAKE) {
     state.run_level_failures.swap(outer.run_level_failures);
@@ -297,6 +308,7 @@ RunScope::~RunScope() {
   std::list<Failure>& unsent = outer.run_level_failures;
   unsent.splice(unsent.end(), ended->run_level_failures);
   _states.pop_back();
+  run_state_of_this_thread() = _outer_state_of_this_thread;
 }
 
 const CurrentRun* current_run() {

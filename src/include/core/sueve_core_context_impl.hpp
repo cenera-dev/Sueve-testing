@@ -31,6 +31,7 @@ class RunScope {
 
  private:
   std::list<ContextState>& _states;
+  ContextState* _outer_state_of_this_thread;
 };
 
 // From on_run_start, the seed is the chosen one. An early stop and a list have

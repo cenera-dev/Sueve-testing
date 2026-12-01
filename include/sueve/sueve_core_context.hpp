@@ -22,8 +22,8 @@ namespace detail {
 // DECLARED is a SUCCEED(), which tests nothing.
 enum class CheckKind : std::uint8_t { TESTED, DECLARED };
 
-// Counts a check for the active test case. A check in a trial or in a failure
-// event does not count.
+// Counts a check for the active test case. A check in a trial, in a failure
+// event or in a thread without a run does not count.
 SUEVE_API void record_check(CheckKind kind);
 
 // Unlike fatal_failure_count(), it also counts the run-level failures and never

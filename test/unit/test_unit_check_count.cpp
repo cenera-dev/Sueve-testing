@@ -3,6 +3,7 @@
 #include <ostream>
 #include <source_location>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "core/sueve_core_context_impl.hpp"
@@ -244,6 +245,38 @@ TEST(CheckCountTest, ACheckInATrialDoesNotCount) {
               check_one();
             }),
             Count{.checks = 2});
+}
+
+void check_in_another_thread() {
+  std::thread([] {
+    check_one();
+    SUCCEED();
+  }).join();
+}
+
+TEST(CheckCountTest, TheChecksOfAnotherThreadDoNotCount) {
+  EXPECT_EQ(count_of(check_in_another_thread), Count{});
+  EXPECT_EQ(count_of([] {
+              check_one();
+              check_in_another_thread();
+              SUCCEED();
+            }),
+            (Count{.checks = 2, .succeeds = 1}));
+}
+
+TEST(CheckCountTest, TheThreadOfTheRunCountsAgainAfterANestedRun) {
+  EXPECT_EQ(count_of([] {
+              counts_of_tests({{.suite = "B", .name = "1", .run = check_one}});
+              check_one();
+              check_in_another_thread();
+            }),
+            Count{.checks = 1});
+}
+
+TEST(CheckCountTest, ARunInAnotherThreadCountsItsChecks) {
+  static Count count;
+  std::thread([] { count = count_of(check_one); }).join();
+  EXPECT_EQ(count, Count{.checks = 1});
 }
 
 }  // namespace
