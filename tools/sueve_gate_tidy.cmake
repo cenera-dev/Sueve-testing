@@ -124,14 +124,16 @@ function(sort_diagnostics output changed_files out_failures out_others)
 endfunction()
 
 # Code that does not compile always counts, because clang-tidy does not check
-# all of it. Its text can have several lines or no position.
+# all of it. A shortened macro note always counts, because the gate cannot see
+# the files that clang left out.
 function(check_source source changed_files)
   count_check()
   clang_tidy_result("${source}" exit_code output includes)
   sort_diagnostics("${output}" "${changed_files}" failures others)
   if(NOT exit_code MATCHES "^[01]$"
      OR (exit_code EQUAL 1 AND "${failures}${others}" STREQUAL "")
-     OR "\n${output}" MATCHES "clang-diagnostic-error|fatal error: |\nerror: ")
+     OR "\n${output}\n${includes}" MATCHES
+        "\nError while processing|\nerror: |\n[^\n|]*note: [(]skipping [0-9]+ expansions")
     report_check_failure("${source}" "clang-tidy: exit code ${exit_code}\n${output}\n${includes}")
     return()
   endif()
