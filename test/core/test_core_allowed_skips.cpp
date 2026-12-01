@@ -64,6 +64,10 @@ TEST(AllowedSkipsTest, ACommentEndsAtTheEndOfTheLine) {
             (AllowedSkips{"B.2", "C.3"}));
 }
 
+TEST(AllowedSkipsTest, TheFirstHashStartsTheComment) {
+  EXPECT_EQ(parse_allowed_skips("A.1 # see # 2\n## B.2"), AllowedSkips{"A.1"});
+}
+
 struct Run {
   int exit_code = -1;
   Lines events;
