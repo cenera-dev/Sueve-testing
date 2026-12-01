@@ -66,6 +66,15 @@ if(MODE STREQUAL "fast")
 endif()
 message("sueve gate: ${passed}")
 END
+  cat >tools/sueve_check_names.cmake <<'END'
+file(APPEND "${CMAKE_CURRENT_LIST_DIR}/../../runs" "names\n")
+if(NOT EXISTS "${CMAKE_CURRENT_LIST_DIR}/../../names_fail")
+  message(STATUS "sueve_check_names: 1 files checked, no violations")
+else()
+  message(FATAL_ERROR "violation")
+endif()
+END
+  echo one >f.md
   echo one >f.txt
   echo one >f.cpp
   g add .
@@ -324,6 +333,31 @@ main_forms() {
   main_form 'OPEN: the hook is gone' moved moved 'rm .git/hooks/reference-transaction; g merge -q --ff-only work/a'
 }
 
+# name, expected checks, prepare in the worktree, command
+documentation_form() {
+  wanted "documentation: $1" || return 0
+  make_repository
+  (cd "$wt" && eval "$3") >/dev/null 2>&1
+  install_hooks
+  touch "$base/gate_passes"
+  (cd "$wt" && eval "$4") >/dev/null 2>&1 && result=made || result=refused
+  report "documentation: $1" "$2" "$(cat "$base/runs" 2>/dev/null) $result"
+}
+
+documentation_forms() {
+  documentation_form 'one file' 'names made' 'echo 1 >>f.md; g add .' 'g commit -q -m x'
+  documentation_form 'a new file with spaces' 'names made' 'mkdir d; echo 1 >"d/a b.md"; g add .' 'g commit -q -m x'
+  documentation_form 'a code file too' 'fast made' 'echo 1 >>f.md; echo 1 >>f.cpp; g add .' 'g commit -q -m "[DOCS] x"'
+  documentation_form 'code that is not staged' 'names made' 'echo 1 >>f.md; g add .; echo 1 >>f.cpp' 'g commit -q -m x'
+  documentation_form 'commit -a with code' 'fast made' 'echo 1 >>f.md; g add .; echo 1 >>f.cpp' 'g commit -q -a -m x'
+  documentation_form 'code renamed to md' 'fast made' 'g mv f.cpp g.md' 'g commit -q -m x'
+  documentation_form 'md.cpp' 'fast made' 'echo 1 >a.md.cpp; g add .' 'g commit -q -m x'
+  documentation_form 'nothing' 'fast made' : 'g commit -q --allow-empty -m x'
+  documentation_form 'code in the [DOCS] commit' 'fast made' 'echo 1 >>f.cpp; g add .' 'g commit -q -m "[DOCS] x"'
+  documentation_form 'the name check fails' 'names refused' 'touch ../names_fail; echo 1 >>f.md; g add .' 'g commit -q -m x'
+  documentation_form 'tools in markdown' ' refused' 'echo 1 >tools/a.md; g add .' 'g commit -q -m x'
+}
+
 single_cases() {
   wanted single || return 0
   make_repository
@@ -528,6 +562,7 @@ uncovered_forms
 kill_forms
 rules
 main_forms
+documentation_forms
 single_cases
 accept_forms
 record_forms

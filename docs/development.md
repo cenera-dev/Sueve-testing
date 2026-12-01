@@ -190,6 +190,7 @@ The guard does nothing in a clone without the installed hooks.
 ### Work with the hooks
 
 1. Commit on a work branch. The fast gate runs. Give the command a long timeout.
+   When all staged files are Markdown files, only the name check runs. Run `pierzu check .` yourself.
 2. Rebase onto `main`. A rebase, a cherry-pick and a revert do not run the gate.
 3. Run the full gate in the worktree of the branch. Read the line `record:`.
 4. Run `git merge --ff-only` in the main worktree. When the hook refuses it, no file changes.

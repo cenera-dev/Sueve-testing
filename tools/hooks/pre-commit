@@ -31,17 +31,35 @@ require_no_change_for_the_user() {
     refuse 'this change needs the user: use a branch review/*' "$reasons" "$edited"
 }
 
-run_fast_gate() {
-  [ -f tools/sueve_gate.cmake ] || refuse 'tools/sueve_gate.cmake is missing: no commit without the gate'
+changes_only_documentation() {
+  changed=$(git diff-tree -r --name-only --no-renames HEAD "$tree") && [ -n "$changed" ] || return 1
+  [ -z "$(printf '%s\n' "$changed" | grep -v '\.md$')" ]
+}
+
+run_check() { # script, end of its last line, arguments
+  script=tools/$1
+  end=$2
+  shift 2
+  [ -f "$script" ] || refuse "$script is missing: no commit without the gate"
   cmake=$(find_cmake)
   [ -n "$cmake" ] || refuse 'cmake was not found: no commit without the gate'
-  output=$("$cmake" -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -DMODE=fast -P tools/sueve_gate.cmake 2>&1)
+  output=$("$cmake" "$@" -P "$script" 2>&1)
   exit_code=$?
   output=$(printf '%s\n' "$output" | tr -d '\r')
   printf '%s\n' "$output" >&2
   [ $exit_code -eq 0 ] || refuse 'the gate failed: no commit'
-  [ "${output##*
-}" = 'sueve gate: PASSED (fast)' ] || refuse 'the gate did not print its last line: no commit'
+  case $output in
+    *"$end") ;;
+    *) refuse 'the gate did not print its last line: no commit' ;;
+  esac
+}
+
+run_fast_gate() {
+  if changes_only_documentation; then
+    run_check sueve_check_names.cmake 'no violations'
+  else
+    run_check sueve_gate.cmake 'sueve gate: PASSED (fast)' -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -DMODE=fast
+  fi
 }
 
 # git makes the commit when a signal kills this hook. Then there is no stamp,
