@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <numeric>
 #include <utility>
 #include <vector>
 
@@ -42,11 +43,20 @@ BenchResult statistics_of(Numbers samples) {
   return result;
 }
 
-// 7 has no common factor with the counts of the tests.
+// Only a step without a common factor gives each number one time.
+std::size_t mixing_step(std::size_t count) {
+  std::size_t step = 7;
+  while (count > 0 && std::gcd(step, count) != 1) {
+    ++step;
+  }
+  return step;
+}
+
 Numbers mixed_numbers_to(std::size_t count) {
+  const std::size_t step = mixing_step(count);
   Numbers numbers;
   for (std::size_t i = 0; i < count; ++i) {
-    numbers.push_back(static_cast<double>(((i * 7) % count) + 1));
+    numbers.push_back(static_cast<double>(((i * step) % count) + 1));
   }
   return numbers;
 }
@@ -152,6 +162,11 @@ TEST(StatisticsTest, FiveSamplesHaveTheCompleteRangeAsInterval) {
 TEST(StatisticsTest, ThirtySamplesFillEachStatistic) {
   EXPECT_EQ(statistic_members(statistics_of(mixed_numbers_to(30))),
             (Numbers{15.5, 10, 21, 1, 30}));
+}
+
+TEST(StatisticsTest, ThirtyFiveSamplesFillEachStatistic) {
+  EXPECT_EQ(statistic_members(statistics_of(mixed_numbers_to(35))),
+            (Numbers{18, 12, 24, 1, 35}));
 }
 
 TEST(StatisticsTest, ManySamplesFillEachStatistic) {
