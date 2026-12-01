@@ -88,6 +88,7 @@ A note in this line is a limit of the result. Tell it to the reviewer:
 Other limits of the gate:
 
 - When a changed header is inactive in its source, clang-tidy tries 8 other sources. If no source reads it, the check fails.
+- clang shows 6 levels of a macro. When a header changed, a warning with more levels is a failure in each file.
 - clang-tidy checks a source with the compile definitions of one of its targets.
 - A change of `.clang-format` or `.clang-tidy` does not check the files that did not change.
 

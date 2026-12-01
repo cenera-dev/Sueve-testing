@@ -73,7 +73,8 @@ function(located_lines_of output out)
   string(REPLACE "]" ")" output "${output}")
   string(REPLACE ";" "," output "${output}")
   string(REGEX MATCHALL
-    "\n[^ \n|][^\n|]*:[0-9]+:[0-9]+: (fatal error|error|warning|note): [^\n]*" lines "\n${output}")
+    "\n(note: [(]skipping|[^ \n|][^\n|]*:[0-9]+:[0-9]+: (fatal error|error|warning|note): )[^\n]*"
+    lines "\n${output}")
   list(TRANSFORM lines REPLACE "^\n" "")
   set(${out} "${lines}" PARENT_SCOPE)
 endfunction()
@@ -98,6 +99,21 @@ function(is_in_changed_file line changed_files out)
   endif()
 endfunction()
 
+# clang shortens a long macro note, so the gate cannot see some files. Each
+# changed header could be one of them.
+function(can_be_cause line changed_files out)
+  if(NOT line MATCHES "^note: ")
+    is_in_changed_file("${line}" "${changed_files}" result)
+  else()
+    list(FILTER changed_files INCLUDE REGEX "${GATE_HEADER_REGEX}")
+    set(result FALSE)
+    if(changed_files)
+      set(result TRUE)
+    endif()
+  endif()
+  set(${out} ${result} PARENT_SCOPE)
+endfunction()
+
 # The first line is the place of use, and the cause can be in a note: a macro,
 # or a step of the analyzer.
 function(sort_diagnostics output changed_files out_failures out_others)
@@ -106,14 +122,14 @@ function(sort_diagnostics output changed_files out_failures out_others)
   set(others "")
   set(diagnostic "")
   foreach(line IN LISTS lines)
-    if(NOT line MATCHES ":[0-9]+:[0-9]+: note: ")
+    if(NOT line MATCHES "(^|:[0-9]+:[0-9]+: )note: ")
       set(diagnostic "${line}")
       list(APPEND others "${diagnostic}")
-    elseif(NOT line MATCHES "expanded from macro" AND NOT diagnostic MATCHES "clang-analyzer-")
+    elseif(NOT line MATCHES "expanded from macro|^note: " AND NOT diagnostic MATCHES "clang-analyzer-")
       continue()
     endif()
-    is_in_changed_file("${line}" "${changed_files}" changed)
-    if(changed)
+    can_be_cause("${line}" "${changed_files}" cause)
+    if(cause OR line MATCHES "clang-diagnostic-error")
       list(APPEND failures "${diagnostic}")
       list(REMOVE_ITEM others "${diagnostic}")
     endif()
@@ -124,8 +140,7 @@ function(sort_diagnostics output changed_files out_failures out_others)
 endfunction()
 
 # Code that does not compile always counts, because clang-tidy does not check
-# all of it. A shortened macro note always counts, because the gate cannot see
-# the files that clang left out.
+# all of it.
 function(check_source source changed_files)
   count_check()
   clang_tidy_result("${source}" exit_code output includes)
@@ -133,8 +148,10 @@ function(check_source source changed_files)
   if(NOT exit_code MATCHES "^[01]$"
      OR (exit_code EQUAL 1 AND "${failures}${others}" STREQUAL "")
      OR "\n${output}\n${includes}" MATCHES
-        "\nError while processing|\nerror: |\n[^\n|]*note: [(]skipping [0-9]+ expansions")
-    report_check_failure("${source}" "clang-tidy: exit code ${exit_code}\n${output}\n${includes}")
+        "\nError while processing|\nerror: ")
+    string(REGEX REPLACE "(^|\n)[.]+ [^\n]*" "" errors "${includes}")
+    report_check_failure("${source}"
+      "clang-tidy did not process it, exit code ${exit_code}\n${output}\n${errors}")
     return()
   endif()
   foreach(failure IN LISTS failures)
@@ -251,7 +268,10 @@ set(CANARY_MACRO build/vs2026/sueve_gate/canary/test/test_tidy_macro.hpp)
 function(write_canary)
   file(WRITE "${GATE_ROOT}/${CANARY_HEADER}" "inline int BadNameInHeader() { return 1; }\n")
   file(WRITE "${GATE_ROOT}/${CANARY_MACRO}"
-    "#define BAD_WRITE() do { int* bad = nullptr; *bad = 1; } while (false)\n")
+    "#define BAD_1() do { int* bad = nullptr; *bad = 1; } while (false)\n\
+#define BAD_2() BAD_1()\n#define BAD_3() BAD_2()\n#define BAD_4() BAD_3()\n\
+#define BAD_5() BAD_4()\n#define BAD_6() BAD_5()\n#define BAD_7() BAD_6()\n\
+#define BAD_8() BAD_7()\n#define BAD_WRITE() BAD_8()\n")
   string(CONCAT code
     "#include \"../test/test_tidy.hpp\"\n#include \"test_tidy_macro.hpp\"\n"
     "int BadNameInSource() { return BadNameInHeader(); }\n"
@@ -271,6 +291,8 @@ function(check_canary)
   expect_canary_failure(${CANARY} "'BadNameInSource'" "${output}")
   expect_canary_failure(${CANARY_HEADER} "'BadNameInHeader'" "${output}")
   expect_canary_failure(${CANARY_MACRO} "clang-analyzer-core.NullDereference" "${output}")
+  # The long macro note: this header is not in it, but it could be.
+  expect_canary_failure(${CANARY_HEADER} "clang-analyzer-core.NullDereference" "${output}")
   sort_diagnostics("${output}" "CMakeLists.txt" failures others)
   if(NOT failures STREQUAL "" OR others STREQUAL "")
     report_check_failure(canary "a warning in an unchanged file is not a note: ${failures}")
