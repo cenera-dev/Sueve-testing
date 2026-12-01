@@ -1,0 +1,161 @@
+#!/usr/bin/perl
+# Claude Code runs this before each Bash and PowerShell call. It refuses the
+# commands that switch off the hooks of the gate. Exit code 2 blocks the call.
+#
+# It stops a mistake and not an intention: it does not look into scripts.
+
+use strict;
+use warnings;
+
+my $input = do { local $/; <STDIN> };
+exit 0 unless defined $input && $input =~ /git|\.claude|sueve_/i;
+
+# A clone without the installed hooks has nothing to protect.
+my $project = $ENV{CLAUDE_PROJECT_DIR} // '.';
+exit 0 if -d "$project/.git" && !-e "$project/.git/hooks/sueve_gate_rules.sh";
+
+require JSON::PP;
+my $call = JSON::PP::decode_json($input);
+my $is_powershell = $call->{tool_name} eq 'PowerShell';
+
+my %PREFIX = map { $_ => 1 } qw(env command exec time nohup xargs sudo if then else elif do while until ! export);
+my %SHELL = map { $_ => 1 } qw(sh bash eval powershell pwsh cmd iex invoke-expression);
+my %WRITER = map { $_ => 1 } qw(rm mv ln chmod touch truncate tee unlink rmdir del erase rd ren
+  remove-item ri move-item mi rename-item rni new-item ni set-content sc add-content ac
+  out-file clear-content clc);
+my %COPIER = map { $_ => 1 } qw(cp copy install copy-item cpi);
+my %GIT_VALUE = map { $_ => 1 } qw(-C --git-dir --work-tree --namespace --exec-path);
+
+check_text($call->{tool_input}{command});
+exit 0;
+
+sub block {
+  print STDERR "sueve guard: this call $_[0]. Only the user does this. Do not try another form: report it.\n";
+  exit 2;
+}
+
+# The text of a here-document is data.
+sub without_here_documents {
+  my ($text) = @_;
+  $text =~ s/\r//g;
+  return $text =~ s/@(['"])\n.*?\n\1@/''/gsr if $is_powershell;
+  return $text =~ s/<<-?\s*(['"\\]?)(\w+)\1?([^\n]*)\n(?:.*?\n)??\s*\2(?=\n|\)|$)/$3/gsr;
+}
+
+# Simple commands as lists of words, without the quotes. A redirection is the
+# word '>' and then its file.
+sub simple_commands {
+  my ($text) = @_;
+  my $escape = $is_powershell ? qr/`/ : qr/\\/;
+  my (@commands, @words, $word);
+  my $end_word = sub { push @words, $word if defined $word; undef $word };
+  for ($text) {
+    while (!/\G\z/gc) {
+      if (/\G$escape\n/gc) { }
+      elsif (/\G$escape(.)/gcs || /\G'([^']*)'/gc) { $word = ($word // '') . $1 }
+      elsif (/\G"((?:[^"\\`]++|\\.|`.)*+)"/gcs) { $word = ($word // '') . $1 }
+      elsif (/\G\d?&?>[>|]?(?!&)/gc) { $end_word->(); push @words, '>' }
+      elsif (/\G\d?>&\d?/gc) { $end_word->() }
+      elsif (/\G(?:[\n;|&(){}]|`)/gc) { $end_word->(); push @commands, [@words]; @words = () }
+      elsif (/\G[ \t]+/gc) { $end_word->() }
+      elsif (/\G(.)/gcs) { $word = ($word // '') . $1 }
+    }
+  }
+  $end_word->();
+  return grep { @$_ } @commands, [@words];
+}
+
+sub check_text {
+  my ($text) = @_;
+  check_command(@$_) for simple_commands(without_here_documents($text));
+}
+
+sub check_assignment {
+  block('sets a variable of the gate or of the git configuration')
+    if $_[0] =~ /^(?:\$env:)?(?:GIT_CONFIG(?:_\w+)?|SUEVE_USER_ACCEPTS)(?:=|$)/i;
+}
+
+sub is_protected {
+  my $path = lc($_[0] =~ s{\\}{/}gr);
+  return $path =~ m{(^|/)\.git/(.*/)?(hooks|refs|packed-refs|config|config\.worktree|sueve-gate[^/]*)(/|$)}
+    || $path =~ m{(^|/)\.git/?$}
+    || $path =~ m{(^|/)\.claude/settings(\.local)?\.json$};
+}
+
+sub check_write {
+  block("writes to $_") for grep { is_protected($_) } @_;
+}
+
+sub check_command {
+  my @words = @_;
+  for my $index (0 .. $#words - 1) {
+    check_write($words[$index + 1]) if $words[$index] eq '>';
+  }
+  my $name = '';
+  while (@words) {
+    $name = shift @words;
+    check_assignment($name);
+    $name = lc($name =~ s{.*[/\\]}{}r) =~ s/\.exe$//r;
+    last unless $PREFIX{$name} || $name =~ /^\w+=/ || $name =~ /^-/;
+  }
+  if ($name eq 'timeout') {
+    shift @words while @words && $words[0] =~ /^(-|\d|[A-Z]+$)/;
+    return check_command(@words);
+  }
+  return check_shell(@words) if $SHELL{$name};
+  return check_git(@words) if $name eq 'git';
+  block('installs or removes the hooks')
+    if $name eq 'sueve_hooks.sh' && grep { /^(un)?install$/ } @words;
+  check_write(@words) if $WRITER{$name} || ($name =~ /^(sed|perl)$/ && grep { /^-\w*i/ } @words);
+  check_write($words[-1]) if $COPIER{$name} && @words;
+  check_write(map { /^of=(.*)/ } @words) if $name eq 'dd';
+}
+
+sub check_shell {
+  my @words = @_;
+  shift @words while @words && $words[0] =~ m{^(-|/c$)};
+  return unless @words;
+  check_text("@words");
+}
+
+sub check_git {
+  my @words = @_;
+  while (@words && $words[0] =~ /^-/) {
+    my $option = shift @words;
+    my $value = $option =~ /^(-c|--config-env)$/ ? shift @words // '' : $option;
+    block('changes the folder of the hooks') if $value =~ /core\.hookspath/i;
+    block('makes an alias that skips the hooks') if $value =~ /alias\..*--no-veri/i;
+    shift @words if $GIT_VALUE{$option};
+  }
+  my $command = shift @words // '';
+  check_commit(@words) if $command eq 'commit';
+  check_config(@words) if $command eq 'config';
+  block('skips the hooks') if $command eq 'merge' && grep { /^--no-veri/ } options(@words);
+  block('makes main another name of a branch')
+    if $command eq 'symbolic-ref' && "@words" =~ m{^(?:-\S+ )*refs/heads/main\b}i;
+}
+
+sub options {
+  my @options;
+  while (@_ && $_[0] ne '--') {
+    my $word = shift;
+    push @options, $word if $word =~ /^-/;
+    shift if $word =~ /^(-[a-zA-Z]*[mFCct]|--(message|file|author|date|trailer|template|fixup|squash))$/;
+  }
+  return @options;
+}
+
+sub check_commit {
+  for my $option (options(@_)) {
+    block('skips the hooks') if $option =~ /^--no-veri/ || $option =~ /^-[^-mFCctSu]*n/;
+  }
+}
+
+sub check_config {
+  my @words = @_;
+  return unless "@words" =~ /hookspath|alias\..*--no-veri/i;
+  my @names = grep { !/^-/ } @words;
+  shift @names if @names && $names[0] =~ /^(get|set|unset|list)$/;
+  block('changes the folder of the hooks or makes an alias that skips them')
+    if @names > 1 || grep { /^(--unset|--add|--replace-all|unset|set)/ } @words;
+}
