@@ -64,12 +64,13 @@ check_process(results_without_a_value PROBE sueve_process_passing EXIT 2
 check_process(results_with_an_empty_value PROBE sueve_process_passing EXIT 2
   CONTAINS "invalid value '' for --results: expected a file path" LACKS "[ RUN      ]"
   ARGUMENTS --results=)
+# A relative path: check_process() accepts no bracket, and a build path can have one.
 check_process(results_in_a_missing_folder PROBE sueve_process_passing EXIT 2
-  CONTAINS "/missing_folder/results.json'. No test cases ran.\n" LACKS "[ RUN      ]"
-  ARGUMENTS "--results=${sueve_binary_dir}/missing_folder/results.json")
+  CONTAINS "'sueve_missing_folder/results.json'. No test cases ran.\n" LACKS "[ RUN      ]"
+  ARGUMENTS --results=sueve_missing_folder/results.json)
 check_process(results_in_a_missing_folder_and_no_tests PROBE sueve_process_no_tests EXIT 2
   CONTAINS "No test cases ran.\nNo tests registered."
-  ARGUMENTS "--results=${sueve_binary_dir}/missing_folder/results.json")
+  ARGUMENTS --results=sueve_missing_folder/results.json)
 check_process(results_with_an_own_file_system PROBE sueve_process_own_file_system EXIT 0
   CONTAINS "\nresults.json: ${complete_results}" LACKS "nested.json: ")
 # The text ends a line in the console, and a JSON string in the file.
