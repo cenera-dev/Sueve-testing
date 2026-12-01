@@ -1,12 +1,16 @@
 sueve_add_module(sueve_bench
     SOURCES
+        sueve_bench_baseline.cpp
         sueve_bench_benchmark.cpp
+        sueve_bench_compare.cpp
         sueve_bench_measure.cpp
         sueve_bench_run.cpp
         sueve_bench_statistics.cpp
     HEADERS
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_bench.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_bench_benchmark.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/bench/sueve_bench_baseline.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/bench/sueve_bench_compare.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/bench/sueve_bench_measure.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/bench/sueve_bench_sample.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/bench/sueve_bench_statistics.hpp)

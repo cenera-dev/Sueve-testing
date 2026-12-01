@@ -3,6 +3,8 @@ sueve_add_tests(
         test_bench_benchmark.cpp
         test_bench_macro.cpp
     PRIVATE
+        test_bench_baseline.cpp
+        test_bench_compare.cpp
         test_bench_measure.cpp
         test_bench_ndebug.cpp
         test_bench_run.cpp
