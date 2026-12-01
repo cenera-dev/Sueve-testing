@@ -113,6 +113,7 @@ Other limits of the gate:
 - A new check in `.clang-tidy` can find more warnings in the test files of the gate. Then `clang-tidy` fails.
 - clang-tidy checks a changed header through one source. It does not check the macros and templates that this source does not use.
 - The complete `clang-tidy` check has a limit of 30 minutes. A change of many test files can need more in the full mode.
+- Pierzu does not measure the files in `test/`. A complex test function gives no warning and does not change the score.
 - A Pierzu warning of the base that gets a worse value is not new. Only the score can stop it.
 - When the base has a Pierzu warning, a test of the same file can hide a new one.
 - When the base has a Pierzu clone warning, each change can fail.
