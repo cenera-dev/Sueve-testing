@@ -7,7 +7,6 @@
 #include <utility>
 #include <vector>
 
-#include "core/sueve_core_config.hpp"
 #include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_runner.hpp"
 #include "core/test_core_early_failures.hpp"
@@ -531,27 +530,8 @@ OutsideRuns see_outside_runs() {
   return seen;
 }
 
-#ifdef SUEVE_HAS_EXCEPTIONS
-
-// The values of a default object fail the tests.
-OutsideRuns see_outside_runs_at_start() noexcept {
-  try {
-    return keep_early_failures(see_outside_runs);
-  } catch (...) {
-    return {};
-  }
-}
-
-#else
-
-OutsideRuns see_outside_runs_at_start() noexcept {
-  return keep_early_failures(see_outside_runs);
-}
-
-#endif
-
-// In a test, there is always a run. Only code before main() is in no run.
-const OutsideRuns OUTSIDE_RUNS = see_outside_runs_at_start();
+const OutsideRuns OUTSIDE_RUNS =
+    sueve_test::value_before_main(see_outside_runs);
 
 TEST(RunAccessTest, OutsideARunThereIsNoCurrentRun) {
   EXPECT_EQ(OUTSIDE_RUNS.lines,

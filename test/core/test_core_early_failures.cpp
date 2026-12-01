@@ -1,0 +1,45 @@
+#include "core/test_core_early_failures.hpp"
+
+#include <cstddef>
+#include <source_location>
+#include <string>
+#include <vector>
+
+#include "sueve/sueve_core_context.hpp"
+#include "sueve/sueve_unit.hpp"
+
+namespace {
+
+using sueve_test::keep_early_failures;
+using sueve_test::take_early_messages;
+
+using Lines = std::vector<std::string>;
+
+struct KeptFailures {
+  std::size_t left_by_take = 99;
+  Lines given_back;
+};
+
+std::size_t count_early_failures() { return take_early_messages().size(); }
+
+// The last step takes the planted failure, so that it does not fail the run.
+KeptFailures see_kept_failures() {
+  KeptFailures seen;
+  sueve::report_failure(std::source_location{}, false, "planted");
+  seen.left_by_take = keep_early_failures(count_early_failures);
+  seen.given_back = take_early_messages();
+  return seen;
+}
+
+const KeptFailures KEPT_FAILURES =
+    sueve_test::value_before_main(see_kept_failures);
+
+TEST(KeepEarlyFailuresTest, TakesTheEarlyFailures) {
+  EXPECT_EQ(KEPT_FAILURES.left_by_take, 0U);
+}
+
+TEST(KeepEarlyFailuresTest, GivesTheEarlyFailuresBack) {
+  EXPECT_EQ(KEPT_FAILURES.given_back, Lines{"planted"});
+}
+
+}  // namespace

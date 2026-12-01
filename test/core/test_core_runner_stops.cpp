@@ -4,7 +4,6 @@
 #include <string_view>
 #include <vector>
 
-#include "core/sueve_core_config.hpp"
 #include "core/sueve_core_runner.hpp"
 #include "core/test_core_early_failures.hpp"
 #include "core/test_core_event_recorder.hpp"
@@ -216,33 +215,16 @@ RunsBeforeMain make_runs_before_main() {
 }
 
 const RunsBeforeMain& runs_before_main() {
-  static const RunsBeforeMain RUNS =
-      sueve_test::keep_early_failures(make_runs_before_main);
+  static const RunsBeforeMain RUNS = make_runs_before_main();
   return RUNS;
 }
 
-#ifdef SUEVE_HAS_EXCEPTIONS
-
-// An exception before main() would end the process before it shows a test.
-bool run_before_main() noexcept {
-  try {
-    runs_before_main();
-    return true;
-  } catch (...) {
-    return false;
-  }
-}
-
-#else
-
-bool run_before_main() noexcept {
+bool run_before_main() {
   runs_before_main();
   return true;
 }
 
-#endif
-
-const bool RAN_BEFORE_MAIN = run_before_main();
+const bool RAN_BEFORE_MAIN = sueve_test::value_before_main(run_before_main);
 
 Lines passing_run_events() {
   return {"run_start 1",         "iteration_start 1",

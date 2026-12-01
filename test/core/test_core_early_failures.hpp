@@ -2,6 +2,7 @@
 #define TEST_CORE_EARLY_FAILURES_HPP
 
 #include <array>
+#include <string>
 #include <vector>
 
 #include "core/sueve_core_config.hpp"
@@ -28,6 +29,14 @@ inline std::vector<sueve::Failure> take_early_failures() {
   const sueve::detail::RunScope run(sueve::detail::EarlierFailures::TAKE);
   sueve::detail::send_run_level_failures(reporters);
   return keeper.failures();
+}
+
+inline std::vector<std::string> take_early_messages() {
+  std::vector<std::string> messages;
+  for (const sueve::Failure& failure : take_early_failures()) {
+    messages.push_back(failure.message);
+  }
+  return messages;
 }
 
 #ifdef SUEVE_HAS_EXCEPTIONS
@@ -63,6 +72,28 @@ auto keep_early_failures(Step step) {
   sueve::detail::record_failures(failures);
   return value;
 }
+
+#ifdef SUEVE_HAS_EXCEPTIONS
+
+// Only code before main() is in no run. After an exception there, the values of
+// a default object must fail the tests.
+template <typename Step>
+auto value_before_main(Step step) noexcept -> decltype(step()) {
+  try {
+    return keep_early_failures(step);
+  } catch (...) {
+    return {};
+  }
+}
+
+#else
+
+template <typename Step>
+auto value_before_main(Step step) noexcept {
+  return keep_early_failures(step);
+}
+
+#endif
 
 }  // namespace sueve_test
 

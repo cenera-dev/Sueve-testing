@@ -316,27 +316,8 @@ OutermostRuns outermost_runs() {
   return seen;
 }
 
-#ifdef SUEVE_HAS_EXCEPTIONS
-
-// The values of a default object fail the tests.
-OutermostRuns see_outermost_runs() noexcept {
-  try {
-    return sueve_test::keep_early_failures(outermost_runs);
-  } catch (...) {
-    return {};
-  }
-}
-
-#else
-
-OutermostRuns see_outermost_runs() noexcept {
-  return sueve_test::keep_early_failures(outermost_runs);
-}
-
-#endif
-
-// In a test, each run is nested. Only code before main() is in no run.
-const OutermostRuns OUTERMOST_RUNS = see_outermost_runs();
+const OutermostRuns OUTERMOST_RUNS =
+    sueve_test::value_before_main(outermost_runs);
 
 TEST(ContextOutermostRunTest, KeepLeavesTheEarlierFailuresForTheNextRun) {
   EXPECT_FALSE(OUTERMOST_RUNS.kept_failures_sent);
