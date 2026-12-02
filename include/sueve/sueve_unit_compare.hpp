@@ -174,8 +174,9 @@ void print_erased(std::ostream& os, const void* address) {
 
 template <typename T>
 std::string printed_value(const T& value) {
-  const auto* const value_address = std::addressof(value);
-  return printed_text(&print_erased<decltype(value_address)>,
+  using ValueAddress = decltype(std::addressof(value));
+  const ValueAddress value_address = std::addressof(value);
+  return printed_text(&print_erased<ValueAddress>,
                       static_cast<const void*>(&value_address));
 }
 
