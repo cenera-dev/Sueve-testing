@@ -2,6 +2,8 @@ cmake_path(GET CMAKE_CURRENT_LIST_DIR PARENT_PATH GATE_ROOT)
 set(GATE_WORK_DIR "${GATE_ROOT}/build/vs2026/sueve_gate")
 set(GATE_MAIN_DIR "${GATE_WORK_DIR}/main")
 set(GATE_CANARY_DIR "${GATE_WORK_DIR}/canary/test")
+# The gate clears the folder of this file before the first check.
+set(GATE_NEEDS_USER_FILE "${GATE_WORK_DIR}/logs/needs_the_user.txt")
 
 # Build output, private folders and settings that a session can write.
 set(GATE_IGNORED_FOLDERS

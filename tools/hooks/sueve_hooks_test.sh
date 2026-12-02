@@ -41,6 +41,10 @@ if(NOT DEFINED MODE)
 endif()
 commit_of(HEAD commit)
 remove_record("${MODE}" "${CONFIG}" "${commit}")
+file(REMOVE "${GATE_NEEDS_USER_FILE}")
+if(EXISTS "${GATE_ROOT}/../gate_needs_the_user")
+  file(WRITE "${GATE_NEEDS_USER_FILE}" "pierzu: kind=removed_test file=t.cpp\npierzu: kind=pierzu_ignore file=f.cpp\n")
+endif()
 file(APPEND "${GATE_ROOT}/../runs" "${MODE}\n")
 if(EXISTS "${GATE_ROOT}/../gate_slow")
   execute_process(COMMAND sleep 6)
@@ -409,6 +413,39 @@ accept_forms() { # a protected change with a record
   done
 }
 
+# The gate passed, but Pierzu sent the change to a person: the record names why.
+needs_the_user_form() { # name, expected, accepts: none, full or other, a second gate run without reasons
+  wanted "needs the user: $1" || return 0
+  make_repository
+  echo build/ >>"$main/.git/info/exclude"
+  install_hooks
+  touch "$base/gate_passes" "$base/gate_needs_the_user"
+  cd "$wt" && stage && g commit -q --no-verify -m n
+  new=$(git rev-parse HEAD)
+  gate_output=$(run_gate "$wt")
+  [ -z "$4" ] || { rm "$base/gate_needs_the_user" && gate_output=$(run_gate "$wt"); }
+  cd "$main"
+  old=$(git rev-parse HEAD)
+  case $3 in
+    full) accepts=$new ;;
+    other) accepts=0000000 ;;
+    *) accepts= ;;
+  esac
+  output=$(SUEVE_USER_ACCEPTS=$accepts g merge -q --ff-only work/a 2>&1)
+  result=blocked
+  [ "$(git rev-parse HEAD)" = "$old" ] || result=moved
+  case $output in *kind=removed_test*kind=pierzu_ignore*) result="$result, reasons shown" ;; esac
+  report "needs the user: $1" "$2" "$result"
+  [ "$result" = "$2" ] || printf '%s\n' "$gate_output" "$output" | head -n 8
+}
+
+needs_the_user_forms() {
+  needs_the_user_form 'no accept' 'blocked, reasons shown' none
+  needs_the_user_form 'accept of the commit' moved full
+  needs_the_user_form 'accept of another commit' 'blocked, reasons shown' other
+  needs_the_user_form 'a later run without reasons' moved none again
+}
+
 # The gate writes a record only for a clean tree of the commit that it checked.
 record_form() { # name, expected, prepare, arguments of the gate
   wanted "record: $1" || return 0
@@ -570,6 +607,7 @@ main_forms
 documentation_forms
 single_cases
 accept_forms
+needs_the_user_forms
 record_forms
 working_day
 installer

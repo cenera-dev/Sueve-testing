@@ -113,7 +113,7 @@ flowchart LR
 | `clang-format` | The format of each C++ file that differs from the base, without `clang-format off` |
 | `clang-tidy` | No warning in these files. A header needs a `.cpp` file that includes it. This check runs beside the next four checks |
 | `test_count`, `smoke`, `process`, `compile` | The check scripts below |
-| `pierzu` | A score of 90 or more, and no finding that the change makes new or worse (`pierzu check --changed-since`). No `.pierzu`, and a `pierzu.toml` with only the `SUEVE_API` line. Exit code 3 of Pierzu is the failure `pierzu_human`: the change needs Human review |
+| `pierzu` | A score of 90 or more, and no finding that the change makes new or worse (`pierzu check --changed-since`). No `.pierzu`, and a `pierzu.toml` with only the `SUEVE_API` line. An Info finding, such as unreadable code, is only a note |
 
 The base is the newest commit of `main` that your branch has. Rebase before you merge, and run the gate again.
 
@@ -126,6 +126,7 @@ A note in this line is a limit of the result. Tell it to the reviewer:
 
 - Pierzu cannot read all code of a changed file, so it did not measure that code.
   One old finding of a file can hide new code of the same file.
+- The change needs the user. The record of the gate gives the reasons of Pierzu. See [Changes that need the user](#changes-that-need-the-user).
 - clang-tidy does not see the code that belongs to an option of `cl`.
 - clang-tidy found warnings in files that did not change. They are not a failure, but a changed file can be their cause.
 - Some files are not committed. The gate checks the files on disk, and a merge takes the commits.
@@ -140,7 +141,11 @@ Other limits of the gate:
 - clang-tidy checks a changed header through one source. It does not check the macros and templates that this source does not use.
 - The complete `clang-tidy` check has a limit of 30 minutes. A change of many test files can need more in the full mode.
 - Pierzu does not measure the files in `test/`. A complex test function gives no warning and does not change the score.
-- For the limits of the comparison, read the section "Checking a change" of `docs/known-limits.md` in the Pierzu repository.
+- Pierzu does not see one test deleted and another test added in the same change, or a test renamed and emptied.
+- Pierzu does not see one test switched off and another test switched on in the same change.
+- Pierzu does not see a check switched off in `.clang-tidy`. The hook of `main` sends that change to the user.
+- Pierzu does not see a function that moves into test code and changes in the same change.
+- For all limits of the comparison, read the section "Checking a change" of `docs/known-limits.md` in the Pierzu repository.
 - git does not show ignored files and files that are marked as unchanged. The gate checks them, but the note does not count them.
 - The option `OneLineFormatOffRegex` in `.clang-format` can hide lines from the format check.
 - clang-tidy checks a source with the compile definitions of one of its targets.
@@ -174,7 +179,7 @@ flowchart LR
 | --- | --- |
 | `pre-commit`, `pre-merge-commit` | Runs the fast gate of the worktree. After a pass, it writes a stamp with the hash of the files |
 | `commit-msg` | Refuses the commit without this stamp. git ignores a `pre-commit` hook that a signal stops |
-| `reference-transaction` | Refuses to move `main` to a commit without a record of the full gate |
+| `reference-transaction` | Refuses to move `main` to a commit without a record of the full gate, and to a change that needs the user |
 | `sueve_gate_rules.sh` | The rules that the hooks share |
 | `sueve_claude_guard.py` | Refuses commands of Claude Code that switch off the hooks |
 | `sueve_hooks.sh` | Installs, checks and removes the hooks |
@@ -240,6 +245,8 @@ The hook of `main` refuses these changes, also with a record:
 - A change of `tools/`, `cmake/`, `.claude/` or `test/bootstrap/expected_smoke_output.txt`.
 - A change of a `.clang-tidy`, `.clang-format` or `.gitattributes` file.
 - A new line with `NOLINT`, a disabled warning or `SKIP(`. A moved line is also a new line. Markdown files are free.
+- A change that Pierzu sends to a person: a new `pierzu-ignore`, a switched-off lint, a skipped or removed test, or a changed `pierzu.toml`.
+  The gate passes and writes the reasons in the record, after the line of the commit. The hook shows them.
 
 The branch `review/<name>` is for these changes. On other branches, `pre-commit` refuses them early.
 The hook of `main` does not use the branch name, because each agent can make a branch.
