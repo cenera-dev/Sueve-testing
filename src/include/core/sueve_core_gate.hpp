@@ -40,6 +40,11 @@ struct GateResult {
   std::vector<GateReason> reasons;
 };
 
+// One line for each reason, `gate: no_checks: S.N`, at most ten, then the
+// number of the others.
+[[nodiscard]] std::vector<std::string> gate_reason_lines(
+    const std::vector<GateReason>& reasons);
+
 // The reasons why a strict run fails, in the order of the run. A reason that
 // occurs again, for example in the next repeat, is kept one time.
 class Gate {

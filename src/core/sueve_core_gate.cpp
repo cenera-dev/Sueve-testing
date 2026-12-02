@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -24,10 +25,38 @@ static_assert(REASON_NAMES.size() ==
               static_cast<std::size_t>(GateReasonKind::BENCH_WITHOUT_NDEBUG) +
                   1);
 
+constexpr std::size_t MAX_REASON_LINES = 10;
+
+bool has_test_case(const GateReason& reason) {
+  return !reason.suite.empty() || !reason.name.empty();
+}
+
+std::string reason_line(const GateReason& reason) {
+  std::string line = "gate: ";
+  line += gate_reason_name(reason.kind);
+  if (has_test_case(reason)) {
+    line += ": " + full_name(reason.suite, reason.name);
+  }
+  return line;
+}
+
 }  // namespace
 
 std::string_view gate_reason_name(GateReasonKind kind) {
   return REASON_NAMES[static_cast<std::size_t>(kind)];
+}
+
+std::vector<std::string> gate_reason_lines(
+    const std::vector<GateReason>& reasons) {
+  const std::size_t shown = std::min(reasons.size(), MAX_REASON_LINES);
+  std::vector<std::string> lines;
+  for (const GateReason& reason : std::span(reasons).first(shown)) {
+    lines.push_back(reason_line(reason));
+  }
+  if (const std::size_t more = reasons.size() - shown; more > 0) {
+    lines.push_back("... and " + std::to_string(more) + " more.");
+  }
+  return lines;
 }
 
 Gate::Gate(AllowedSkips allowed_skips)

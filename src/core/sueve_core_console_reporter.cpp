@@ -1,11 +1,9 @@
 #include "core/sueve_core_console_reporter.hpp"
 
-#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
-#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -187,21 +185,7 @@ std::string regression_text(const BenchResult& result) {
          "% (baseline median " + time_text(result.baseline_median_ns) + ")";
 }
 
-constexpr std::size_t MAX_GATE_LINES = 10;
 constexpr std::string_view GATE_FAILED = " GATE FAILED";
-
-bool has_test_case(const GateReason& reason) {
-  return !reason.suite.empty() || !reason.name.empty();
-}
-
-std::string reason_line(const GateReason& reason) {
-  std::string line = "gate: ";
-  line += gate_reason_name(reason.kind);
-  if (has_test_case(reason)) {
-    line += ": " + detail::full_name(reason.suite, reason.name);
-  }
-  return line;
-}
 
 }  // namespace
 
@@ -313,13 +297,8 @@ void ConsoleReporter::write_gate(const GateResult& gate) {
     return;
   }
   write("\n");
-  const std::size_t shown = std::min(gate.reasons.size(), MAX_GATE_LINES);
-  for (const GateReason& reason : std::span(gate.reasons).first(shown)) {
-    write_colored_line(Color::RED, reason_line(reason));
-  }
-  if (const std::size_t more = gate.reasons.size() - shown; more > 0) {
-    write_colored_line(Color::RED,
-                       "... and " + std::to_string(more) + " more.");
+  for (const std::string& line : gate_reason_lines(gate.reasons)) {
+    write_colored_line(Color::RED, line);
   }
   write_colored_line(Color::RED, GATE_FAILED);
   _sink->flush();
