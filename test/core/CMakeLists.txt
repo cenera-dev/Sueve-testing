@@ -8,6 +8,7 @@ sueve_add_tests(
         test_core_registry_public.cpp
         test_core_run_config.cpp
     PRIVATE
+        test_core_agent_reporter.cpp
         test_core_allowed_skips.cpp
         test_core_cli.cpp
         test_core_config.cpp

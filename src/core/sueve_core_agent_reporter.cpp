@@ -1,0 +1,215 @@
+#include "core/sueve_core_agent_reporter.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/sueve_core_console_reporter.hpp"
+#include "core/sueve_core_gate.hpp"
+#include "core/sueve_core_text.hpp"
+
+namespace sueve::detail {
+
+namespace {
+
+using Lines = std::vector<std::string>;
+
+constexpr std::size_t MAX_BLOCKS = 10;
+constexpr std::size_t MAX_FAILURES = 5;
+constexpr std::size_t MAX_BLOCK_LINES = 20;
+constexpr std::size_t MAX_LINE_BYTES = 300;
+
+constexpr std::string_view CUT_MARK = " [cut]";
+constexpr std::string_view RUN_LEVEL_HEADER = "FAIL (run level)";
+
+constexpr unsigned char CONTINUATION_MASK = 0xC0U;
+constexpr unsigned char CONTINUATION_BITS = 0x80U;
+
+constexpr std::size_t GATE_REASON_KINDS =
+    static_cast<std::size_t>(GateReasonKind::BENCH_WITHOUT_NDEBUG) + 1;
+
+bool is_continuation_byte(char byte) {
+  return (static_cast<unsigned char>(byte) & CONTINUATION_MASK) ==
+         CONTINUATION_BITS;
+}
+
+std::string within_line_limit(std::string_view line) {
+  if (line.size() <= MAX_LINE_BYTES) {
+    return std::string(line);
+  }
+  std::size_t end = MAX_LINE_BYTES;
+  while (end > 0 && is_continuation_byte(line[end])) {
+    --end;
+  }
+  return std::string(line.substr(0, end)).append(CUT_MARK);
+}
+
+void mark_cut(std::string& line) {
+  if (!line.ends_with(CUT_MARK)) {
+    line += CUT_MARK;
+  }
+}
+
+void add_lines(std::string_view text, Lines& lines) {
+  std::size_t start = 0;
+  std::size_t end = text.find('\n');
+  while (end != std::string_view::npos) {
+    lines.push_back(within_line_limit(text.substr(start, end - start)));
+    start = end + 1;
+    end = text.find('\n', start);
+  }
+  lines.push_back(within_line_limit(text.substr(start)));
+}
+
+Lines failure_lines(std::span<const Failure> failures, LocationStyle style) {
+  Lines lines;
+  const std::size_t shown = std::min(failures.size(), MAX_FAILURES);
+  for (const Failure& failure : failures.first(shown)) {
+    add_lines(location_text(failure.file, failure.line, style) +
+                  ": error: " + failure.message,
+              lines);
+  }
+  if (shown < failures.size() && !lines.empty()) {
+    mark_cut(lines.back());
+  }
+  return lines;
+}
+
+// The header and the last line stay. The body loses its end.
+Lines block_of(std::string_view header, Lines body,
+               const std::optional<std::string>& last) {
+  const std::size_t room = MAX_BLOCK_LINES - 1 - (last.has_value() ? 1 : 0);
+  if (body.size() > room) {
+    body.resize(room);
+    mark_cut(body.back());
+  }
+  Lines lines{within_line_limit(header)};
+  std::ranges::move(body, std::back_inserter(lines));
+  if (last.has_value()) {
+    lines.push_back(within_line_limit(*last));
+  }
+  return lines;
+}
+
+// A property prints its own reproduce line in its failure.
+std::optional<std::string> repro_line(const TestCase& test_case,
+                                      std::uint64_t seed) {
+  if (test_case.kind == Kind::PROPERTY) {
+    return std::nullopt;
+  }
+  std::string line =
+      "repro: --filter=" + full_name(test_case.suite, test_case.name);
+  if (seed != 0) {
+    line += " --seed=" + std::to_string(seed);
+  }
+  return line;
+}
+
+std::string reason_counts(const std::vector<GateReason>& reasons) {
+  std::array<std::size_t, GATE_REASON_KINDS> counts{};
+  for (const GateReason& reason : reasons) {
+    ++counts[static_cast<std::size_t>(reason.kind)];
+  }
+  std::string text;
+  for (std::size_t kind = 0; kind < counts.size(); ++kind) {
+    if (counts[kind] == 0) {
+      continue;
+    }
+    text += text.empty() ? "" : ", ";
+    text += gate_reason_name(static_cast<GateReasonKind>(kind));
+    text += " " + std::to_string(counts[kind]);
+  }
+  return text;
+}
+
+std::string gate_text(const GateResult& gate) {
+  if (gate.passed) {
+    return ", gate PASSED";
+  }
+  const std::string counts = reason_counts(gate.reasons);
+  return counts.empty() ? ", gate FAILED" : ", gate FAILED (" + counts + ")";
+}
+
+}  // namespace
+
+AgentReporter::AgentReporter(OutputSink& sink, LocationStyle style,
+                             bool writes_results_file)
+    : _sink(&sink), _style(style), _writes_results_file(writes_results_file) {}
+
+void AgentReporter::on_run_start(const RunInfo& info) { _seed = info.seed; }
+
+void AgentReporter::on_run_level_failure(const Failure& failure) {
+  write_block(block_of(RUN_LEVEL_HEADER,
+                       failure_lines(std::span(&failure, 1), _style),
+                       std::nullopt));
+}
+
+void AgentReporter::on_test_end(const TestResult& result) {
+  switch (result.status) {
+    case TestStatus::PASSED:
+      ++_passed;
+      return;
+    case TestStatus::SKIPPED:
+      ++_skipped;
+      return;
+    case TestStatus::FAILED:
+      ++_failed;
+      break;
+  }
+  const TestCase& test_case = *result.test_case;
+  write_block(block_of("FAIL " + full_name(test_case.suite, test_case.name),
+                       failure_lines(result.failures, _style),
+                       repro_line(test_case, _seed)));
+}
+
+void AgentReporter::on_warning(std::string_view text) {
+  write_line("warning: " + std::string(text));
+  _sink->flush();
+}
+
+void AgentReporter::on_error(std::string_view text) {
+  write_line("error: " + std::string(text));
+  _sink->flush();
+}
+
+void AgentReporter::write_summary(int exit_code,
+                                  const std::optional<GateResult>& gate) {
+  if (_blocks > MAX_BLOCKS) {
+    write_line("... and " + std::to_string(_blocks - MAX_BLOCKS) + " more." +
+               (_writes_results_file ? " See the results file." : ""));
+  }
+  if (gate.has_value() && !gate->passed) {
+    for (const std::string& line : gate_reason_lines(gate->reasons)) {
+      write_line(line);
+    }
+  }
+  write_line("sueve: " + std::to_string(_passed) + " passed, " +
+             std::to_string(_failed) + " failed, " + std::to_string(_skipped) +
+             " skipped, exit " + std::to_string(exit_code) +
+             (gate.has_value() ? gate_text(*gate) : ""));
+  _sink->flush();
+}
+
+void AgentReporter::write_block(const Lines& lines) {
+  if (++_blocks > MAX_BLOCKS) {
+    return;
+  }
+  for (const std::string& line : lines) {
+    write_line(line);
+  }
+  _sink->flush();
+}
+
+void AgentReporter::write_line(std::string_view text) {
+  _sink->write(text);
+  _sink->write("\n");
+}
+
+}  // namespace sueve::detail
