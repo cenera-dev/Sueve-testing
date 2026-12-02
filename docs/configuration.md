@@ -36,9 +36,11 @@ SUEVE_TEST(LongNames, Pass) {
 | `EXPECT_*`, `ASSERT_*` | `SUEVE_EXPECT_*`, `SUEVE_ASSERT_*` |
 | `SUCCEED`, `ADD_FAILURE` | `SUEVE_SUCCEED`, `SUEVE_ADD_FAILURE` |
 | `FAIL`, `SKIP` | `SUEVE_FAIL`, `SUEVE_SKIP` |
+| `BENCHMARK` | `SUEVE_BENCHMARK` |
+| `PROPERTY`, `ASSUME` | `SUEVE_PROPERTY`, `SUEVE_ASSUME` |
 
 Use it when a different header defines one of the short names.
-The Windows header `odbcss.h` is an example: it defines `FAIL` and `SUCCEED`.
+The Windows header `odbcss.h` is an example: it defines `FAIL` and `SUCCEED`. Google Benchmark defines `BENCHMARK`.
 
 ## Macros that sueve sets
 

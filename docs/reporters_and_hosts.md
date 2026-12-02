@@ -16,6 +16,7 @@ flowchart LR
   end
   timer -- time --> run
   run -- results file --> files
+  files -- baseline, allowed skips --> run
 ```
 
 ## Your own reporter
@@ -82,11 +83,12 @@ You cannot remove the console reporter. To send its text to a different place, w
 | `on_test_start` | Before each test case |
 | `on_assertion_failed` | For each failure in a test case, at once |
 | `on_run_level_failure` | For each failure outside a test case |
+| `on_bench_result` | With `--bench`, after the samples of a benchmark and before `on_test_end`. Only for a complete measurement |
 | `on_test_end` | After each test case, also after a skipped test case |
 | `on_suite_end` | After `tear_down_test_suite()` |
 | `on_iteration_end` | At the end of each repeat, with the results of that repeat |
 | `on_run_end` | One time, with the results of the last repeat and the exit code. A failure in this event can still change the result of `run_all()` to 1 |
-| `on_warning` | There are no test cases. In a run, also when the filter matches nothing |
+| `on_warning` | There are no test cases, or `--bench` finds no benchmarks. In a run, also when the filter matches nothing, when a benchmark is built without `NDEBUG`, or when the baseline is of another build |
 | `on_error` | The filter or the `RunConfig` is incorrect, or there is a registration error. Also when sueve cannot use the baseline, read the file of allowed skips or write the results file |
 
 ```mermaid
@@ -101,6 +103,9 @@ sequenceDiagram
       loop each test case
         Run->>Reporter: on_test_start
         Run->>Reporter: on_assertion_failed (zero or more)
+        opt a benchmark with --bench
+          Run->>Reporter: on_bench_result
+        end
         Run->>Reporter: on_test_end
       end
       Run->>Reporter: on_suite_end
@@ -130,6 +135,64 @@ The exit code of `on_iteration_end` contains the reasons of this repeat and of t
 A failure of the output sink while the gate prints becomes `on_run_level_failure`, after `on_run_end`.
 A run that stops early sends no `on_run_end`, so no event then shows the gate. See [Strict mode](running.md#strict-mode).
 `TestResult::checks` and `TestResult::succeeds` have the [number of checks](running.md#number-of-checks).
+
+### Results of benchmarks and properties
+
+`TestResult` has these members for the other kinds of test cases. The [results file](results.md) has the same data:
+
+| Member | Contents |
+| --- | --- |
+| `duration_ns` | The duration in nanoseconds. `duration_ms` stays |
+| `bench` | A `BenchResult` with `--bench`, after a complete measurement. Else empty |
+| `property` | A `PropertyResult` for a property. Else empty |
+| `artifacts` | Always empty in this version |
+
+`BenchResult` has the iterations, `samples_ns`, the median, the interval, the minimum and the maximum.
+With a baseline, it also has `baseline_median_ns`, `change` and `verdict`.
+`PropertyResult` has `cases`, `discarded`, `shrinks`, `seed` and the `counterexample`.
+
+This reporter prints the median of each benchmark:
+
+```cpp
+#include <array>
+#include <iostream>
+
+#include "sueve/sueve.hpp"
+
+BENCHMARK(Door, Opens) {
+  int angle = 0;
+  while (bench.keep_running()) {
+    sueve::do_not_optimize(++angle);
+  }
+}
+
+namespace {
+
+class MedianReporter : public sueve::Reporter {
+ public:
+  void on_bench_result(const sueve::TestCase& test_case,
+                       const sueve::BenchResult& result) override {
+    std::cout << test_case.suite << '.' << test_case.name << ' '
+              << result.median_ns << " ns\n";
+  }
+};
+
+}  // namespace
+
+int main() {
+  MedianReporter medians;
+  const std::array<sueve::Reporter*, 1> reporters{&medians};
+  const sueve::RunConfig config{.bench = true};
+  return sueve::run_all(config, sueve::default_host(), reporters);
+}
+```
+
+```text
+[ RUN      ] Door.Opens
+[    BENCH ] Door.Opens: median 0.893 ns [0.877 ns, 0.914 ns], 30 x 8000000
+Door.Opens 0.893112 ns
+[       OK ] Door.Opens (347 ms)
+```
 
 ### Rules for reporters
 
@@ -215,7 +278,7 @@ engine log:
 | `Timer::now_ns()` | None: you write it | Give a time in nanoseconds that never goes down |
 | `Host::output()`, `Host::timer()` | None: you write them | Return the same object each time |
 | `Host::default_location_style()` | `LocationStyle::GCC` | Select the style for `LocationStyle::AUTO` |
-| `Host::file_system()` | `nullptr` | Return the same object each time, or `nullptr`. `run_all()` uses it to write the results file. With `results_path` and `nullptr`, the exit code is 2, but not for a list or a nested run. `run_all()` also reads the file of allowed skips with it. With `allowed_skips_path` and `nullptr`, the exit code is 2, but not for a list |
+| `Host::file_system()` | `nullptr` | Return the same object each time, or `nullptr`. `run_all()` uses it to write the results file. With `results_path` and `nullptr`, the exit code is 2, but not for a list or a nested run. `run_all()` also reads the baseline and the file of allowed skips with it. With `baseline_path` or `allowed_skips_path` and `nullptr`, the exit code is 2, but not for a list |
 | `FileSystem::read()` | None: you write it | Return all bytes of a file. Return `std::nullopt` for an error |
 | `FileSystem::write()` | None: you write it | Replace a file. Return `false` for an error |
 

@@ -32,6 +32,19 @@ Each test case registers before `main()` starts. You do not add it to a list.
 
 A name can also be a macro, for example `ERROR` from `<windows.h>`. sueve keeps the written name.
 
+These rules also apply to `BENCHMARK` and `PROPERTY`. A benchmark and a property use the fixture of `TEST`.
+So they can be in a suite with `TEST`, but not in a suite with `TEST_F`.
+
+## Other kinds of test cases
+
+| Macro | Kind | Page |
+| --- | --- | --- |
+| `TEST`, `TEST_F` | `Kind::UNIT` | This page |
+| `PROPERTY` | `Kind::PROPERTY` | [Properties](properties.md) |
+| `BENCHMARK` | `Kind::BENCH` | [Benchmarks](benchmarks.md) |
+
+All kinds run in a usual run. A benchmark then runs one time. `--bench` runs only the benchmarks.
+
 ## TEST_F
 
 `TEST_F(Fixture, Name)` gives a fixture to the test case. The fixture name is also the suite name.

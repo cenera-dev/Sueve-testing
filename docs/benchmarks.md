@@ -80,7 +80,7 @@ This shows that the body works. sueve measures nothing:
 | Part of the `BENCH` line | Meaning |
 | --- | --- |
 | `median 57.3 ns` | The median time of one iteration |
-| `[57.2 ns, 57.7 ns]` | An interval that contains the true median with a probability of 95 % or more |
+| `[57.2 ns, 57.7 ns]` | An interval that contains the true median with a probability of 95 % or more. With 5 samples, the probability is less. See [Limits](limits.md#benchmarks) |
 | `30 x 200000` | 30 samples, each with 200,000 iterations |
 
 | Flag | Effect |

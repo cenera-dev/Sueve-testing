@@ -54,17 +54,21 @@ When two modules of a program have them, the program can lose a test case withou
 ### Names with an underscore
 
 The class name of a test case joins the two names with `_`. `TEST(A_B, C)` and `TEST(A, B_C)` make the same class.
+The same is true for `BENCHMARK` and `PROPERTY`, also between the macros: `TEST(A_B, C)` and `BENCHMARK(A, B_C)` make the same class.
 Do not use `_` in the names.
 
 ### Benchmarks and NDEBUG
 
 sueve cannot see a macro `NDEBUG` whose text is `NDEBUG`, or that has parameters.
 With `--bench`, it then prints an incorrect warning: `A benchmark is built without NDEBUG`.
-Define the macro without parameters, and without a value or with a different value:
+Define the macro without parameters, and without a value or with a different value.
+Change it only when it is defined, so that a debug build stays a debug build:
 
 ```cpp
+#ifdef NDEBUG
 #undef NDEBUG
-#define NDEBUG
+#define NDEBUG 1
+#endif
 #include "sueve/sueve_bench.hpp"
 
 BENCHMARK(Door, Opens) {
@@ -482,6 +486,21 @@ sueve does not catch crashes. After a crash, the last `[ RUN      ]` line shows 
 
 With `--reporter=agent`, a crash leaves no line for the test case that crashed, and its failures are lost.
 The output then has no summary. Run the test executable again with the console reporter to find the test case.
+
+### std::exit in a test case
+
+A test case that calls `std::exit()` ends the process. The exit code is the value of the call.
+No summary and no gate follow, and the results file stays `incomplete`.
+
+### After the run
+
+- A failure after the end of `run_all()` is lost. sueve prints nothing, and the exit code does not change.
+  This is also true for a failure in an exit function or in the destructor of a static object.
+  When the program starts one more run, that run reports such a failure as a run-level failure.
+- Do not call `run_all()` from an exit function that you register before the static objects of sueve exist.
+  sueve destroys its objects first. The run can then find no test cases, or the process can end.
+- sueve never frees some memory: the names of the files of failures and skips, the records of `NDEBUG`, and its contexts.
+  A static object can then use them in its destructor. A leak check at the exit, for example `_CrtDumpMemoryLeaks()`, lists these blocks.
 
 ## Reporters and nested runs
 

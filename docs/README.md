@@ -12,6 +12,7 @@ Its macros and its console output are like those of GoogleTest.
 - It works in projects that turn off exceptions and RTTI. An `ASSERT_*` check uses `return`, not `throw`.
 - On Windows, it writes coloured output in a console, and plain text to a file or a pipe.
 - You can give it your own output, clock and reporters.
+- It has property tests that shrink a failed case, benchmarks with a baseline, and a JSON results file.
 
 ## A first look
 
@@ -68,9 +69,11 @@ The real output shows the file path that the compiler gives. This guide shows on
 | [Build and use](build.md) | Add sueve to a CMake project. Static and shared builds. Exceptions off |
 | [Test cases](test_cases.md) | `TEST`, `TEST_F`, fixtures, suite hooks and the lifecycle |
 | [Checks](checks.md) | Each check macro, messages, matchers and skips |
-| [Properties](properties.md) | How sueve shrinks a failed case of a property |
+| [Properties](properties.md) | `PROPERTY`, `ASSUME`, generators, and how sueve shrinks a failed case |
+| [Benchmarks](benchmarks.md) | `BENCHMARK`, measurements and the comparison with a baseline |
 | [Value printing](printing.md) | How messages show your types |
 | [Run the test cases](running.md) | Command line, filter, environment variables, output and exit codes |
+| [Results file](results.md) | The JSON file of `--results` |
 | [Reporters and hosts](reporters_and_hosts.md) | Your own reporter, output and clock |
 | [Configuration](configuration.md) | CMake options, macros and supported compilers |
 | [Limits](limits.md) | All known limits. Read this page before you depend on sueve |
@@ -80,7 +83,7 @@ The real output shows the file path that the compiler gives. This guide shows on
 
 | Term | Meaning |
 | --- | --- |
-| Test case | The code of one `TEST` or `TEST_F` |
+| Test case | The code of one `TEST`, `TEST_F`, `PROPERTY` or `BENCHMARK` |
 | Suite | All test cases with the same first macro argument |
 | Full name | `Suite.Name`, for example `Greeting.UsesTheName` |
 | Fixture | A class that derives from `sueve::Test`. It gives its members to test cases |
@@ -90,5 +93,18 @@ The real output shows the file path that the compiler gives. This guide shows on
 | Fatal failure | The failure of an `ASSERT_*` or of `FAIL()`. It also stops the current function |
 | Run-level failure | A failure outside a test case, for example in a suite hook |
 | Run | One call of `sueve::run_all()` |
+| Repeat | One pass of a run through the selected test cases. `--repeat` sets their number |
+| Seed | The number that sets the random order of `--shuffle` and the cases of the properties |
+| Property | A test case that runs its body with many generated arguments |
+| Case | One run of the body of a property, with one set of arguments |
+| Generator | A function that makes the value of one parameter of a property from a `Source` |
+| Shrink | A smaller case that also fails. Shrinking looks for the smallest failed case |
+| Counterexample | The arguments of the smallest failed case |
+| Benchmark | A test case that measures the time of a loop |
+| Iteration | One pass through the loop of a benchmark |
+| Sample | The time of a fixed number of iterations. A measurement has many samples |
+| Results file | The JSON file that `--results` writes |
+| Baseline | A results file of an earlier `--bench` run. sueve compares the benchmarks with it |
+| Regression | A benchmark that is slower than in the baseline, by more than the threshold |
 | Strict gate | The verdict of a run with `--strict`. In the pages for users, "gate" is this verdict. [Work on sueve](development.md) has a different gate: a script |
 | Module | One executable or one shared library |

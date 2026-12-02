@@ -90,6 +90,8 @@ See [Limits](limits.md#executables-and-libraries).
 | Header | Contents |
 | --- | --- |
 | `sueve/sueve_unit.hpp` | `TEST`, `TEST_F` and all checks |
+| `sueve/sueve_bench.hpp` | `BENCHMARK`, `do_not_optimize()`, `TEST` and all checks. See [Benchmarks](benchmarks.md) |
+| `sueve/sueve_property.hpp` | `PROPERTY`, `ASSUME`, `Source`, the generators and all checks. See [Properties](properties.md) |
 | `sueve/sueve_core_entry.hpp` | `init()` and `run_all()` |
 | `sueve/sueve.hpp` | All of sueve |
 
