@@ -89,7 +89,7 @@ check_process(failure_in_second_write PROBE sueve_process_own_file_system EXIT 1
 check_process(failure_in_a_refused_first_write PROBE sueve_process_own_file_system EXIT 2
   CONTAINS "\nin first_write\nCannot write the results file 'results.json'. No test cases ran.\n"
   LACKS "[ RUN      ]" ARGUMENTS first_write first_write)
-check_process(no_file_after_a_refused_first_write PROBE sueve_process_own_file_system EXIT 2
+check_process(no_complete_file_after_a_refused_first_write PROBE sueve_process_own_file_system EXIT 2
   CONTAINS "results.json: ${incomplete_results}\n" LACKS "results.json: ${complete_results}"
   ARGUMENTS first_write first_write)
 check_process(start_file_with_an_own_file_system PROBE sueve_process_own_file_system EXIT 0
