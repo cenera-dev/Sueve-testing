@@ -16,6 +16,7 @@
 #include "core/sueve_core_number.hpp"
 #include "report/sueve_report_json_text.hpp"
 #include "sueve/sueve_unit.hpp"
+#include "test_core_comma_locale.hpp"
 
 namespace {
 
@@ -49,21 +50,13 @@ std::string zeros(std::size_t count) {
   return text;
 }
 
-class CommaNumbers : public std::numpunct<char> {
- protected:
-  char do_decimal_point() const override { return ','; }
-  char do_thousands_sep() const override { return '.'; }
-  std::string do_grouping() const override { return "\3"; }
-};
-
 // A platform without a C locale with a decimal comma changes only the locale
 // of the C++ library.
 class CommaLocale {
  public:
   CommaLocale()
       : _previous_c(std::setlocale(LC_ALL, nullptr)),
-        _previous(std::locale::global(
-            std::locale(std::locale::classic(), new CommaNumbers))) {
+        _previous(std::locale::global(sueve_test::comma_numbers_locale())) {
     for (const char* const name : {"de-DE", "de_DE.UTF-8", "de_DE.utf8"}) {
       if (std::setlocale(LC_ALL, name) != nullptr) {
         break;
