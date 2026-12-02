@@ -270,7 +270,7 @@ git -c core.hooksPath=/dev/null merge --ff-only origin/main
 - The fast gate checks the files on disk. They can be different from the staged files.
 - Only the last commit of a merge has a record. The commits before it can be broken.
 - The guard of Claude Code reads only the text of a command. It does not read scripts and other programs.
-- The guard blocks a command with more than about 400 levels of `$(...)` in quotes.
+- The guard blocks a command with more than about 490 levels of `$(...)` in quotes. The limit depends on the version of Python.
 - The rules find new lines. They do not find a removed test or a lower limit in other files.
 - The hooks do not let you make or delete `main`. Use the command without the hooks.
 
