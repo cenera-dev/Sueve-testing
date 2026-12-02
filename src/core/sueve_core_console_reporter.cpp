@@ -362,17 +362,22 @@ void ConsoleReporter::write_seed_note(const RunInfo& info) {
   write_line(std::to_string(info.seed));
 }
 
+std::string location_text(std::string_view file, std::uint_least32_t line,
+                          LocationStyle style) {
+  if (file.empty()) {
+    return std::string(UNKNOWN_FILE);
+  }
+  const LineDelimiters& delimiters = line_delimiters(style);
+  std::string text(file);
+  text += delimiters.open;
+  text += std::to_string(line);
+  text += delimiters.close;
+  return text;
+}
+
 void ConsoleReporter::write_location(std::string_view file,
                                      std::uint_least32_t line) {
-  if (file.empty()) {
-    write(UNKNOWN_FILE);
-    return;
-  }
-  const LineDelimiters& delimiters = line_delimiters(_style);
-  write(file);
-  write(delimiters.open);
-  write(std::to_string(line));
-  write(delimiters.close);
+  write(location_text(file, line, _style));
 }
 
 void ConsoleReporter::write_failure(const Failure& failure) {

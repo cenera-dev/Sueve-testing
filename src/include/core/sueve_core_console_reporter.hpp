@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -22,6 +23,11 @@ constexpr LocationStyle resolve_location_style(LocationStyle requested,
                                                LocationStyle host_default) {
   return requested == LocationStyle::AUTO ? host_default : requested;
 }
+
+// `file:line` or `file(line)`, or "unknown file" without a file. AUTO prints
+// like GCC.
+std::string location_text(std::string_view file, std::uint_least32_t line,
+                          LocationStyle style);
 
 enum class SeedNote : std::uint8_t { ONLY_WITH_SHUFFLE, ALWAYS };
 
