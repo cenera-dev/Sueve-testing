@@ -400,8 +400,7 @@ sueve finds the names of the parameters in their source text. Some texts give an
 - A volatile object without its own rule prints `<unprintable object>`. Also a volatile member pointer does.
 - With libc++, a `long double` prints as a `double`. When it has more bits, it can print rounded, as `inf` or as `0`.
 - With libc++, the elements of a constant `std::vector<bool>` can print as `1` and `0`.
-- sueve calls your `print_to()` and your `operator<<` for a value from the library. Thus MSVC does not show warning C4702 (unreachable code) for a printer that always throws. MSVC can still show the warning in these cases:
-  - An `operator<<` that always throws, for the text after a check (`EXPECT_TRUE(ok) << value;`).
+- When sueve prints a value, it calls your `print_to()` and your `operator<<` from compiled library code. Thus MSVC does not show warning C4702 (unreachable code) for a printer that always throws. MSVC can still show the warning in these cases:
   - Link-time code generation (`/GL`, or `CMAKE_INTERPROCEDURAL_OPTIMIZATION`) for sueve and your code.
   - A conversion to a `char*` that always throws.
   - A `begin()`, `end()` or iterator of a range that always throws.
@@ -412,6 +411,7 @@ sueve finds the names of the parameters in their source text. Some texts give an
 - A `char*`, an array of unknown bound and an object that converts to a pointer must have a terminator.
 - The same rule applies to an operand that is a `char*`.
 - With MSVC, sueve does not use an `operator<<` that has all of these properties. It is in the global namespace. Its declaration is after the header. Its type is in a different namespace. It accepts only exactly `std::ostringstream`.
+- An `operator<<` or a manipulator that always throws can give MSVC warning C4702 (unreachable code) in a Release build. An example is `EXPECT_TRUE(ok) << value;`. sueve calls them in your code, not in the library.
 
 ## Run
 
