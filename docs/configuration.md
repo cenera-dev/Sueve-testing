@@ -57,7 +57,7 @@ All names that start with `SUEVE_` or `sueve_` belong to sueve. Do not use names
 | --- | --- |
 | MSVC 19.5x (Visual Studio 2026), Windows x64 | Tested |
 | GCC 13.3, Linux x64 | Tested |
-| Clang of the Android NDK 27 and 29, `arm64-v8a` and `armeabi-v7a` | Compiles and links, not tested on a device |
+| Clang of the Android NDK 27 and 29, `arm64-v8a` and `armeabi-v7a` | Compiles and links, not tested on a device. See [Limits](limits.md#other-platforms) |
 | Other Clang and clang-cl | Never built |
 | Other versions of MSVC and GCC | Not tested |
 | Other 32-bit platforms | Not tested |
