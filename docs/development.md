@@ -113,7 +113,7 @@ flowchart LR
 | `clang-format` | The format of each C++ file that differs from the base, without `clang-format off` |
 | `clang-tidy` | No warning in these files. A header needs a `.cpp` file that includes it. This check runs beside the next four checks |
 | `test_count`, `smoke`, `process`, `compile` | The check scripts below |
-| `pierzu` | A score of 90 or more, and no warning that the base does not have |
+| `pierzu` | A score of 90 or more, no warning that the base does not have, no `.pierzu`, and a `pierzu.toml` with only the `SUEVE_API` line |
 
 The base is the newest commit of `main` that your branch has. Rebase before you merge, and run the gate again.
 
