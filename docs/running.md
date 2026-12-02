@@ -31,6 +31,11 @@ TEST(Window, Closes) { EXPECT_EQ(3, 4); }
 | `--list-tests` | Print the full names and run nothing |
 | `--strict` | Fail a run that proves too little. See [Strict mode](#strict-mode) |
 | `--allowed-skips=FILE` | Allow the skips of the test cases in `FILE`. It needs `--strict` |
+| `--results=FILE` | Write the results to `FILE`. See [Results file](results.md) |
+| `--property-cases=N` | Run `N` cases of each property. See [Properties](properties.md#cases-and-seed) |
+| `--bench` | Measure the benchmarks, and run no other test cases. See [Benchmarks](benchmarks.md#measure) |
+| `--bench-samples=N`, `--bench-time=MS` | Set the samples of a benchmark. They need `--bench` |
+| `--baseline=FILE`, `--bench-threshold=N`, `--fail-on-regression` | Compare the benchmarks with a baseline. See [Baseline](benchmarks.md#baseline) |
 | `--help` | Print the usage and run nothing |
 
 - Write a value with `=`. The form `--filter PATTERN` is an error.
@@ -345,12 +350,13 @@ Each result has `"checks"` and `"succeeds"`. `succeeds` is the part of `checks` 
 | Code | Meaning |
 | --- | --- |
 | 0 | No failure. Also for `--help`, `--list-tests` and, without `--strict`, a filter that matches nothing |
-| 1 | One or more failed test cases or run-level failures, in any repeat. Also a failed gate with `--strict` |
+| 1 | One or more failed test cases or run-level failures, in any repeat. Also a failed gate with `--strict`, a regression with `--fail-on-regression`, and a results file that sueve cannot write after the run |
 | 2 | Usage error, registration error or setup error |
-| 3 | The executable has no test cases |
+| 3 | The executable has no test cases, or `--bench` finds no benchmarks |
 
 A setup error is an error in the `RunConfig`, or a file that sueve needs before the run and cannot use.
 These files are the baseline, the file of allowed skips and the results file.
+sueve writes the first, `incomplete` results file before the run. See [Results file](results.md#when-sueve-writes-the-file).
 
 ```mermaid
 flowchart TD
@@ -358,7 +364,7 @@ flowchart TD
   help -- yes --> zero_help["0"]
   help -- no --> usage{"Error in a flag<br>or a variable?"}
   usage -- yes --> two_usage["2"]
-  usage -- no --> setup{"Setup error?"}
+  usage -- no --> setup{"Setup error?<br>Also: cannot write the<br>incomplete results file"}
   setup -- yes --> two_setup["2"]
   setup -- no --> names{"Registration error?"}
   names -- yes --> two_names["2"]
@@ -366,15 +372,23 @@ flowchart TD
   none -- yes --> three["3"]
   none -- no --> list{"--list-tests?"}
   list -- yes --> zero_list["0"]
-  list -- no --> match{"Filter matches<br>nothing?"}
+  list -- no --> benches{"--bench and<br>no benchmarks?"}
+  benches -- yes --> three_bench["3"]
+  benches -- no --> match{"Filter matches<br>nothing?"}
   match -- no --> run["Run the test cases"]
   match -- yes --> failure
   run --> failure{"Any failed test case<br>or run-level failure?"}
   failure -- yes --> one["1"]
   failure -- no --> gate{"--strict and<br>a failed gate?"}
   gate -- yes --> one
-  gate -- no --> zero["0"]
+  gate -- no --> regression{"--fail-on-regression<br>and a regression?"}
+  regression -- yes --> one
+  regression -- no --> written{"--results and the file<br>cannot be written?"}
+  written -- yes --> one
+  written -- no --> zero["0"]
 ```
+
+An early stop with the code 2 or 3 also writes a complete results file when it can. That write does not change the code.
 
 One code can have more than one cause. See [Limits](limits.md#exit-codes).
 
@@ -408,8 +422,26 @@ int main() {
 | `list_tests` | `false` | `--list-tests` |
 | `strict` | `false` | `--strict` |
 | `allowed_skips_path` | `std::nullopt` | `--allowed-skips` |
+| `results_path` | `std::nullopt` | `--results` |
+| `property_cases` | `100` | `--property-cases` |
+| `bench` | `false` | `--bench` |
+| `bench_samples` | `30` | `--bench-samples` |
+| `bench_time_ms` | `10` | `--bench-time` |
+| `baseline_path` | `std::nullopt` | `--baseline` |
+| `bench_threshold` | `10.0` | `--bench-threshold` |
+| `fail_on_regression` | `false` | `--fail-on-regression` |
 
 Here, sueve does not remove blanks from the filter. A filter with more than one `-` prints an error, and the exit code is 2.
-A `repeat` below 1 runs the test cases one time.
+A `repeat` below 1 runs the test cases one time. A `property_cases`, `bench_samples` or `bench_time_ms` below its minimum also gets the minimum.
+A negative `bench_threshold` becomes 0.
+
+These values are errors. The run prints the error, and the exit code is 2:
+
+- An empty text in `results_path`, `baseline_path` or `allowed_skips_path`.
+- `baseline_path` or `fail_on_regression` without `bench`, and `fail_on_regression` without `baseline_path`.
+- `allowed_skips_path` without `strict`.
+- A `bench_threshold` that is NaN or positive infinity.
+
+`bench_samples`, `bench_time_ms` and `bench_threshold` without `bench` are not errors here. Only the flags are errors.
 
 See [Reporters and hosts](reporters_and_hosts.md) for your own reporter and host.

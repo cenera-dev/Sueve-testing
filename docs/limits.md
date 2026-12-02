@@ -498,6 +498,20 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 - The outer context also receives a failure that the output sink of a nested run causes while the gate prints.
 - The outer context is the test case, the suite hook or the run that called the nested run.
 
+## Benchmarks
+
+See also [Benchmarks](benchmarks.md).
+
+- A failed check in the loop gives one failure for each iteration of the sample. A sample can have millions of iterations.
+  Use `ASSERT_*` in the loop, or put the check after the loop.
+- After `keep_running()` returns `false`, it always returns `false`. A second loop in the same body does not run.
+- The timer of the host must give nanoseconds. A timer in a different unit gives incorrect times.
+  With a larger unit, for example microseconds, sueve can increase the iterations up to 1,000,000,000. The benchmark can then seem to stop.
+- `do_not_optimize()` writes one shared variable. Calls on more than one thread at the same time are a data race. Call it on one thread.
+- With 5 samples, the interval is the minimum to the maximum. It contains the true median with a probability of only 93.75 %.
+  Use 6 or more samples for 95 %.
+- sueve measures the time of the complete loop. A very short body also measures the loop and the timer.
+
 ## Results file
 
 - sueve makes no folders. The folder of the results file must exist.
@@ -519,6 +533,10 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 - A file system can report a failure in the second write. The exit code 0 then becomes 1, but the file has the code 0.
 - A file system must not call `run_all()`.
 - An error message has the bytes of the path. On Windows, a path that is not ASCII can give text that is not UTF-8.
+- A test case that calls `std::exit()` ends the process. The file then stays `incomplete`.
+- Each `file` is the full path that the compiler gives. It can contain the name of a user or a folder. See [Folders in the file names](results.md#folders-in-the-file-names).
+- CMake writes the text of `compiler` when it configures the build folder. After a compiler update, configure the build folder again.
+  Otherwise, the file keeps the old text, and a baseline comparison uses it.
 
 ## Baseline
 
@@ -552,6 +570,20 @@ See also [Reporters and hosts](reporters_and_hosts.md).
 - A list does not read the baseline file. A nested run reads it and compares.
 - A nested run cannot read a baseline that the outer run uses for its results: the file is then `incomplete`. Use two files.
 - When sueve cannot read the baseline, an executable without benchmarks has the exit code 2, not 3.
+- sueve refuses a damaged baseline completely, also when only one result is damaged. A result is damaged when it has one of these:
+  - a status that is not `passed`, `failed` or `skipped`;
+  - for a passed benchmark: a negative time, a median of 0, or times that are not in the order minimum, low, median, high, maximum.
+- A `kind` that sueve does not know is not an error. sueve ignores such a result.
+- The JSON text of the baseline has these limits. Each one gives an error:
+
+| Limit | Value |
+| --- | --- |
+| Size | 256 MiB |
+| Depth of objects and arrays | 64 |
+| Values, where each key of an object also counts | 32 Mi (33,554,432) |
+| Byte order mark at the start | Not permitted |
+| Two equal keys in one object | Not permitted |
+| An escaped surrogate without its pair, for example `"\ud800"` | Not permitted |
 
 ## Files
 
@@ -563,6 +595,7 @@ These limits apply to `StdFileSystem`.
 - `read()` keeps all bytes in memory. A file that is larger than 256 MiB is an error.
 - `read()` refuses a file with an end position above 256 MiB before it reads the bytes.
 - Some larger files have no end position, or a smaller one. `read()` refuses such a file only after it reads 256 MiB.
+- When the seek to the end of the file fails, `read()` reads the file as a file without an end position.
 - A file that `read()` starts to read can fill the memory. Then `read()` throws `std::bad_alloc`, or the process ends.
 - Only the tests on Linux read a file of 256 MiB. On other platforms, the tests use a smaller maximum. On Linux, one test reads a sparse file of 256 MiB, and in one test `read()` refuses a file with one more byte.
 - On Linux, these two tests need a build folder with sparse files. Without sparse files, each test writes 256 MiB. The test that reads the file needs up to 512 MiB of memory.

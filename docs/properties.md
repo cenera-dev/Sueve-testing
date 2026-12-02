@@ -219,7 +219,13 @@ A generator that calls itself in a different way needs its own limit. See [Limit
 When a case fails, sueve does not report it at once. It looks for a smaller case that also fails.
 This is shrinking. Each smaller case that fails is one shrink.
 
-The run prints this text, for example:
+```cpp
+#include "sueve/sueve_property.hpp"
+
+PROPERTY(Health, StaysBelowTheLimit, int value) { EXPECT_LT(value, 1000); }
+```
+
+With `--seed=7`, the run prints this text:
 
 ```text
 [ RUN      ] Health.StaysBelowTheLimit
