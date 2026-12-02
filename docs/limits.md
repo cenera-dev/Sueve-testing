@@ -646,7 +646,7 @@ These limits apply to `StdFileSystem`.
 ## Designated initializers
 
 Some members of the structs of sueve have no default value, for example `TestCase::location` and `TestResult::failures`.
-The structs include `TestCase`, `TestResult`, `Failure`, `RunInfo`, `RunSummary`, `BenchResult` and `PropertyResult`.
+This applies to each public struct of sueve, for example `TestCase`, `TestResult`, `Failure`, `RunInfo`, `RunSummary`, `SuiteInfo`, `SuiteResult`, `Artifact`, `BenchResult`, `PropertyArgument` and `PropertyResult`.
 Clang with `-Wextra` gives `-Wmissing-designated-field-initializers` when a designated initializer omits such a member.
 Name the member with `.member = {}`, or set the members of a default object:
 
