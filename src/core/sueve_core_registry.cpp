@@ -37,10 +37,37 @@ static_assert(DEFAULT_TEST_CASE.fixture_id == nullptr);
 
 namespace detail {
 
-std::list<std::vector<TestCase>>& test_registry() {
-  static std::list<std::vector<TestCase>> blocks(1);
-  return blocks;
+namespace {
+
+using Blocks = std::list<std::vector<TestCase>>;
+
+// Constant initialized and trivially destroyed, so that an exit function can
+// read it after the end of the registry.
+constinit bool registry_destroyed = false;
+
+class Registry {
+ public:
+  Registry() = default;
+  Registry(const Registry&) = delete;
+  Registry& operator=(const Registry&) = delete;
+  Registry(Registry&&) = delete;
+  Registry& operator=(Registry&&) = delete;
+  ~Registry() { registry_destroyed = true; }
+
+  Blocks& blocks() { return _blocks; }
+
+ private:
+  Blocks _blocks = Blocks(1);
+};
+
+}  // namespace
+
+Blocks& test_registry() {
+  static Registry registry;
+  return registry.blocks();
 }
+
+bool test_registry_destroyed() { return registry_destroyed; }
 
 }  // namespace detail
 

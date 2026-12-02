@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdio>
 #include <iterator>
 #include <memory>
 #include <optional>
@@ -21,6 +22,7 @@
 #include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_entry_impl.hpp"
 #include "core/sueve_core_gate.hpp"
+#include "core/sueve_core_registry_impl.hpp"
 #include "core/sueve_core_run_minimums.hpp"
 #include "core/sueve_core_runner.hpp"
 #include "host/sueve_host_environment.hpp"
@@ -55,6 +57,19 @@ struct EntryState {
 EntryState& entry_state() {
   static EntryState state;
   return state;
+}
+
+// The host can be destroyed too, so the text goes to the standard error
+// stream, which exists until the end of the process.
+bool refuses_run_without_registry() {
+  if (!detail::test_registry_destroyed()) {
+    return false;
+  }
+  std::fputs(
+      "error: sueve destroyed the list of test cases before this run. No test "
+      "cases ran.\n",
+      stderr);
+  return true;
 }
 
 std::string environment_text(const char* name) {
@@ -299,6 +314,9 @@ InitStatus init(int& argc, char** argv, ExtraArgs extra) {
 }
 
 int run_all() {
+  if (refuses_run_without_registry()) {
+    return EXIT_CODE_USAGE_ERROR;
+  }
   switch (detail::stored_init_status()) {
     case InitStatus::HELP_SHOWN:
       return EXIT_CODE_HELP_SHOWN;
@@ -312,6 +330,9 @@ int run_all() {
 
 int run_all(const RunConfig& config, Host& host,
             std::span<Reporter* const> extra_reporters) {
+  if (refuses_run_without_registry()) {
+    return EXIT_CODE_USAGE_ERROR;
+  }
   const detail::RunPlace place = detail::current_run() == nullptr
                                      ? detail::RunPlace::OUTERMOST
                                      : detail::RunPlace::NESTED;

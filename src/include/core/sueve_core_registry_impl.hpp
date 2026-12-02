@@ -17,6 +17,10 @@ namespace sueve::detail {
 // block.
 std::list<std::vector<TestCase>>& test_registry();
 
+// True after the end of the storage, for example in an exit function that is
+// older than it.
+bool test_registry_destroyed();
+
 }  // namespace sueve::detail
 
 #endif  // SUEVE_CORE_REGISTRY_IMPL_HPP
