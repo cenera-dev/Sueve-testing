@@ -226,6 +226,7 @@ sueve: 2 passed, 1 failed, 1 skipped, exit 1
 - A run-level failure prints a block `FAIL (run level)`.
 - A warning starts with `warning: `, and an error starts with `error: `.
 - The last line is always the summary, also after an early stop and with `--list-tests`. It has the exit code.
+  A crash is the exception: see [Crashes](limits.md#crashes). Output without a summary is a failure.
 - There is no colour. The location style is `gcc`, also on Windows. `--location-style` changes it.
 
 The output has limits. The [results file](#gate-in-the-results-file) has all failures:

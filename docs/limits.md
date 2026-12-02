@@ -417,6 +417,9 @@ That check can then fail, although the property passes. Let the runner call the 
 
 sueve does not catch crashes. After a crash, the last `[ RUN      ]` line shows the test case. No summary follows.
 
+With `--reporter=agent`, a crash leaves no line for the test case that crashed, and its failures are lost.
+The output then has no summary. Run the test executable again with the console reporter to find the test case.
+
 ## Reporters and nested runs
 
 See also [Reporters and hosts](reporters_and_hosts.md).
