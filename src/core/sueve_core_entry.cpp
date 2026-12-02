@@ -139,9 +139,11 @@ void print_failed_gate(const detail::CurrentRun& run,
                        MainReporter& main_reporter,
                        const std::optional<detail::GateResult>& gate) {
   auto* const console = std::get_if<detail::ConsoleReporter>(&main_reporter);
+  // A failed gate already fails the run, so a failure of the sink changes
+  // nothing.
   if (console != nullptr && gate.has_value() && !gate->passed) {
-    detail::print_after_run(run, reporters,
-                            [&] { console->write_gate(*gate); });
+    static_cast<void>(detail::print_after_run(
+        run, reporters, [&] { console->write_gate(*gate); }));
   }
 }
 
@@ -349,8 +351,8 @@ int run_and_write_results(const RunConfig& config, Host& host,
       results.collector() != nullptr && report_after_run(run, reporters, error);
   const int last_exit_code =
       failed && exit_code == EXIT_CODE_PASSED ? EXIT_CODE_FAILED : exit_code;
-  const bool results_file_written =
-      results.collector() != nullptr && !error.has_value();
+  const bool results_file_written = results.collector() != nullptr &&
+                                    setup.errors.empty() && !error.has_value();
   const RunEnd end{.exit_code = last_exit_code,
                    .gate = gate_result,
                    .results_file_written = results_file_written};

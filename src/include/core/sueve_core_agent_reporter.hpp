@@ -35,6 +35,7 @@ class AgentReporter final : public Reporter {
 
  private:
   void write_block(const std::vector<std::string>& lines);
+  void write_text(std::string_view text);
   void write_line(std::string_view text);
 
   OutputSink* _sink;
@@ -44,6 +45,7 @@ class AgentReporter final : public Reporter {
   std::size_t _failed = 0;
   std::size_t _skipped = 0;
   std::size_t _blocks = 0;
+  bool _summary_written = false;
 };
 
 }  // namespace sueve::detail

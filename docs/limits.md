@@ -409,6 +409,9 @@ That check can then fail, although the property passes. Let the runner call the 
 - A failure that the output sink causes while the summary prints comes after the summary.
   It changes the exit code 0 to 1, but the summary and the results file still show 0.
 - A line end `\r\n` becomes `\n`. A line that is not UTF-8 is cut at the byte limit.
+- The `repro:` line has no `--bench` and no `--repeat`. Add them when the failure needs them.
+- With more than ten blocks and more than ten gate reasons, two lines start with `... and`. The first counts blocks, the second counts gate reasons.
+- A failure message line that ends with ` [cut]` gets no second mark when sueve cuts after it.
 
 ### Crashes
 

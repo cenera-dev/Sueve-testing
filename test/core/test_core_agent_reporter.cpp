@@ -269,6 +269,44 @@ TEST(AgentReporterTest, ARunLevelFailureCountsAsABlock) {
   EXPECT_NE(agent.text().find("\n... and 1 more.\n"), std::string::npos);
 }
 
+GateReason reason(GateReasonKind kind, std::string name) {
+  return {.kind = kind, .suite = "S", .name = std::move(name)};
+}
+
+TEST(AgentReporterTest, ABlockAfterTheSummaryAlwaysPrints) {
+  Agent agent;
+  fail_times(agent.reporter(), 11);
+  agent.reporter().write_summary(1, std::nullopt, false);
+  agent.reporter().on_run_level_failure(failure_at(8, "in the sink"));
+  EXPECT_TRUE(agent.text().ends_with(
+      "exit 1\nFAIL (run level)\nsrc/math_test.cpp:8: error: in the sink\n"))
+      << agent.text();
+}
+
+TEST(AgentReporterTest, AWarningAnErrorAndAGateReasonKeepTheLineLimit) {
+  Agent agent;
+  const std::string long_text(400, 'w');
+  agent.reporter().on_warning(long_text);
+  agent.reporter().on_error("first\r\nsecond");
+  agent.reporter().write_summary(
+      1, GateResult{.reasons = {reason(GateReasonKind::NO_CHECKS, long_text)}},
+      false);
+  const std::vector<std::string> lines = lines_of(agent.text());
+  ASSERT_EQ(lines.size(), 5U);
+  EXPECT_EQ(lines[0].size(), 300U);
+  EXPECT_TRUE(lines[0].ends_with(" [cut]"));
+  EXPECT_EQ(lines[1], "error: first");
+  EXPECT_EQ(lines[2], "second");
+  EXPECT_EQ(lines[3].size(), 300U);
+  EXPECT_TRUE(lines[3].starts_with("gate: no_checks: S.www"));
+}
+
+TEST(AgentReporterTest, AFailureThatEndsWithALineEndHasNoEmptyLine) {
+  EXPECT_EQ(block_text(failed(ADD, {failure_at(4, "x\n")})),
+            "FAIL Math.Add\nsrc/math_test.cpp:4: error: x\n"
+            "repro: --filter=Math.Add\n");
+}
+
 TEST(AgentReporterTest, AWarningAndAnErrorHaveAPrefix) {
   Agent agent;
   agent.reporter().on_warning("No tests registered.");
@@ -301,10 +339,6 @@ TEST(AgentReporterTest, TheSummaryHasTheGateOfAStrictRun) {
             "sueve: 0 passed, 0 failed, 0 skipped, exit 0, gate PASSED\n");
   EXPECT_EQ(summary_of(2, GateResult{}),
             "sueve: 0 passed, 0 failed, 0 skipped, exit 2, gate FAILED\n");
-}
-
-GateReason reason(GateReasonKind kind, std::string name) {
-  return {.kind = kind, .suite = "S", .name = std::move(name)};
 }
 
 TEST(AgentReporterTest, AFailedGateCountsEachReasonInTheOrderOfTheKinds) {

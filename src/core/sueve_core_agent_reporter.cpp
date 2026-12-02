@@ -79,8 +79,11 @@ void add_lines(std::string_view text, Lines& lines) {
     start = end + 1;
     end = text.find('\n', start);
   }
-  lines.push_back(
-      within_line_limit(without_carriage_return(text.substr(start))));
+  const bool ends_with_line_end = start > 0 && start == text.size();
+  if (!ends_with_line_end) {
+    lines.push_back(
+        within_line_limit(without_carriage_return(text.substr(start))));
+  }
 }
 
 Lines failure_lines(std::span<const Failure> failures, LocationStyle style) {
@@ -183,12 +186,12 @@ void AgentReporter::on_test_end(const TestResult& result) {
 }
 
 void AgentReporter::on_warning(std::string_view text) {
-  write_line("warning: " + std::string(text));
+  write_text("warning: " + std::string(text));
   _sink->flush();
 }
 
 void AgentReporter::on_error(std::string_view text) {
-  write_line("error: " + std::string(text));
+  write_text("error: " + std::string(text));
   _sink->flush();
 }
 
@@ -201,24 +204,34 @@ void AgentReporter::write_summary(int exit_code,
   }
   if (gate.has_value() && !gate->passed) {
     for (const std::string& line : gate_reason_lines(gate->reasons)) {
-      write_line(line);
+      write_line(within_line_limit(line));
     }
   }
   write_line("sueve: " + std::to_string(_passed) + " passed, " +
              std::to_string(_failed) + " failed, " + std::to_string(_skipped) +
              " skipped, exit " + std::to_string(exit_code) +
              (gate.has_value() ? gate_text(*gate) : ""));
+  _summary_written = true;
   _sink->flush();
 }
 
+// A block after the summary explains a changed exit code, so it always prints.
 void AgentReporter::write_block(const Lines& lines) {
-  if (++_blocks > MAX_BLOCKS) {
+  if (++_blocks > MAX_BLOCKS && !_summary_written) {
     return;
   }
   for (const std::string& line : lines) {
     write_line(line);
   }
   _sink->flush();
+}
+
+void AgentReporter::write_text(std::string_view text) {
+  Lines lines;
+  add_lines(text, lines);
+  for (const std::string& line : lines) {
+    write_line(line);
+  }
 }
 
 void AgentReporter::write_line(std::string_view text) {
