@@ -5,10 +5,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <ios>
 #include <limits>
 #include <locale>
 #include <optional>
 #include <ranges>
+#include <sstream>
 #include <string>
 #include <string_view>
 
@@ -16,7 +18,6 @@
 #include "core/sueve_core_number.hpp"
 #include "report/sueve_report_json_text.hpp"
 #include "sueve/sueve_unit.hpp"
-#include "test_core_comma_locale.hpp"
 
 namespace {
 
@@ -50,22 +51,39 @@ std::string zeros(std::size_t count) {
   return text;
 }
 
+constexpr double READ_BY_USER_LOCALE = 7;
+
+// Not a std::numpunct: libstdc++ uses dynamic_cast to install one, so a test
+// without RTTI would crash.
+class UserNumberReader final : public std::num_get<char> {
+ protected:
+  using std::num_get<char>::do_get;
+
+  iter_type do_get(iter_type in, iter_type /*end*/, std::ios_base& /*stream*/,
+                   std::ios_base::iostate& /*state*/,
+                   double& value) const override {
+    value = READ_BY_USER_LOCALE;
+    return in;
+  }
+};
+
 // A platform without a C locale with a decimal comma changes only the locale
 // of the C++ library.
-class CommaLocale {
+class UserLocale {
  public:
-  CommaLocale()
+  UserLocale()
       : _previous_c(std::setlocale(LC_ALL, nullptr)),
-        _previous(std::locale::global(sueve_test::comma_numbers_locale())) {
+        _previous(std::locale::global(
+            std::locale(std::locale::classic(), new UserNumberReader))) {
     for (const char* const name : {"de-DE", "de_DE.UTF-8", "de_DE.utf8"}) {
       if (std::setlocale(LC_ALL, name) != nullptr) {
         break;
       }
     }
   }
-  CommaLocale(const CommaLocale&) = delete;
-  CommaLocale& operator=(const CommaLocale&) = delete;
-  ~CommaLocale() {
+  UserLocale(const UserLocale&) = delete;
+  UserLocale& operator=(const UserLocale&) = delete;
+  ~UserLocale() {
     std::locale::global(_previous);
     std::setlocale(LC_ALL, _previous_c.c_str());
   }
@@ -287,9 +305,11 @@ TEST(NumberTest, PrintedDoublesConvertBack) {
 }
 
 TEST(NumberTest, TheLocaleHasNoEffect) {
-  const CommaLocale locale;
-  ASSERT_EQ(std::use_facet<std::numpunct<char>>(std::locale()).decimal_point(),
-            ',');
+  const UserLocale locale;
+  std::istringstream stream("1.5");
+  double read = 0;
+  stream >> read;
+  ASSERT_EQ(read, READ_BY_USER_LOCALE);
   expect_double("1.5", 1.5);
   expect_double("1234.5e-1", 123.45);
   expect_usual_refusals();
