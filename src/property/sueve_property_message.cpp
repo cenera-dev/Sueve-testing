@@ -1,9 +1,12 @@
 #include "property/sueve_property_message.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "core/sueve_core_filter.hpp"
 #include "sueve/sueve_core_events.hpp"
@@ -45,22 +48,27 @@ bool is_same(const TestCase& first, const TestCase& second) {
 }
 
 // A '?' can also select other test cases. The negative part removes each of
-// them whose pattern does not also select the property.
+// them whose pattern does not also select the property, once.
 std::string exact_filter(const TestCase& property,
                          std::span<const TestCase> tests) {
   const std::string positive = pattern_of(property);
   const Filter selection(positive);
-  std::string negative;
+  std::vector<std::string> excluded;
   for (const TestCase& test : tests) {
     if (is_same(test, property) || !selection.selects(test.suite, test.name)) {
       continue;
     }
-    const std::string pattern = pattern_of(test);
-    if (!Filter(pattern).selects(property.suite, property.name)) {
-      negative.append(negative.empty() ? "-" : ":").append(pattern);
+    std::string pattern = pattern_of(test);
+    if (!Filter(pattern).selects(property.suite, property.name) &&
+        std::ranges::find(excluded, pattern) == excluded.end()) {
+      excluded.push_back(std::move(pattern));
     }
   }
-  return positive + negative;
+  std::string filter = positive;
+  for (const std::string& pattern : excluded) {
+    filter.append(filter == positive ? "-" : ":").append(pattern);
+  }
+  return filter;
 }
 
 // Double quotes keep a '?' from bash, zsh, PowerShell and cmd. They are not

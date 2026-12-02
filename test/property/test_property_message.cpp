@@ -102,6 +102,14 @@ TEST(PropertyMessageTest, TheFilterExcludesTheOtherTestCasesThatItSelects) {
   EXPECT_FALSE(Filter(text).selects("CafXY", "Moves"));
 }
 
+TEST(PropertyMessageTest, ThePatternOfSeveralOtherTestCasesComesOnce) {
+  const std::array<TestCase, 4> tests{
+      CAFE, TestCase{.suite = "Caf-Y", .name = "Moves"},
+      TestCase{.suite = "Caf Y", .name = "Moves"},
+      TestCase{.suite = "CafXY", .name = "Moves"}};
+  EXPECT_EQ(filter_of(CAFE, tests), "Caf??.Moves-Caf?Y.Moves:CafXY.Moves");
+}
+
 TEST(PropertyMessageTest, AnotherNameWithTheSamePatternCannotBeExcluded) {
   const std::array<TestCase, 2> tests{
       CAFE, TestCase{.suite = "Caf\xc3\xa8", .name = "Moves"}};

@@ -354,6 +354,7 @@ sueve finds the names of the parameters in their source text. Some texts give an
 - In the `Reproduce:` line, `?` replaces each byte of a name that is not A to Z, a to z, 0 to 9 or `_`.
   A negative part removes the other test cases that the `?` also selects. sueve cannot remove a test case whose name gives the same pattern.
   For example, the filter of `Café.Moves` also selects `Cafè.Moves`.
+  Each removed test case makes the line longer. The agent reporter can then cut the line, and the cut line is not a correct command.
 
 ### Skips and ASSUME
 
