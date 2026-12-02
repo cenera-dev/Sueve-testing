@@ -18,6 +18,8 @@ sueve_add_library_test_executable(sueve_process_exit_run test_process_exit_run.c
 # From the objects: the list of test cases of a DLL lives until the exit
 # functions of the program have run, so only a list in the program ends early.
 sueve_add_object_test_executable(sueve_process_early_exit_run test_process_early_exit_run.cpp)
+sueve_add_object_test_executable(sueve_process_early_exit_stored_run
+    test_process_early_exit_stored_run.cpp)
 sueve_add_library_test_executable(sueve_process_gate_sink
     test_process_gate_sink.cpp test_process_gate_sink_main.cpp)
 sueve_add_library_test_executable(sueve_process_crash test_process_crash.cpp)

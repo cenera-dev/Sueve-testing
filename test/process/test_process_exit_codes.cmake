@@ -39,6 +39,16 @@ check_process(early_exit_run PROBE sueve_process_early_exit_run EXIT 2
   LACKS "No tests registered")
 check_process(early_exit_run_after_a_passed_run PROBE sueve_process_early_exit_run EXIT 2
   CONTAINS "[  PASSED  ] 1 test.\n" LACKS "[  FAILED  ]")
+check_process(early_exit_stored_run PROBE sueve_process_early_exit_stored_run EXIT 2
+  CONTAINS "sueve: error: sueve destroyed the list of test cases before this run. No test cases ran.\n"
+  LACKS "No tests registered")
+check_process(early_exit_stored_run_after_a_passed_run
+  PROBE sueve_process_early_exit_stored_run EXIT 2
+  CONTAINS "[  PASSED  ] 1 test.\n" LACKS "[  FAILED  ]")
+check_process(early_exit_stored_run_after_the_help
+  PROBE sueve_process_early_exit_stored_run EXIT 2
+  CONTAINS "sueve: error: sueve destroyed the list of test cases before this run. No test cases ran.\n"
+  ARGUMENTS --help)
 
 check_process(leftover_argument PROBE sueve_process_passing EXIT 2
   CONTAINS "leftover" LACKS "[ RUN      ]" ARGUMENTS leftover)
