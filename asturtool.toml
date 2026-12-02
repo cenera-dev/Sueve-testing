@@ -1,0 +1,79 @@
+[asturtool]
+version = ">=0.2,<1"
+
+[project]
+name = "sueve"
+
+[[requires]]
+name = "Visual Studio 2026"
+platforms = ["windows"]
+check = ["{python}", "-I", "tools/sueve_vs.py", "version"]
+version = ">=18.0,<19"
+install.windows = "Install Visual Studio 2026 with the workload Desktop development with C++"
+
+[[requires]]
+name = "CMake"
+platforms = ["windows"]
+check = ["{python}", "-I", "tools/sueve_vs.py", "cmake", "--version"]
+version = ">=4.2"
+install.windows = "Add C++ CMake tools for Windows in the Visual Studio Installer"
+
+[[requires]]
+name = "clang-format"
+platforms = ["windows"]
+check = ["{python}", "-I", "tools/sueve_vs.py", "clang-format", "--version"]
+version = ">=22"
+install.windows = "Add C++ Clang Compiler for Windows in the Visual Studio Installer"
+
+[[requires]]
+name = "clang-tidy"
+platforms = ["windows"]
+check = ["{python}", "-I", "tools/sueve_vs.py", "clang-tidy", "--version"]
+version = ">=22"
+install.windows = "Add C++ Clang Compiler for Windows in the Visual Studio Installer"
+
+[[requires]]
+name = "git"
+check = ["git", "--version"]
+version = ">=2.31"
+install.windows = ["winget", "install", "--id", "Git.Git", "-e"]
+install.linux = "Install git 2.31 or later with the package manager"
+
+[[requires]]
+name = "Python for the Claude guard"
+check = ["python", "-I", "--version"]
+version = ">=3.11,<4"
+install.windows = ["winget", "install", "--id", "Python.Python.3.12", "-e"]
+install.linux = "Install Python 3.11 or later as the command python"
+
+[[requires]]
+name = "Pierzu"
+platforms = ["windows"]
+check = ["pierzu", "--version"]
+version = ">=0.1"
+install.windows = "Clone https://github.com/cenera-dev/pierzu-analyzer and run: cargo install --path crates/pierzu-cli"
+
+[build]
+default = "debug"
+
+[build.profiles.debug]
+steps = [
+    ["{python}", "-I", "tools/sueve_vs.py", "cmake", "--preset", "vs2026"],
+    ["{python}", "-I", "tools/sueve_vs.py", "cmake", "--build", "--preset", "debug"],
+]
+
+[build.profiles.release]
+steps = [
+    ["{python}", "-I", "tools/sueve_vs.py", "cmake", "--preset", "vs2026"],
+    ["{python}", "-I", "tools/sueve_vs.py", "cmake", "--build", "--preset", "release"],
+]
+
+[build.profiles.test]
+steps = [
+    ["{python}", "-I", "tools/sueve_vs.py", "cmake", "-DBUILD_DIR=build/vs2026", "-DCONFIG=Debug", "-DMODE=fast", "-P", "tools/sueve_gate.cmake"],
+]
+
+[build.profiles.gate]
+steps = [
+    ["{python}", "-I", "tools/sueve_vs.py", "cmake", "-DBUILD_DIR=build/vs2026", "-DCONFIG=Debug", "-P", "tools/sueve_gate.cmake"],
+]

@@ -21,6 +21,27 @@ cmake -S . -B build/vs2026-shared -G "Visual Studio 18 2026" -A x64 -DSUEVE_BUIL
 cmake -S . -B build/vs2026-noexc -G "Visual Studio 18 2026" -A x64 -DSUEVE_EXCEPTIONS=OFF
 ```
 
+### Check the tools with asturtool
+
+`asturtool.toml` in the top folder names the tools that sueve needs.
+`asturtool check` shows each tool that is missing or too old, and how to install it:
+
+```sh
+asturtool check
+asturtool build --list
+asturtool build test
+```
+
+| Profile | What it runs |
+| --- | --- |
+| `debug` | The configuration and the Debug build |
+| `release` | The configuration and the Release build |
+| `test` | The fast gate |
+| `gate` | The full gate |
+
+`tools/sueve_vs.py` finds Visual Studio, its CMake and its Clang tools with `vswhere`.
+It finds clang-format and clang-tidy as the gate finds them.
+
 ## Build on Linux
 
 ```sh
