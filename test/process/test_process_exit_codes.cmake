@@ -96,11 +96,14 @@ check_process(flag_hides_no_invalid_variable PROBE sueve_process_passing EXIT 2
 check_process(help_hides_invalid_variable PROBE sueve_process_passing EXIT 0
   CONTAINS "--filter=" LACKS "error" ENVIRONMENT SUEVE_SEED=x ARGUMENTS --help)
 
-# check_process() gives the probe a pipe.
+# check_process() gives the probe a pipe. The relative results file shows that
+# the probe runs in the same folder as the other probes.
 function(check_no_color_in_a_file)
   count_check()
   set(file "${sueve_binary_dir}/sueve_process_output_${CONFIG}.txt")
-  execute_process(COMMAND "${sueve_process_passing_file}"
+  set(relative_results "sueve_process_output_${CONFIG}.json")
+  execute_process(COMMAND "${sueve_process_passing_file}" "--results=${relative_results}"
+    WORKING_DIRECTORY "${sueve_build_dir}"
     TIMEOUT ${TEST_TIMEOUT_SECONDS}
     RESULT_VARIABLE exit_code OUTPUT_FILE "${file}")
   file(READ "${file}" output)
@@ -108,5 +111,9 @@ function(check_no_color_in_a_file)
   expect_exit_code(no_color_in_a_file "${exit_code}" 0 "${output}")
   expect_contains(no_color_in_a_file "${output}" "[  PASSED  ]")
   expect_lacks(no_color_in_a_file "${output}" "${escape}")
+  if(NOT EXISTS "${sueve_build_dir}/${relative_results}")
+    report_check_failure(no_color_in_a_file "the probe did not run in ${sueve_build_dir}")
+  endif()
+  file(REMOVE "${sueve_build_dir}/${relative_results}" "${relative_results}")
 endfunction()
 check_no_color_in_a_file()
