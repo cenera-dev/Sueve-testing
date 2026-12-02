@@ -1,0 +1,2 @@
+[cpp]
+ignored_macros = ["SUEVE_API"]
