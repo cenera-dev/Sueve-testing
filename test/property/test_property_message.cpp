@@ -37,6 +37,22 @@ TEST(PropertyMessageTest, OneCaseAndOneShrinkAreNotPlural) {
             "Reproduce: --filter=Suite_1.Name_2 --seed=7");
 }
 
+TEST(PropertyMessageTest, TheLinesOfAValueAfterTheFirstAreIndented) {
+  const PropertyResult result{
+      .cases = 1,
+      .seed = 7,
+      .counterexample = {{.name = "grid", .text = "row 0\nrow 1\r\nrow 2"},
+                         {.name = "last", .text = "end\n"}}};
+  EXPECT_EQ(falsified_message(CASE, result, 100),
+            "Property falsified after 1 case and 0 shrinks:\n"
+            "  grid = row 0\n"
+            "    row 1\r\n"
+            "    row 2\n"
+            "  last = end\n"
+            "\n"
+            "Reproduce: --filter=Suite_1.Name_2 --seed=7");
+}
+
 TEST(PropertyMessageTest, HasTheNumberOfCasesWhenItIsNotTheDefault) {
   const PropertyResult result{.cases = 2, .seed = 18446744073709551615U};
   EXPECT_EQ(falsified_message(CASE, result, 101),

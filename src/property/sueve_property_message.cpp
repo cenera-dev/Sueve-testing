@@ -45,6 +45,20 @@ std::string reproduce_flags(const TestCase& property,
   return flags;
 }
 
+constexpr std::string_view LATER_LINE_INDENT = "    ";
+
+// The lines of a value after its first one are further in than the names.
+std::string indented(std::string_view value) {
+  std::string text;
+  for (std::size_t index = 0; index < value.size(); ++index) {
+    text += value[index];
+    if (value[index] == '\n' && index + 1 < value.size()) {
+      text.append(LATER_LINE_INDENT);
+    }
+  }
+  return text;
+}
+
 }  // namespace
 
 std::string falsified_message(const TestCase& property,
@@ -55,7 +69,7 @@ std::string falsified_message(const TestCase& property,
                      counted(result.shrinks, "shrink") + ":\n";
   for (const PropertyArgument& argument : result.counterexample) {
     text.append("  ").append(argument.name).append(" = ");
-    text.append(argument.text).append("\n");
+    text.append(indented(argument.text)).append("\n");
   }
   return text +
          "Reproduce: " + reproduce_flags(property, result, property_cases);

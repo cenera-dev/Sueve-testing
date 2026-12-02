@@ -93,6 +93,7 @@ The failure has the message of the first failure, the counterexample and a line 
 [Shrinking](#shrinking) shows an example.
 
 - The counterexample has one line for each parameter: its name and its value. The value printer gives the value. See [Value printing](printing.md).
+- When a value has more than one line, each line after the first starts with four spaces.
 - When sueve cannot find the name of a parameter, it writes `argument 1`, `argument 2` and so on.
 - When the value printer fails or throws, the value is `(not printed)`.
 - `SKIP()` in a case skips the property. When a case failed before the skip, the property fails with that case.
