@@ -175,6 +175,28 @@ TEST(PropertyShrinkTest, ThePairStepReachesTheTopOfA32BitRange) {
   EXPECT_EQ(smallest({15, 1}, top), (Choices{13, BIT_31 + 1}));
 }
 
+TEST(PropertyShrinkTest, ThePairStepCanMakeAChoiceZero) {
+  for (const std::uint64_t first : {1U, 2U}) {
+    const Choices failed{first, 0};
+    EXPECT_EQ(smallest(failed,
+                       [&failed](const Choices& choices) {
+                         return failed_when(choices == failed ||
+                                            choices == Choices{0, BIT_63});
+                       }),
+              (Choices{0, BIT_63}))
+        << first;
+  }
+}
+
+TEST(PropertyShrinkTest, ThePairStepTriesTheLowestPowerOfTwo) {
+  EXPECT_EQ(smallest({15, 1},
+                     [](const Choices& choices) {
+                       return failed_when(choices == Choices{15, 1} ||
+                                          choices == Choices{13, 9});
+                     }),
+            (Choices{13, 9}));
+}
+
 TEST(PropertyShrinkTest, ACaseThatPassesOrDiscardsIsNotKept) {
   const auto status = [](const Choices& choices) {
     if (choices.size() != 1 || choices[0] < 100) {
