@@ -152,7 +152,7 @@ flowchart LR
 | `commit-msg` | Refuses the commit without this stamp. git ignores a `pre-commit` hook that a signal stops |
 | `reference-transaction` | Refuses to move `main` to a commit without a record of the full gate |
 | `sueve_gate_rules.sh` | The rules that the hooks share |
-| `sueve_claude_guard.pl` | Refuses commands of Claude Code that switch off the hooks |
+| `sueve_claude_guard.py` | Refuses commands of Claude Code that switch off the hooks |
 | `sueve_hooks.sh` | Installs, checks and removes the hooks |
 | `sueve_hooks_test.sh`, `sueve_claude_guard_test.sh` | The tests of the hooks and of the guard |
 
@@ -179,13 +179,27 @@ The guard is a `PreToolUse` hook of Claude Code in `.claude/settings.json`, for 
 ```json
 {
   "type": "command",
-  "command": "perl \"$CLAUDE_PROJECT_DIR/tools/hooks/sueve_claude_guard.pl\"",
+  "shell": "bash",
+  "command": "test -d \"$CLAUDE_PROJECT_DIR/.git\" && test ! -e \"$CLAUDE_PROJECT_DIR/.git/hooks/sueve_gate_rules.sh\" || python -I \"$CLAUDE_PROJECT_DIR/tools/hooks/sueve_claude_guard.py\"",
   "timeout": 30,
   "onFailure": "block"
 }
 ```
 
 The guard does nothing in a clone without the installed hooks.
+In that clone, the command does not start Python.
+In a repository with the installed hooks, and in a linked worktree, the guard needs Python 3.11 or later.
+`python` on the `PATH` of Git Bash must start it.
+When the guard cannot start or has an error, Claude Code blocks each call of `Bash` and `PowerShell`.
+On Windows, `python` can be the stub of the Microsoft Store. The stub does not start Python.
+Find the program in Git Bash with `type -a python`.
+PowerShell cannot read the command, so `shell` is `bash`.
+
+Run the tests of the guard in Git Bash:
+
+```sh
+bash tools/hooks/sueve_claude_guard_test.sh
+```
 
 ### Work with the hooks
 
@@ -235,6 +249,7 @@ git -c core.hooksPath=/dev/null merge --ff-only origin/main
 - The fast gate checks the files on disk. They can be different from the staged files.
 - Only the last commit of a merge has a record. The commits before it can be broken.
 - The guard of Claude Code reads only the text of a command. It does not read scripts and other programs.
+- The guard blocks a command with more than about 400 levels of `$(...)` in quotes.
 - The rules find new lines. They do not find a removed test or a lower limit in other files.
 - The hooks do not let you make or delete `main`. Use the command without the hooks.
 

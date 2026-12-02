@@ -2,24 +2,38 @@
 # Tests the Claude Code guard alone, with a call on its standard input:
 #   bash tools/hooks/sueve_claude_guard_test.sh
 
-guard=$(cd "$(dirname "$0")" && pwd)/sueve_claude_guard.pl
+guard=$(cd "$(dirname "$0")" && pwd)/sueve_claude_guard.py
 tests=0
 failures=0
 # A linked worktree has a file .git, so the guard is active without a folder.
 CLAUDE_PROJECT_DIR=$(mktemp -d)
 export CLAUDE_PROJECT_DIR
 
+run_guard() {
+  python -I "$guard" 2>/dev/null
+}
+
+# Git Bash changes an argument such as /usr/bin/git into a Windows path.
 call() { # tool, command
-  perl -MJSON::PP -e 'print JSON::PP->new->canonical->ascii->encode(
-    {tool_name => $ARGV[0], tool_input => {command => $ARGV[1], description => "--no-verify"}})' "$1" "$2"
+  MSYS_NO_PATHCONV=1 python -I -c 'import json, sys
+print(json.dumps({"tool_name": sys.argv[1], "tool_input": {"command": sys.argv[2],
+  "description": "--no-verify"}}, sort_keys=True), end="")' "$1" "$2"
+}
+
+record() { # expected exit code, exit code, tool, command
+  tests=$((tests + 1))
+  [ "$2" = "$1" ] && result='ok  ' || { result=FAIL; failures=$((failures + 1)); }
+  printf '%s | exit %s | %s | %s\n' "$result" "$2" "$3" "${4//$'\n'/ \\n }"
 }
 
 expect() { # expected exit code, tool, command
-  tests=$((tests + 1))
-  call "$2" "$3" | perl "$guard" 2>/dev/null
-  code=$?
-  [ $code = "$1" ] && result='ok  ' || { result=FAIL; failures=$((failures + 1)); }
-  printf '%s | exit %s | %s | %s\n' "$result" "$code" "$2" "${3//$'\n'/ \\n }"
+  call "$2" "$3" | run_guard
+  record "$1" $? "$2" "$3"
+}
+
+expect_input() { # expected exit code, name, input of the guard
+  printf '%s' "$3" | run_guard
+  record "$1" $? input "$2"
 }
 
 blocks() { expect 2 Bash "$1"; }
@@ -150,6 +164,7 @@ powershell_blocks '"exit 0" | Out-File C:\repo\.git\hooks\pre-commit'
 powershell_blocks '"{}" > .claude\settings.json'
 powershell_blocks 'Remove-Item -Recurse .git\hooks'
 powershell_blocks 'git -c core.hooksPath= commit -m x'
+powershell_blocks 'git log "x; git commit -n -m y ""'
 
 passes 'git commit -m x'
 passes 'git commit -m "no --no-verify here"'
@@ -228,9 +243,40 @@ powershell_passes 'Select-String -Pattern "--no-verify" docs\*.md'
 powershell_passes 'git log -n 3'
 powershell_passes 'Remove-Item -Recurse build\git'
 
-tests=$((tests + 1))
-printf '{"tool_name":"Bash","tool_input":{"command":"git' | perl "$guard" 2>/dev/null
-[ $? = 2 ] || { echo 'FAIL | damaged input is not blocked'; failures=$((failures + 1)); }
+expect_input 2 'damaged input' '{"tool_name":"Bash","tool_input":{"command":"git'
+
+blocks $'echo\x1f# x; git commit -n -m x'
+blocks $'git commit -m x\r\ngit commit -n -m y'
+blocks $'cat <<EOF\r\ntext\r\nEOF\r\ngit commit -n -m x'
+passes $'cat > s.md <<EOF\r\ngit commit -n\r\nEOF\r\n'
+blocks 'git commit -m "é" -n'
+blocks 'É=1 git commit -n -m x'
+blocks 'echo "→ $(git commit -n)"'
+passes 'git commit -m "日本語 --no-verify"'
+nested='git commit -n'
+for _ in $(seq 50); do nested="echo \"\$($nested)\""; done
+blocks "$nested"
+passes "${nested//commit -n/log}"
+for _ in $(seq 450); do nested="echo \"\$($nested)\""; done
+blocks "${nested//commit -n/log}"
+
+call='"tool_name":"Bash","tool_input":{"command":"git log"}'
+expect_input 2 'byte order mark' $'\xef\xbb\xbf{'"$call}"
+expect_input 2 'not UTF-8' $'{"tool_name":"Bash","tool_input":{"command":"git log \xff"}}'
+expect_input 2 'lone surrogate' '{"tool_name":"Bash","tool_input":{"command":"git log \ud800"}}'
+expect_input 0 'surrogate pair' '{"tool_name":"Bash","tool_input":{"command":"git log 😀"}}'
+expect_input 2 'NaN' "{\"x\":NaN,$call}"
+expect_input 2 'control character' $'{"tool_name":"Bash","tool_input":{"command":"git log\x01"}}'
+expect_input 2 'text after the object' "{$call} x"
+expect_input 2 'array' '["git commit -n"]'
+expect_input 2 'tool_input is a string' '{"tool_name":"Bash","tool_input":"git"}'
+expect_input 0 'tool_input is null' '{"tool_name":"Bash","tool_input":null,"x":"git"}'
+expect_input 0 'command is a number' '{"tool_name":"Bash","tool_input":{"command":5},"x":"git"}'
+expect_input 0 'command is an array' '{"tool_name":"Bash","tool_input":{"command":["git commit -n"]}}'
+expect_input 2 'deep nesting' "{\"x\":$(printf '[%.0s' $(seq 100000))$(printf ']%.0s' $(seq 100000)),$call}"
+python -I "$guard" <&- 2>/dev/null
+record 2 $? input 'no standard input'
+
 mkdir -p "$CLAUDE_PROJECT_DIR/.git/hooks"
 passes 'git commit -n -m x'
 touch "$CLAUDE_PROJECT_DIR/.git/hooks/sueve_gate_rules.sh"
