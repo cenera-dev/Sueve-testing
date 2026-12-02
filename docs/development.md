@@ -41,7 +41,7 @@ asturtool build test
 
 `tools/sueve_vs.py` finds Visual Studio, its CMake and its Clang tools with `vswhere`.
 It finds clang-format and clang-tidy as the gate finds them.
-Run its tests in Git Bash, on a computer with Visual Studio 2026:
+Run its tests in Git Bash. They need Visual Studio 2026 with its C++ tools and its C++ Clang tools:
 
 ```sh
 bash tools/sueve_vs_test.sh
