@@ -369,7 +369,6 @@ sueve finds the names of the parameters in their source text. Some texts give an
   A generator of your own that calls itself through a different type must stop by itself. Otherwise, the generation does not end.
 - A `std::vector` with an allocator that is not the default one has no generator.
 - `std::array<T, 0>` has no generator when the default constructor of `T` is `explicit`.
-- A `std::array` parameter gives a `-Wmissing-braces` warning with GCC in a header of sueve. GCC turns this warning on only by name.
 - A type that the standard library forbids, for example `std::vector<const int>`, stops the compilation in the standard library.
   The error does not come from sueve.
 - A generator of your own that is ambiguous or deleted stops the built-in generator of its type.

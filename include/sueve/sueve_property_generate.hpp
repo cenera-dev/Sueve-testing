@@ -213,7 +213,7 @@ template <typename T, std::size_t... Indices>
 std::array<T, sizeof...(Indices)> generated_array(
     [[maybe_unused]] Source& source,
     std::index_sequence<Indices...> /*indices*/) {
-  return {generated_element<T>(source, Indices)...};
+  return {{generated_element<T>(source, Indices)...}};
 }
 
 template <typename T>
