@@ -61,6 +61,12 @@ class UserNumberReader final : public std::num_get<char> {
 
   iter_type do_get(iter_type in, iter_type /*end*/, std::ios_base& /*stream*/,
                    std::ios_base::iostate& /*state*/,
+                   float& value) const override {
+    value = READ_BY_USER_LOCALE;
+    return in;
+  }
+  iter_type do_get(iter_type in, iter_type /*end*/, std::ios_base& /*stream*/,
+                   std::ios_base::iostate& /*state*/,
                    double& value) const override {
     value = READ_BY_USER_LOCALE;
     return in;
