@@ -21,9 +21,7 @@ namespace {
 constexpr auto REASON_NAMES = std::to_array<std::string_view>(
     {"no_match", "no_tests_ran", "no_checks", "only_succeed",
      "skip_not_allowed", "bench_without_ndebug"});
-static_assert(REASON_NAMES.size() ==
-              static_cast<std::size_t>(GateReasonKind::BENCH_WITHOUT_NDEBUG) +
-                  1);
+static_assert(REASON_NAMES.size() == GATE_REASON_KIND_COUNT);
 
 constexpr std::size_t MAX_REASON_LINES = 10;
 

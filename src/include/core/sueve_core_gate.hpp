@@ -2,6 +2,7 @@
 #define SUEVE_CORE_GATE_HPP
 
 #include <compare>
+#include <cstddef>
 #include <cstdint>
 #include <set>
 #include <string>
@@ -22,6 +23,9 @@ enum class GateReasonKind : std::uint8_t {
   SKIP_NOT_ALLOWED,
   BENCH_WITHOUT_NDEBUG
 };
+
+constexpr std::size_t GATE_REASON_KIND_COUNT =
+    static_cast<std::size_t>(GateReasonKind::BENCH_WITHOUT_NDEBUG) + 1;
 
 [[nodiscard]] std::string_view gate_reason_name(GateReasonKind kind);
 

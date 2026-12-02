@@ -32,9 +32,6 @@ constexpr std::string_view RUN_LEVEL_HEADER = "FAIL (run level)";
 constexpr unsigned char CONTINUATION_MASK = 0xC0U;
 constexpr unsigned char CONTINUATION_BITS = 0x80U;
 
-constexpr std::size_t GATE_REASON_KINDS =
-    static_cast<std::size_t>(GateReasonKind::BENCH_WITHOUT_NDEBUG) + 1;
-
 bool is_continuation_byte(char byte) {
   return (static_cast<unsigned char>(byte) & CONTINUATION_MASK) ==
          CONTINUATION_BITS;
@@ -113,7 +110,7 @@ std::optional<std::string> repro_line(const TestCase& test_case,
 }
 
 std::string reason_counts(const std::vector<GateReason>& reasons) {
-  std::array<std::size_t, GATE_REASON_KINDS> counts{};
+  std::array<std::size_t, GATE_REASON_KIND_COUNT> counts{};
   for (const GateReason& reason : reasons) {
     ++counts[static_cast<std::size_t>(reason.kind)];
   }
