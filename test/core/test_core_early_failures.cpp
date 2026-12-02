@@ -10,6 +10,7 @@
 
 namespace {
 
+using sueve_test::keep_early_failures;
 using sueve_test::take_early_messages;
 using sueve_test::value_before_main;
 
@@ -23,10 +24,12 @@ struct KeptFailures {
 std::size_t count_early_failures() { return take_early_messages().size(); }
 
 // The last step takes the planted failure, so that it does not fail the run.
+// An exception in the inner step must reach the outer value_before_main(), so
+// that left_by_take keeps its default.
 KeptFailures see_kept_failures() {
   KeptFailures seen;
   sueve::report_failure(std::source_location{}, false, "planted");
-  seen.left_by_take = value_before_main(count_early_failures);
+  seen.left_by_take = keep_early_failures(count_early_failures);
   seen.given_back = take_early_messages();
   return seen;
 }
