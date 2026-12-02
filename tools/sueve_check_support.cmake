@@ -4,7 +4,8 @@
 
 set(TEST_TIMEOUT_SECONDS 300)
 # Other programs share the memory of the machine. Each build job and each
-# clang-tidy process needs much memory, and too little memory resets the machine.
+# clang-tidy process needs much memory. When there is not sufficient memory, the
+# machine can reset.
 set(PARALLEL_JOBS 2)
 
 # The environment of the user must not change the result of a check.

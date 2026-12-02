@@ -7,7 +7,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/sueve_gate_headers.cmake")
 
 set(CLANG_TIDY_TIMEOUT_SECONDS 900)
 set(CLANG_TIDY_LOG_DIR "${GATE_WORK_DIR}/clang_tidy")
-set(GROUP_SIZE 8)
+set(OTHER_SOURCE_LIMIT 8)
 # clang-tidy adds these to the checks of .clang-tidy.
 set(CLANG_TIDY_CHECKS "")
 set(CANARY_ANALYZER_WARNINGS 1)
@@ -169,7 +169,7 @@ function(was_header_read header sources out)
 endfunction()
 
 # An #include in an inactive branch does not count: clang must have read it.
-# If it did not, one group of other sources that include the header gets a try:
+# If it did not, a few other sources that include the header get a try:
 # all of them could take longer than the time limit of the gate.
 function(read_header header sources all_sources out)
   set(${out} "${sources}" PARENT_SCOPE)
@@ -201,7 +201,7 @@ function(other_sources_with header sources all_sources out)
     endif()
   endforeach()
   if(candidates)
-    list(SUBLIST candidates 0 ${GROUP_SIZE} candidates)
+    list(SUBLIST candidates 0 ${OTHER_SOURCE_LIMIT} candidates)
   endif()
   set(${out} "${candidates}" PARENT_SCOPE)
 endfunction()

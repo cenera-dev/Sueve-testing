@@ -52,7 +52,7 @@ bash tools/sueve_vs_test.sh
 
 ```sh
 cmake -S . -B build/gcc -DCMAKE_BUILD_TYPE=Debug
-cmake --build build/gcc --parallel
+cmake --build build/gcc --parallel 2
 ```
 
 ## Test executables
@@ -140,7 +140,7 @@ Other limits of the gate:
 - A changed macro can cause a warning at its argument in an unchanged file. It is only a note, at each macro depth.
 - A new check in `.clang-tidy` can find more warnings in the test files of the gate. Then `clang-tidy` fails.
 - clang-tidy checks a changed header through one source. It does not check the macros and templates that this source does not use.
-- The complete `clang-tidy` check has a limit of 30 minutes. A change of many test files can need more in the full mode.
+- The complete `clang-tidy` check has a limit of 30 minutes. A change of many test files can need more in the full mode, because clang-tidy checks 2 files or fewer at the same time (see [Parallel jobs](#parallel-jobs)).
 - Pierzu does not measure the files in `test/`. A complex test function gives no warning and does not change the score.
 - Pierzu does not see one test deleted and another test added in the same change, or a test renamed and emptied.
 - Pierzu does not see one test switched off and another test switched on in the same change.
@@ -161,12 +161,14 @@ Do not change a file while the gate runs. The check `tree` finds the change and 
 
 The gate and the check scripts use 2 parallel jobs. `PARALLEL_JOBS` in `tools/sueve_check_support.cmake` sets this value.
 Other programs use the same memory of the machine. Each build job and each clang-tidy process needs much memory.
-When there is not sufficient memory, the machine can stop.
+When there is not sufficient memory, the machine can reset.
 
-- Each build gives the value to `cmake --build --parallel`. MSBuild then starts 2 processes.
-- clang-tidy checks 2 files at the same time.
-- clang-tidy runs beside the check scripts. Thus 2 build jobs and 2 clang-tidy processes can run at the same time.
+- Each build gives the value to `cmake --build --parallel`. MSBuild then builds 2 projects or fewer at the same time.
+- clang-tidy checks 2 files or fewer at the same time. The next 2 files start when both files are complete.
+- clang-tidy runs beside the check scripts. Thus 2 builds of projects and 2 clang-tidy processes can run at the same time.
 - The environment variable `CMAKE_BUILD_PARALLEL_LEVEL` does not change the value.
+- Environment variables of the compiler or of MSBuild can start more compilers, for example `CL=/MP` or `UseMultiToolTask`. The gate removes only `CL` and `_CL_`.
+- With 2 jobs the gate needs more time. The limit of 30 minutes for each check script applies.
 
 ## Hooks
 
