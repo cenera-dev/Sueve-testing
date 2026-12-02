@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 
+#include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_entry_impl.hpp"
 #include "core/test_core_fake_host.hpp"
 #include "host/sueve_host_environment.hpp"
@@ -200,7 +201,14 @@ TEST_F(InitEnvironmentTest, ReadsNoColor) {
 
 bool in_nested_run = false;
 
-TEST(EnvironmentTarget, Passes) {}
+TEST(EnvironmentTarget, Passes) {
+  const sueve::detail::CurrentRun* const run = sueve::detail::current_run();
+  ASSERT_NE(run, nullptr);
+  if (in_nested_run) {
+    EXPECT_EQ(run->config.filter, "EnvironmentTarget.*");
+    EXPECT_EQ(run->config.color, sueve::ColorMode::AUTO);
+  }
+}
 
 TEST_F(InitEnvironmentTest, RunAllWithAHostReadsNoVariable) {
   ASSERT_FALSE(in_nested_run);

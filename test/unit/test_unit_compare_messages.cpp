@@ -406,53 +406,91 @@ void fail_fatally() {
 
 bool in_nested_run = false;
 
+// Outside the nested run, each target has the control case: the same checks
+// pass with other values, and the builders get their texts.
+
+void expect_each_comparison_passes() {
+  const int one = 1;
+  EXPECT_TRUE(one == 1);
+  EXPECT_FALSE(one == 2);
+  EXPECT_EQ(one, 1);
+  EXPECT_NE(one, 2);
+  EXPECT_LT(one, 2);
+  EXPECT_LE(one, 1);
+  EXPECT_GT(one, 0);
+  EXPECT_GE(one, 1);
+}
+
+void expect_each_other_check_passes() {
+  EXPECT_STREQ("x", "x");
+  EXPECT_STRNE("x", "y");
+  EXPECT_FLOAT_EQ(1.0F, 1.0F);
+  EXPECT_DOUBLE_EQ(1.0, 1.0);
+  EXPECT_NEAR(1.0, 1.5, 0.5);
+  EXPECT_THAT(7, IsMoreThan(5));
+  EXPECT_NO_FATAL_FAILURE(EXPECT_THAT(7, IsMoreThan(6)));
+}
+
 TEST(UnitCompareMessagesTarget, BooleanAndComparisonChecksFail) {
-  if (in_nested_run) {
-    const int one = 1;
-    EXPECT_TRUE(one == 2);
-    EXPECT_FALSE(one == 1);
-    EXPECT_EQ(one, 2);
-    EXPECT_NE(one, 1);
-    EXPECT_LT(one, 1);
-    EXPECT_LE(one, 0);
-    EXPECT_GT(one, 1);
-    EXPECT_GE(one, 2);
+  if (!in_nested_run) {
+    expect_each_comparison_passes();
+    return;
   }
+  const int one = 1;
+  EXPECT_TRUE(one == 2);
+  EXPECT_FALSE(one == 1);
+  EXPECT_EQ(one, 2);
+  EXPECT_NE(one, 1);
+  EXPECT_LT(one, 1);
+  EXPECT_LE(one, 0);
+  EXPECT_GT(one, 1);
+  EXPECT_GE(one, 2);
 }
 
 TEST(UnitCompareMessagesTarget, OtherChecksFail) {
-  if (in_nested_run) {
-    const char* const null = nullptr;
-    EXPECT_STREQ(null, "x");
-    EXPECT_STRNE("x", "x");
-    EXPECT_FLOAT_EQ(1.0F, 2.0F);
-    EXPECT_DOUBLE_EQ(1.0, 2.0);
-    EXPECT_NEAR(1.0, 2.0, 0.5);
-    EXPECT_THAT(7, IsMoreThan(5000));
-    EXPECT_NO_FATAL_FAILURE(fail_fatally());
+  if (!in_nested_run) {
+    expect_each_other_check_passes();
+    return;
   }
+  const char* const null = nullptr;
+  EXPECT_STREQ(null, "x");
+  EXPECT_STRNE("x", "x");
+  EXPECT_FLOAT_EQ(1.0F, 2.0F);
+  EXPECT_DOUBLE_EQ(1.0, 2.0);
+  EXPECT_NEAR(1.0, 2.0, 0.5);
+  EXPECT_THAT(7, IsMoreThan(5000));
+  EXPECT_NO_FATAL_FAILURE(fail_fatally());
 }
 
 TEST(UnitCompareMessagesTarget, UsesTheBuilders) {
-  if (in_nested_run) {
-    const std::source_location location = std::source_location::current();
-    const CheckResult check{.passed = false, .message = "check"};
-    FailureBuilder(check, location, false) = Message() << "streamed";
-    FailureBuilder(check, location, true) = Message();
+  if (!in_nested_run) {
+    EXPECT_EQ(
+        sueve::detail::with_streamed_text("check", Message() << "streamed"),
+        "check\nstreamed");
+    EXPECT_EQ(sueve::detail::with_streamed_text("check", Message()), "check");
+    return;
   }
+  const std::source_location location = std::source_location::current();
+  const CheckResult check{.passed = false, .message = "check"};
+  FailureBuilder(check, location, false) = Message() << "streamed";
+  FailureBuilder(check, location, true) = Message();
 }
 
 TEST(UnitCompareMessagesTarget, SkipsWithText) {
-  if (in_nested_run) {
-    SkipBuilder(std::source_location::current(), "reason") = Message()
-                                                             << "more";
+  if (!in_nested_run) {
+    EXPECT_EQ(sueve::detail::with_streamed_text("reason", Message() << "more"),
+              "reason\nmore");
+    return;
   }
+  SkipBuilder(std::source_location::current(), "reason") = Message() << "more";
 }
 
 TEST(UnitCompareMessagesTarget, SkipsWithoutText) {
-  if (in_nested_run) {
-    SkipBuilder(std::source_location::current(), "reason") = Message();
+  if (!in_nested_run) {
+    EXPECT_EQ(sueve::detail::with_streamed_text("reason", Message()), "reason");
+    return;
   }
+  SkipBuilder(std::source_location::current(), "reason") = Message();
 }
 
 class SkipReasons final : public sueve::Reporter {

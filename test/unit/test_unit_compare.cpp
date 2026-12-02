@@ -639,10 +639,13 @@ class CheckingReporter final : public sueve::Reporter {
 
 FatalChecks* nested_checks = nullptr;
 
+// Without nested_checks, the control case: a statement without a failure.
 TEST(UnitCompareTarget, HasFatalFailures) {
-  if (nested_checks != nullptr) {
-    *nested_checks = run_fatal_checks();
+  if (nested_checks == nullptr) {
+    EXPECT_TRUE(check_no_fatal_failure("s", [] {}).passed);
+    return;
   }
+  *nested_checks = run_fatal_checks();
 }
 
 int run_target(sueve::Reporter& reporter, FatalChecks* checks) {

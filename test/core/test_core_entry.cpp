@@ -150,6 +150,7 @@ TargetAction target_action = do_nothing;
 bool in_captured_run = false;
 
 TEST(EntryTarget, Runs) {
+  ASSERT_NE(sueve::detail::current_run(), nullptr);
   ++target_run_count;
   target_action();
 }

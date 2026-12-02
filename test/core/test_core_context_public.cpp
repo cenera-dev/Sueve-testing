@@ -31,20 +31,31 @@ bool in_nested_run = false;
 std::source_location target_location;
 std::vector<Counts> seen_counts;
 
+// The control case of the counts: a target outside the nested run reports
+// nothing.
+void expect_no_fatal_failure() {
+  EXPECT_FALSE(sueve::has_fatal_failure());
+  EXPECT_EQ(sueve::fatal_failure_count(), 0U);
+}
+
 TEST(ContextPublicTarget, Fails) {
-  if (in_nested_run) {
-    sueve::report_failure(std::source_location{}, false, "first");
-    seen_counts.push_back(current_counts());
-    sueve::report_failure(target_location, true, "second");
-    seen_counts.push_back(current_counts());
+  if (!in_nested_run) {
+    expect_no_fatal_failure();
+    return;
   }
+  sueve::report_failure(std::source_location{}, false, "first");
+  seen_counts.push_back(current_counts());
+  sueve::report_failure(target_location, true, "second");
+  seen_counts.push_back(current_counts());
 }
 
 TEST(ContextPublicTarget, Skips) {
-  if (in_nested_run) {
-    sueve::report_skip(target_location, "reason");
-    seen_counts.push_back(current_counts());
+  if (!in_nested_run) {
+    expect_no_fatal_failure();
+    return;
   }
+  sueve::report_skip(target_location, "reason");
+  seen_counts.push_back(current_counts());
 }
 
 class RunStartReporter final : public sueve::Reporter {
@@ -78,7 +89,11 @@ int run_target(const std::string& name,
 int inner_exit_code = 99;
 
 TEST(ContextPublicTarget, FailsAndRunsAnother) {
-  if (in_nested_run && seen_counts.empty()) {
+  if (!in_nested_run) {
+    expect_no_fatal_failure();
+    return;
+  }
+  if (seen_counts.empty()) {
     sueve::report_failure(target_location, true, "outer");
     seen_counts.push_back(current_counts());
     inner_exit_code = run_target("Fails", {});

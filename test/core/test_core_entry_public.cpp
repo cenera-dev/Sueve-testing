@@ -16,10 +16,11 @@ namespace {
 bool in_nested_run = false;
 
 TEST(EntryPublicTarget, FailsInANestedRun) {
-  if (in_nested_run) {
-    ADD_FAILURE() << "planted";
-  }
+  EXPECT_FALSE(in_nested_run) << "planted";
 }
+
+constexpr const char* PLANTED_FAILURE =
+    "failure Value of: in_nested_run\n  Actual: true\nExpected: false\nplanted";
 
 int run_target(sueve_test::FakeHost& host,
                sueve_test::EventRecorder& recorder) {
@@ -44,8 +45,7 @@ TEST(EntryPublicTest, NestedRunReportsToTheGivenHostAndReporter) {
       recorder.events(),
       (std::vector<std::string>{
           "run_start 1", "iteration_start 1", "suite_start EntryPublicTarget",
-          "test_start EntryPublicTarget.FailsInANestedRun",
-          "failure Failed\nplanted",
+          "test_start EntryPublicTarget.FailsInANestedRun", PLANTED_FAILURE,
           "test_end EntryPublicTarget.FailsInANestedRun FAILED",
           "suite_end EntryPublicTarget", "iteration_end 1", "run_end 1"}));
 }

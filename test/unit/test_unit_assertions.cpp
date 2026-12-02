@@ -80,10 +80,22 @@ struct Trace {
 Body nested_body = nullptr;
 Trace trace;
 
+template <typename T>
+T operand(T value) {
+  ++trace.operands;
+  return value;
+}
+
+// Outside the nested run, the control case: a check that passes evaluates its
+// operand one time.
 TEST(AssertionsTarget, RunsTheBody) {
   if (nested_body != nullptr) {
     nested_body();
+    return;
   }
+  const int operands_before = trace.operands;
+  EXPECT_EQ(operand(1), 1);
+  EXPECT_EQ(trace.operands, operands_before + 1);
 }
 
 sueve::TestResult run_body(Body body) {
@@ -96,12 +108,6 @@ sueve::TestResult run_body(Body body) {
                  host, reporters);
   nested_body = nullptr;
   return recorder.last_result();
-}
-
-template <typename T>
-T operand(T value) {
-  ++trace.operands;
-  return value;
 }
 
 std::string_view text() {

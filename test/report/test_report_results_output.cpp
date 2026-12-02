@@ -314,14 +314,24 @@ TEST(ResultsOutputTest, ANestedRunWritesNothing) {
   EXPECT_TRUE(result.writes.empty());
 }
 
-TEST(ResultsOutputTarget, Runs) {}
+FileHost* host_of_the_nested_run = nullptr;
+
+// An outermost run writes the start of the file before its test cases.
+TEST(ResultsOutputTarget, Runs) {
+  ASSERT_NE(sueve::detail::current_run(), nullptr);
+  if (host_of_the_nested_run != nullptr) {
+    EXPECT_TRUE(host_of_the_nested_run->files().writes().empty());
+  }
+}
 
 // This test case is in a run, so this run_all() is nested.
 TEST(ResultsOutputTest, RunAllInATestCaseIsNested) {
   FileHost host;
-  EXPECT_EQ(
-      sueve::run_all(with_results({.filter = "ResultsOutputTarget.*"}), host),
-      0);
+  host_of_the_nested_run = &host;
+  const int exit_code =
+      sueve::run_all(with_results({.filter = "ResultsOutputTarget.*"}), host);
+  host_of_the_nested_run = nullptr;
+  EXPECT_EQ(exit_code, 0);
   EXPECT_TRUE(contains(host.text(), "[  PASSED  ] 1 test.\n")) << host.text();
   EXPECT_TRUE(host.files().writes().empty());
 }
