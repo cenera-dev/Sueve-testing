@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -13,6 +14,7 @@
 #include "core/sueve_core_runner.hpp"
 #include "core/test_core_event_recorder.hpp"
 #include "core/test_core_fake_host.hpp"
+#include "property/sueve_property_choices.hpp"
 #include "property/sueve_property_seed.hpp"
 #include "property/test_property_case_run.hpp"
 #include "property/test_property_engine.hpp"
@@ -44,11 +46,11 @@ using Body = void (*)(std::uint64_t);
 
 Body current_body = nullptr;
 int body_calls = 0;
-std::vector<std::uint64_t> values;
+std::vector<std::uint64_t> body_values;
 
 void call_current_body(std::uint64_t value) {
   ++body_calls;
-  values.push_back(value);
+  body_values.push_back(value);
   current_body(value);
 }
 
@@ -97,7 +99,7 @@ Run run_tests(std::span<const TestCase> tests, const RunConfig& config) {
 Run run_with(Body body, const RunConfig& config) {
   const std::array tests{test_case("Case", run_current_body)};
   body_calls = 0;
-  values.clear();
+  body_values.clear();
   current_body = body;
   return run_tests(tests, config);
 }
@@ -199,7 +201,7 @@ TEST(PropertyRunTest, TheChecksBesideThePropertyCountToo) {
 
 TEST(PropertyRunTest, AllCasesUseOneStreamOfTheSeed) {
   result_of(pass, {.seed = 7, .property_cases = 3});
-  EXPECT_EQ(values, generated_values(7, 3));
+  EXPECT_EQ(body_values, generated_values(7, 3));
 }
 
 TEST(PropertyRunTest, EachRepeatHasTheNextSeed) {
@@ -207,8 +209,8 @@ TEST(PropertyRunTest, EachRepeatHasTheNextSeed) {
   ASSERT_EQ(run.results.size(), 2U);
   EXPECT_EQ(property_of(run.results[0]).seed, 7U);
   EXPECT_EQ(property_of(run.results[1]).seed, 8U);
-  EXPECT_EQ(values, (std::vector{generated_values(7, 1)[0],
-                                 generated_values(8, 1)[0]}));
+  EXPECT_EQ(body_values, (std::vector{generated_values(7, 1)[0],
+                                      generated_values(8, 1)[0]}));
 }
 
 TEST(PropertyRunTest, ARepeatWhoseSumIsZeroHasTheSeedOne) {
@@ -218,7 +220,7 @@ TEST(PropertyRunTest, ARepeatWhoseSumIsZeroHasTheSeedOne) {
                       .property_cases = 1});
   ASSERT_EQ(run.results.size(), 2U);
   EXPECT_EQ(property_of(run.results[1]).seed, 1U);
-  EXPECT_EQ(values[1], generated_values(1, 1)[0]);
+  EXPECT_EQ(body_values[1], generated_values(1, 1)[0]);
 }
 
 TEST(PropertyRunTest, ShuffleDoesNotChangeTheValues) {
@@ -226,16 +228,16 @@ TEST(PropertyRunTest, ShuffleDoesNotChangeTheValues) {
                          test_case("Case", run_current_body),
                          test_case("3", [] {})};
   for (const std::uint64_t seed : {7U, 8U, 9U}) {
-    values.clear();
+    body_values.clear();
     current_body = pass;
     run_tests(tests, {.shuffle = true, .seed = seed, .property_cases = 2});
-    EXPECT_EQ(values, generated_values(seed, 2));
+    EXPECT_EQ(body_values, generated_values(seed, 2));
   }
 }
 
-// Fails in the third case.
+// Fails from the third case on, also in each shrink run.
 void fail_third(std::uint64_t /*value*/) {
-  if (body_calls == 3) {
+  if (body_calls >= 3) {
     sueve::report_failure(std::source_location::current(), true, "first");
     fail("second");
   }
@@ -244,28 +246,31 @@ void fail_third(std::uint64_t /*value*/) {
 TEST(PropertyRunTest, AFailedCaseIsTheLastCase) {
   const TestResult result = result_of(fail_third);
   EXPECT_EQ(result.status, TestStatus::FAILED);
-  EXPECT_EQ(body_calls, 3);
   EXPECT_EQ(property_of(result).cases, 3U);
+  ASSERT_GT(body_values.size(), 3U);
+  EXPECT_EQ(std::vector(body_values.begin(), body_values.begin() + 3),
+            generated_values(7, 3));
+  EXPECT_EQ(std::ranges::count(body_values, generated_values(7, 4)[3]), 0);
 }
 
 TEST(PropertyRunTest, TheFirstFailureHasTheCounterexample) {
   const TestResult result = result_of(fail_third);
-  const std::string value = std::to_string(generated_values(7, 3)[2]);
+  const PropertyResult property = property_of(result);
+  EXPECT_GT(property.shrinks, 1U);
   EXPECT_EQ(messages_of(result.failures),
             (Lines{"fatal first\n"
-                   "Property falsified after 3 cases and 0 shrinks:\n"
-                   "  value = " +
-                       value +
-                       "\n"
+                   "Property falsified after 3 cases and " +
+                       std::to_string(property.shrinks) +
+                       " shrinks:\n"
+                       "  value = 0\n"
                        "Reproduce: --filter=Property.Case --seed=7",
                    "nonfatal second"}));
   ASSERT_FALSE(result.failures.empty());
   EXPECT_EQ(result.failures[0].file,
             std::source_location::current().file_name());
-  const PropertyResult property = property_of(result);
   ASSERT_EQ(property.counterexample.size(), 1U);
   EXPECT_EQ(property.counterexample[0].name, "value");
-  EXPECT_EQ(property.counterexample[0].text, value);
+  EXPECT_EQ(property.counterexample[0].text, "0");
 }
 
 TEST(PropertyRunTest, TheFailuresAreUsualFailuresWithEvents) {
@@ -392,7 +397,7 @@ TEST(PropertyRunTest, AWrongGeneratorFailsTheProperty) {
   EXPECT_EQ(
       messages[0].find("fatal Source: the low bound is above the high bound.\n"
                        "The generators reported 1 more failure.\n"
-                       "Property falsified after 1 case and 0 shrinks:\n"
+                       "Property falsified after 1 case and 1 shrink:\n"
                        "Reproduce: "),
       0U)
       << messages[0];
@@ -531,6 +536,274 @@ TEST(PropertyRunTest, ABodyCanRunAnotherPropertyInANestedRun) {
   const TestResult result = result_of(run_nested);
   EXPECT_EQ(nested_failures, 1);
   EXPECT_EQ(result.status, TestStatus::PASSED);
+}
+
+constexpr std::uint64_t LARGE = 1'000'000'000'000;
+
+std::string counterexample_of(const TestResult& result) {
+  const PropertyResult property = property_of(result);
+  return property.counterexample.size() == 1 ? property.counterexample[0].text
+                                             : std::string();
+}
+
+TEST(PropertyShrinkingTest, ReportsTheSmallestFailedCase) {
+  for (const std::uint64_t seed : {1U, 2U, 3U, 4U, 5U, 6U, 7U, 8U}) {
+    const TestResult result = result_of(fail_for_large, {.seed = seed});
+    const PropertyResult property = property_of(result);
+    EXPECT_EQ(counterexample_of(result), "1000000000001") << seed;
+    EXPECT_GT(property.shrinks, 0U);
+    EXPECT_NE(
+        message_of(result).find(" and " + std::to_string(property.shrinks) +
+                                " shrinks:\n  value = 1000000000001\n"),
+        std::string::npos)
+        << message_of(result);
+  }
+}
+
+TEST(PropertyShrinkingTest, ShrinkRunsAreNoCasesAndNoChecks) {
+  const TestResult result = result_of(fail_for_large);
+  const PropertyResult property = property_of(result);
+  EXPECT_GT(body_calls, static_cast<int>(property.cases + property.shrinks));
+  EXPECT_EQ(result.checks, property.cases);
+  EXPECT_EQ(property.discarded, 0U);
+}
+
+TEST(PropertyShrinkingTest, TheSmallestCaseRunsOnceMore) {
+  result_of(fail_for_large);
+  ASSERT_FALSE(body_values.empty());
+  EXPECT_EQ(body_values.back(), LARGE + 1);
+}
+
+TEST(PropertyShrinkingTest, TheFailuresAreThoseOfTheLastRun) {
+  const TestResult result = result_of([](std::uint64_t value) {
+    if (value > LARGE) {
+      fail(("call " + std::to_string(body_calls)).c_str());
+    }
+  });
+  EXPECT_EQ(message_of(result).find("call " + std::to_string(body_calls) +
+                                    "\nProperty falsified"),
+            0U)
+      << message_of(result);
+}
+
+TEST(PropertyShrinkingTest, ACaseThatDiscardsIsNotKept) {
+  const TestResult result = result_of([](std::uint64_t value) {
+    if (value > 2 * LARGE) {
+      fail("large");
+    } else if (value > LARGE) {
+      discard_trial();
+    }
+  });
+  EXPECT_EQ(counterexample_of(result), "2000000000001");
+}
+
+TEST(PropertyShrinkingTest, AnyFailureCounts) {
+  const TestResult result = result_of([](std::uint64_t value) {
+    if (value > LARGE) {
+      fail("large");
+    } else if (value > 1000) {
+      fail("other");
+    }
+  });
+  EXPECT_EQ(counterexample_of(result), "1001");
+  EXPECT_EQ(message_of(result).find("other\n"), 0U) << message_of(result);
+}
+
+int calls_at_skip = 0;
+
+void skip_for_middle(std::uint64_t value) {
+  if (value > LARGE) {
+    fail("large");
+  } else if (value > 1000) {
+    calls_at_skip = body_calls;
+    sueve::report_skip(std::source_location{}, "middle");
+  }
+}
+
+TEST(PropertyShrinkingTest, ASkipWhileShrinkingReportsTheSmallestCaseBefore) {
+  calls_at_skip = 0;
+  const TestResult result = result_of(skip_for_middle);
+  EXPECT_EQ(result.status, TestStatus::FAILED);
+  EXPECT_GT(calls_at_skip, 1);
+  EXPECT_EQ(body_calls, calls_at_skip);
+  const std::string text = counterexample_of(result);
+  EXPECT_GT(text.empty() ? 0 : std::stoull(text), LARGE);
+  EXPECT_EQ(message_of(result).find("large\nProperty falsified"), 0U)
+      << message_of(result);
+}
+
+struct Counted {
+  std::uint64_t value = 0;
+};
+
+int generator_calls = 0;
+
+Counted generate(std::type_identity<Counted> /*type*/, Source& source) {
+  ++generator_calls;
+  return {sueve::detail::generated<std::uint64_t>(source)};
+}
+
+// The only test case of the run, with the seed 7.
+Run run_alone(sueve::RunFn run) {
+  const std::array tests{test_case("Case", run)};
+  return run_tests(tests, {.seed = 7});
+}
+
+TEST(PropertyShrinkingTest, NoGeneratorRunsAfterASkipWhileShrinking) {
+  current_body = skip_for_middle;
+  body_calls = 0;
+  generator_calls = 0;
+  calls_at_skip = 0;
+  const Run run = run_alone([] {
+    sueve::detail::run_property(
+        +[](Counted counted) { call_current_body(counted.value); },
+        PROPERTY_CASE, "Counted counted");
+  });
+  ASSERT_EQ(run.results.size(), 1U);
+  EXPECT_EQ(run.results[0].status, TestStatus::FAILED);
+  EXPECT_GT(calls_at_skip, 1);
+  EXPECT_EQ(generator_calls, body_calls);
+}
+
+TEST(PropertyShrinkingTest, ASmallestCaseThatPassesAgainIsNotDeterministic) {
+  const TestResult result = result_of([](std::uint64_t /*value*/) {
+    if (body_calls == 1) {
+      fail("first");
+    }
+  });
+  EXPECT_EQ(result.status, TestStatus::FAILED);
+  EXPECT_EQ(messages_of(result.failures),
+            Lines{"nonfatal first\n"
+                  "The property is not deterministic.\n"
+                  "Property falsified after 1 case and 0 shrinks:\n"
+                  "  value = " +
+                  std::to_string(generated_values(7, 1)[0]) +
+                  "\n"
+                  "Reproduce: --filter=Property.Case --seed=7"});
+}
+
+TEST(PropertyShrinkingTest, ASmallestCaseThatDiscardsAgainIsNotDeterministic) {
+  const TestResult result = result_of([](std::uint64_t /*value*/) {
+    body_calls == 1 ? fail("first") : static_cast<void>(discard_trial());
+  });
+  EXPECT_EQ(result.status, TestStatus::FAILED);
+  EXPECT_EQ(
+      message_of(result).find("first\nThe property is not deterministic.\n"),
+      0U)
+      << message_of(result);
+}
+
+std::ptrdiff_t smallest_runs = 0;
+std::ptrdiff_t skipped_run = 0;
+
+void skip_last_smallest_run(std::uint64_t value) {
+  if (value == LARGE + 1 && ++smallest_runs == skipped_run) {
+    sueve::report_skip(std::source_location{}, "second run");
+  } else if (value > LARGE) {
+    fail("large");
+  }
+}
+
+TEST(PropertyShrinkingTest, ASkipInTheSecondRunOfTheSmallestCaseGivesNoNote) {
+  result_of(fail_for_large);
+  skipped_run = std::ranges::count(body_values, LARGE + 1);
+  smallest_runs = 0;
+  const TestResult result = result_of(skip_last_smallest_run);
+  EXPECT_EQ(result.status, TestStatus::FAILED);
+  EXPECT_EQ(smallest_runs, skipped_run);
+  EXPECT_EQ(body_values.back(), LARGE + 1);
+  EXPECT_EQ(counterexample_of(result), "1000000000001");
+  EXPECT_EQ(message_of(result).find("large\nProperty falsified"), 0U)
+      << message_of(result);
+}
+
+std::vector<std::uint64_t> first_long;
+
+// Only the first long vector fails, so each shrink run passes.
+void fail_first_long(const std::vector<std::uint64_t>& numbers) {
+  ++body_calls;
+  if (first_long.empty() && numbers.size() >= 20) {
+    first_long = numbers;
+  }
+  if (!first_long.empty() && numbers == first_long) {
+    fail("long");
+  }
+}
+
+TEST(PropertyShrinkingTest, ShrinkingRunsAtMost1000MoreCases) {
+  body_calls = 0;
+  first_long.clear();
+  const Run run = run_alone([] {
+    sueve::detail::run_property(&fail_first_long, PROPERTY_CASE,
+                                "std::vector<std::uint64_t> numbers");
+  });
+  ASSERT_EQ(run.results.size(), 1U);
+  EXPECT_EQ(run.results[0].status, TestStatus::FAILED);
+  const PropertyResult property = property_of(run.results[0]);
+  EXPECT_EQ(static_cast<std::size_t>(body_calls), property.cases + 1000);
+  EXPECT_EQ(message_of(run.results[0]).find("long\nProperty falsified"), 0U);
+}
+
+struct Noisy {};
+
+// Wrong for each element of a vector.
+Noisy generate(std::type_identity<Noisy> /*type*/, Source& source) {
+  source.boolean();
+  fail("noisy");
+  return {};
+}
+
+TEST(PropertyShrinkingTest, AWrongGeneratorReportsTheFailuresOfOneCase) {
+  const Run run = run_alone([] {
+    sueve::detail::run_property(
+        +[](const std::vector<Noisy>&) {}, PROPERTY_CASE,
+        "std::vector<Noisy> values");
+  });
+  ASSERT_EQ(run.results.size(), 1U);
+  EXPECT_EQ(run.results[0].status, TestStatus::FAILED);
+  EXPECT_EQ(messages_of(run.results[0].failures).size(), 1U);
+  const auto failure_events =
+      std::ranges::count_if(run.events, [](const std::string& event) {
+        return event.find("failure") != std::string::npos;
+      });
+  EXPECT_EQ(failure_events, 1);
+  EXPECT_EQ(message_of(run.results[0]).find("noisy\nProperty falsified"), 0U)
+      << message_of(run.results[0]);
+}
+
+struct Looping {
+  std::size_t zeros = 0;
+};
+
+// A replay without choices gives 0 to each draw.
+Looping generate(std::type_identity<Looping> /*type*/, Source& source) {
+  Looping looping;
+  while (source.size(3) == 0) {
+    ++looping.zeros;
+  }
+  return looping;
+}
+
+std::vector<std::size_t> zeros_of_calls;
+
+TEST(PropertyShrinkingTest, AGeneratorThatDrawsUntilAChoiceIsNotZeroEnds) {
+  zeros_of_calls.clear();
+  const Run run = run_alone([] {
+    sueve::detail::run_property(
+        +[](Looping looping) {
+          zeros_of_calls.push_back(looping.zeros);
+          fail("always");
+        },
+        PROPERTY_CASE, "Looping looping");
+  });
+  ASSERT_EQ(run.results.size(), 1U);
+  EXPECT_EQ(run.results[0].status, TestStatus::FAILED);
+  ASSERT_FALSE(zeros_of_calls.empty());
+  EXPECT_EQ(zeros_of_calls.back(), 0U);
+  EXPECT_NE(
+      std::ranges::find(zeros_of_calls,
+                        sueve::detail::ChoiceStream::MAX_ZEROS_AFTER_REPLAY),
+      zeros_of_calls.end());
 }
 
 }  // namespace

@@ -15,6 +15,7 @@
 #include "property/sueve_property_message.hpp"
 #include "property/sueve_property_parameters.hpp"
 #include "property/sueve_property_seed.hpp"
+#include "property/sueve_property_shrink.hpp"
 #include "sueve/sueve_core_context.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_run_config.hpp"
@@ -30,6 +31,26 @@ constexpr const char* GAVE_UP_MESSAGE =
     "The property gave up: too many discarded cases.";
 constexpr const char* NO_TEST_CASE_MESSAGE =
     "A property can run only in a test case, and not in another property.";
+constexpr const char* NOT_DETERMINISTIC_MESSAGE =
+    "The property is not deterministic.";
+// The last of these runs is the second run of the smallest case.
+constexpr std::size_t MAX_SHRINK_RUNS = 1000;
+
+class ReplayRunner final : public CaseRunner {
+ public:
+  explicit ReplayRunner(const PropertyFunction& function)
+      : _function(function) {}
+
+  CaseResult run(Choices choices) override {
+    ChoiceStream stream(std::move(choices));
+    return run_property_case(_function, stream);
+  }
+
+  bool can_run() const override { return !is_skipped(); }
+
+ private:
+  const PropertyFunction& _function;
+};
 
 struct CaseSettings {
   int property_cases = RunConfig{}.property_cases;
@@ -57,7 +78,7 @@ class PropertyRun {
   void run(std::string_view parameters) {
     CaseResult last = run_cases();
     if (last.status == CaseStatus::FAILED) {
-      report_falsified(std::move(last), parameters);
+      report_falsified(smallest_case(std::move(last)), parameters);
       return;
     }
     attach_property_result(_result);
@@ -100,6 +121,28 @@ class PropertyRun {
       ++_result.cases;
       record_check(CheckKind::TESTED);
     }
+  }
+
+  // The failures that are reported are those of the last failed run. When the
+  // second run of the smallest case passes, they are those of its first run.
+  // A skip ends the runs.
+  CaseResult smallest_case(CaseResult failed) {
+    ReplayRunner runner(_function);
+    ShrinkResult shrunk =
+        shrink_case(std::move(failed), MAX_SHRINK_RUNS - 1, runner);
+    _result.shrinks = shrunk.shrinks;
+    if (!runner.can_run()) {
+      return std::move(shrunk.smallest);
+    }
+    CaseResult again = runner.run(shrunk.smallest.choices);
+    if (again.status == CaseStatus::FAILED) {
+      return again;
+    }
+    if (again.status != CaseStatus::SKIPPED) {
+      shrunk.smallest.failures.front().message.append("\n").append(
+          NOT_DETERMINISTIC_MESSAGE);
+    }
+    return std::move(shrunk.smallest);
   }
 
   void report_falsified(CaseResult failed, std::string_view parameters) {

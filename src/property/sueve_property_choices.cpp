@@ -41,8 +41,15 @@ std::uint64_t ChoiceStream::choose(std::uint64_t largest) {
 const Choices& ChoiceStream::recorded() const { return _recorded; }
 
 std::uint64_t ChoiceStream::next_choice(std::uint64_t largest) {
+  if (_engine == nullptr && has_given_all_zeros()) {
+    _engine = &_fixed_engine.emplace(std::mt19937_64::default_seed);
+  }
   return _engine != nullptr ? random_choice(*_engine, largest)
                             : replayed_choice(largest);
+}
+
+bool ChoiceStream::has_given_all_zeros() const {
+  return _recorded.size() == _replayed.size() + MAX_ZEROS_AFTER_REPLAY;
 }
 
 std::uint64_t ChoiceStream::replayed_choice(std::uint64_t largest) const {

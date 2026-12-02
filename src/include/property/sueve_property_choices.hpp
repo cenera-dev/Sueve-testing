@@ -2,6 +2,7 @@
 #define SUEVE_PROPERTY_CHOICES_HPP
 
 #include <cstdint>
+#include <optional>
 #include <random>
 #include <vector>
 
@@ -15,8 +16,14 @@ using Choices = std::vector<std::uint64_t>;
 // A replay uses the given choices in their order. A choice that is too large
 // for its draw becomes the largest one that the draw permits. After the last
 // choice, each draw gets 0. The recorded choices are those that the draws got.
+//
+// A generator can draw until it gets a choice that is not 0. So after
+// MAX_ZEROS_AFTER_REPLAY such draws, the draws get the choices of an engine
+// with a fixed seed.
 class ChoiceStream {
  public:
+  static constexpr std::uint64_t MAX_ZEROS_AFTER_REPLAY = 100'000;
+
   // The engine must outlive the stream.
   explicit ChoiceStream(std::mt19937_64& engine);
   explicit ChoiceStream(Choices replayed);
@@ -30,7 +37,9 @@ class ChoiceStream {
  private:
   std::uint64_t next_choice(std::uint64_t largest);
   std::uint64_t replayed_choice(std::uint64_t largest) const;
+  bool has_given_all_zeros() const;
 
+  std::optional<std::mt19937_64> _fixed_engine;
   std::mt19937_64* _engine = nullptr;
   Choices _replayed;
   Choices _recorded;

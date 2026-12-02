@@ -119,4 +119,35 @@ TEST(PropertyChoicesTest, EmptyReplayGivesZero) {
   EXPECT_EQ(choices.choose(9), 0U);
 }
 
+constexpr std::uint64_t MAX_ZEROS = ChoiceStream::MAX_ZEROS_AFTER_REPLAY;
+
+std::uint64_t zeros_after(ChoiceStream& choices) {
+  std::uint64_t zeros = 0;
+  while (zeros <= MAX_ZEROS && choices.choose(LARGEST) == 0) {
+    ++zeros;
+  }
+  return zeros;
+}
+
+TEST(PropertyChoicesTest, ReplayGivesAFixedSequenceAfterManyZeros) {
+  static_assert(MAX_ZEROS == 100'000);
+  ChoiceStream choices(Choices{7, 0});
+  EXPECT_EQ(choices.choose(9), 7U);
+  EXPECT_EQ(choices.choose(9), 0U);
+  EXPECT_EQ(zeros_after(choices), MAX_ZEROS);
+  std::mt19937_64 fixed = engine_with(std::mt19937_64::default_seed);
+  EXPECT_EQ(choices.recorded().back(), fixed());
+  EXPECT_EQ(choices.choose(LARGEST), fixed());
+  EXPECT_EQ(choices.recorded().size(), MAX_ZEROS + 4);
+}
+
+TEST(PropertyChoicesTest, AStreamOfAnEngineHasNoLimitOfZeros) {
+  std::mt19937_64 engine = engine_with(42);
+  ChoiceStream choices(engine);
+  for (std::uint64_t draw = 0; draw <= MAX_ZEROS; ++draw) {
+    ASSERT_EQ(choices.choose(0), 0U);
+  }
+  EXPECT_EQ(choices.choose(LARGEST), engine_with(42)());
+}
+
 }  // namespace

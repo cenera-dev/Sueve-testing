@@ -14,6 +14,7 @@ sueve_add_tests(
         test_property_parameters.cpp
         test_property_run.cpp
         test_property_seed.cpp
+        test_property_shrink.cpp
     HEADERS
         test_property_case_run.hpp
         test_property_engine.hpp
