@@ -22,7 +22,7 @@ endfunction()
 
 function(run_test_executable target out_exit_code out_output)
   execute_process(COMMAND "${${target}_file}" ${ARGN}
-    WORKING_DIRECTORY "${sueve_build_dir}"
+    WORKING_DIRECTORY "${sueve_binary_dir}"
     TIMEOUT ${TEST_TIMEOUT_SECONDS}
     ENCODING UTF-8
     RESULT_VARIABLE exit_code OUTPUT_VARIABLE output ERROR_VARIABLE output)

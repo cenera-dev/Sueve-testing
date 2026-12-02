@@ -58,6 +58,24 @@ check_results(results_of_help PROBE sueve_process_passing EXIT 0
 
 check_no_results(no_results_of_a_list sueve_process_passing 0 --list-tests)
 
+# With a parent project, sueve_build_dir is the build folder of the parent.
+# Only the checks of a parent project can fail here: in the build of sueve
+# alone, the two folders are the same.
+function(check_relative_results_in_the_folder_of_sueve)
+  set(name relative_results_in_the_folder_of_sueve)
+  count_check()
+  set(relative_results "sueve_process_relative_${CONFIG}.json")
+  file(REMOVE "${sueve_binary_dir}/${relative_results}")
+  run_probe("" sueve_process_passing exit_code output "--results=${relative_results}")
+  expect_exit_code(${name} "${exit_code}" 0 "${output}")
+  if(NOT EXISTS "${sueve_binary_dir}/${relative_results}")
+    report_check_failure(${name} "the probe did not run in ${sueve_binary_dir}")
+  endif()
+  file(REMOVE "${sueve_binary_dir}/${relative_results}"
+    "${sueve_build_dir}/${relative_results}")
+endfunction()
+check_relative_results_in_the_folder_of_sueve()
+
 check_process(results_without_a_value PROBE sueve_process_passing EXIT 2
   CONTAINS "--results needs a value: --results=FILE" LACKS "[ RUN      ]"
   ARGUMENTS --results)
