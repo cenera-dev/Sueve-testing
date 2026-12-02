@@ -52,9 +52,11 @@ std::string exact_filter(const TestCase& property,
   const Filter selection(positive);
   std::string negative;
   for (const TestCase& test : tests) {
+    if (is_same(test, property) || !selection.selects(test.suite, test.name)) {
+      continue;
+    }
     const std::string pattern = pattern_of(test);
-    if (!is_same(test, property) && selection.selects(test.suite, test.name) &&
-        !Filter(pattern).selects(property.suite, property.name)) {
+    if (!Filter(pattern).selects(property.suite, property.name)) {
       negative.append(negative.empty() ? "-" : ":").append(pattern);
     }
   }
