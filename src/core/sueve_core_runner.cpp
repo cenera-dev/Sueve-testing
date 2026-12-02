@@ -99,9 +99,7 @@ Plan plan_suites(std::span<const TestCase> tests, const RunConfig& config) {
     const auto [entry, inserted] =
         index_of_suite.try_emplace(test_case.suite, plan.size());
     if (inserted) {
-      plan.push_back(Suite{.name = test_case.suite,
-                           .hooks = test_case.suite_hooks,
-                           .tests = {}});
+      plan.emplace_back(test_case.suite, test_case.suite_hooks);
     }
     if (selects_kind(config, test_case.kind) &&
         filter.selects(test_case.suite, test_case.name)) {
