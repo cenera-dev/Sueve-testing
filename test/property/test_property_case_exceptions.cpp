@@ -96,6 +96,7 @@ TEST(PropertyCaseExceptionsTest, AnExceptionInThePrinterOfAPartIsNoFailure) {
                                    const std::tuple<bool, CannotStream>&) {});
   EXPECT_EQ(run.result.status, CaseStatus::PASSED);
   EXPECT_EQ(messages_of(run.result.failures), Lines{});
+  EXPECT_EQ(run.events, Lines{"test_end A.1 PASSED"});
   EXPECT_EQ(run.result.argument_texts,
             (Lines{"(not printed)", "(not printed)"}));
 }
