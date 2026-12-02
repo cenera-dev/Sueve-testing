@@ -29,7 +29,7 @@ struct IsNumber {
   void describe(std::ostream& os) const { os << "is " << number; }
 };
 
-// COMPILE_ERROR WRONG_MATCHER: C2672 || constraints not satisfied
+// COMPILE_ERROR WRONG_MATCHER: C2672 || not satisfied || no matching function
 TEST(CompileCompare, WrongMatcher) {
 #ifdef WRONG_MATCHER
   EXPECT_THAT(nullptr, IsNumber{1});

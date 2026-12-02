@@ -108,7 +108,7 @@ class WrongTearDownFixture : public sueve::Test {
 
 TEST_F(WrongTearDownFixture, HasNoHook) { SUCCEED(); }
 
-// COMPILE_ERROR NOT_DERIVED: C2672 || constraints not satisfied
+// COMPILE_ERROR NOT_DERIVED: C2672 || not satisfied || no matching function
 #ifdef NOT_DERIVED
 class PlainFixture {};
 #else

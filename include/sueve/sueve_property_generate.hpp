@@ -150,18 +150,21 @@ struct MissingGenerator {
   static constexpr bool EXPLAINED = true;
 };
 
+// A class, not a function: after an error in the instantiation of a function,
+// Clang does not see its result as a constant and stops before the next error.
+template <typename T, bool = arbitrary<T>>
+struct ExplainedGenerator {
+  static constexpr bool VALUE = MissingGenerator<T>::EXPLAINED;
+};
+
 template <typename T>
-constexpr bool missing_generator_explained() {
-  if constexpr (arbitrary<T>) {
-    return true;
-  } else {
-    return MissingGenerator<T>::EXPLAINED;
-  }
-}
+struct ExplainedGenerator<T, true> {
+  static constexpr bool VALUE = true;
+};
 
 template <typename... Elements>
 struct MissingInContainer {
-  static_assert((missing_generator_explained<Elements>() && ...));
+  static_assert((ExplainedGenerator<Elements>::VALUE && ...));
   static_assert((arbitrary<Elements> && ...),
                 "an element of a standard container has no generator");
   static_assert(!(arbitrary<Elements> && ...),

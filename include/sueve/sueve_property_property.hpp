@@ -146,7 +146,7 @@ void run_property(void (*body)(Params...), const TestCase& property,
   static_assert(has_valid_parameters,
                 "a parameter of a property must be a value or a const&");
   if constexpr (has_parameters && has_valid_parameters) {
-    static_assert((missing_generator_explained<ArgumentType<Params>>() && ...));
+    static_assert((ExplainedGenerator<ArgumentType<Params>>::VALUE && ...));
     static_assert((safely_destructible<Params> && ...),
                   "the type of a parameter needs a noexcept destructor");
     static_assert((passable<Params> && ...),
