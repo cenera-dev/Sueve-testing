@@ -407,6 +407,8 @@ That check can then fail, although the property passes. Let the runner call the 
 - The summary counts the results of all repeats. A test case that fails in two repeats counts two times.
 - A benchmark result and a regression print no block. A regression with `--fail-on-regression` shows only in the exit code.
 - A failure that the output sink causes while the summary prints comes after the summary.
+  It changes the exit code 0 to 1, but the summary and the results file still show 0.
+- A line end `\r\n` becomes `\n`. A line that is not UTF-8 is cut at the byte limit.
 
 ### Crashes
 

@@ -31,38 +31,56 @@ constexpr std::string_view RUN_LEVEL_HEADER = "FAIL (run level)";
 
 constexpr unsigned char CONTINUATION_MASK = 0xC0U;
 constexpr unsigned char CONTINUATION_BITS = 0x80U;
+constexpr std::size_t MAX_CONTINUATION_BYTES = 3;
 
 bool is_continuation_byte(char byte) {
   return (static_cast<unsigned char>(byte) & CONTINUATION_MASK) ==
          CONTINUATION_BITS;
 }
 
-std::string within_line_limit(std::string_view line) {
-  if (line.size() <= MAX_LINE_BYTES) {
-    return std::string(line);
+// Text that is not UTF-8 is cut at the index.
+std::size_t character_start(std::string_view text, std::size_t index) {
+  std::size_t start = index;
+  while (start > 0 && index - start < MAX_CONTINUATION_BYTES &&
+         is_continuation_byte(text[start])) {
+    --start;
   }
-  std::size_t end = MAX_LINE_BYTES;
-  while (end > 0 && is_continuation_byte(line[end])) {
-    --end;
-  }
+  return is_continuation_byte(text[start]) ? index : start;
+}
+
+std::string with_cut_mark(std::string_view line) {
+  const std::size_t room = MAX_LINE_BYTES - CUT_MARK.size();
+  const std::size_t end =
+      line.size() <= room ? line.size() : character_start(line, room);
   return std::string(line.substr(0, end)).append(CUT_MARK);
+}
+
+std::string within_line_limit(std::string_view line) {
+  return line.size() <= MAX_LINE_BYTES ? std::string(line)
+                                       : with_cut_mark(line);
 }
 
 void mark_cut(std::string& line) {
   if (!line.ends_with(CUT_MARK)) {
-    line += CUT_MARK;
+    line = with_cut_mark(line);
   }
+}
+
+std::string_view without_carriage_return(std::string_view line) {
+  return line.ends_with('\r') ? line.substr(0, line.size() - 1) : line;
 }
 
 void add_lines(std::string_view text, Lines& lines) {
   std::size_t start = 0;
   std::size_t end = text.find('\n');
   while (end != std::string_view::npos) {
-    lines.push_back(within_line_limit(text.substr(start, end - start)));
+    lines.push_back(within_line_limit(
+        without_carriage_return(text.substr(start, end - start))));
     start = end + 1;
     end = text.find('\n', start);
   }
-  lines.push_back(within_line_limit(text.substr(start)));
+  lines.push_back(
+      within_line_limit(without_carriage_return(text.substr(start))));
 }
 
 Lines failure_lines(std::span<const Failure> failures, LocationStyle style) {
@@ -79,7 +97,6 @@ Lines failure_lines(std::span<const Failure> failures, LocationStyle style) {
   return lines;
 }
 
-// The header and the last line stay. The body loses its end.
 Lines block_of(std::string_view header, Lines body,
                const std::optional<std::string>& last) {
   const std::size_t room = MAX_BLOCK_LINES - 1 - (last.has_value() ? 1 : 0);
@@ -136,9 +153,8 @@ std::string gate_text(const GateResult& gate) {
 
 }  // namespace
 
-AgentReporter::AgentReporter(OutputSink& sink, LocationStyle style,
-                             bool writes_results_file)
-    : _sink(&sink), _style(style), _writes_results_file(writes_results_file) {}
+AgentReporter::AgentReporter(OutputSink& sink, LocationStyle style)
+    : _sink(&sink), _style(style) {}
 
 void AgentReporter::on_run_start(const RunInfo& info) { _seed = info.seed; }
 
@@ -177,10 +193,11 @@ void AgentReporter::on_error(std::string_view text) {
 }
 
 void AgentReporter::write_summary(int exit_code,
-                                  const std::optional<GateResult>& gate) {
+                                  const std::optional<GateResult>& gate,
+                                  bool results_file_written) {
   if (_blocks > MAX_BLOCKS) {
     write_line("... and " + std::to_string(_blocks - MAX_BLOCKS) + " more." +
-               (_writes_results_file ? " See the results file." : ""));
+               (results_file_written ? " See the results file." : ""));
   }
   if (gate.has_value() && !gate->passed) {
     for (const std::string& line : gate_reason_lines(gate->reasons)) {

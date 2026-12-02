@@ -20,8 +20,7 @@ namespace sueve::detail {
 class AgentReporter final : public Reporter {
  public:
   // Pass a style from resolve_location_style(): AUTO prints like GCC.
-  AgentReporter(OutputSink& sink, LocationStyle style,
-                bool writes_results_file);
+  AgentReporter(OutputSink& sink, LocationStyle style);
 
   void on_run_start(const RunInfo& info) override;
   void on_run_level_failure(const Failure& failure) override;
@@ -31,7 +30,8 @@ class AgentReporter final : public Reporter {
 
   // No event has the last exit code. Call it after all other output: the
   // summary is the last line. Only a strict run has a gate.
-  void write_summary(int exit_code, const std::optional<GateResult>& gate);
+  void write_summary(int exit_code, const std::optional<GateResult>& gate,
+                     bool results_file_written);
 
  private:
   void write_block(const std::vector<std::string>& lines);
@@ -39,7 +39,6 @@ class AgentReporter final : public Reporter {
 
   OutputSink* _sink;
   LocationStyle _style;
-  bool _writes_results_file;
   std::uint64_t _seed = 0;
   std::size_t _passed = 0;
   std::size_t _failed = 0;

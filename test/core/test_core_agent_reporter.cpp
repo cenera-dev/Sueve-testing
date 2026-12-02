@@ -33,9 +33,8 @@ constexpr TestCase CHECKED{
 
 class Agent {
  public:
-  explicit Agent(LocationStyle style = LocationStyle::GCC,
-                 bool writes_results_file = false)
-      : _reporter(_sink, style, writes_results_file) {}
+  explicit Agent(LocationStyle style = LocationStyle::GCC)
+      : _reporter(_sink, style) {}
   Agent(const Agent&) = delete;
   Agent& operator=(const Agent&) = delete;
 
@@ -82,7 +81,7 @@ std::vector<std::string> lines_of(std::string_view text) {
 
 std::string summary_of(int exit_code, const std::optional<GateResult>& gate) {
   Agent agent;
-  agent.reporter().write_summary(exit_code, gate);
+  agent.reporter().write_summary(exit_code, gate, false);
   return agent.text();
 }
 
@@ -169,24 +168,54 @@ std::string failure_line_of(const std::string& message) {
   return lines_of(block_text(failed(ADD, {{.message = message}})))[1];
 }
 
-TEST(AgentReporterTest, ALineHasThreeHundredBytesAtMost) {
-  const std::string prefix = "unknown file: error: ";
-  const std::string fits(300 - prefix.size(), 'a');
-  EXPECT_EQ(failure_line_of(fits), prefix + fits);
-  EXPECT_EQ(failure_line_of(fits + "bc"), prefix + fits + " [cut]");
+constexpr std::string_view PREFIX = "unknown file: error: ";
+constexpr std::size_t BYTES_BEFORE_THE_MARK = 300 - 6;
+
+std::string prefixed(std::string_view text) {
+  return std::string(PREFIX).append(text);
+}
+
+TEST(AgentReporterTest, ALineHasThreeHundredBytesAtMostWithTheMark) {
+  const std::string fits(300 - PREFIX.size(), 'a');
+  EXPECT_EQ(failure_line_of(fits), prefixed(fits));
+  const std::string cut = failure_line_of(fits + "b");
+  EXPECT_EQ(cut, prefixed(fits).substr(0, BYTES_BEFORE_THE_MARK) + " [cut]");
+  EXPECT_EQ(cut.size(), 300U);
 }
 
 TEST(AgentReporterTest, ACutKeepsWholeUtf8Characters) {
-  const std::string prefix = "unknown file: error: ";
-  const std::string before(299 - prefix.size(), 'a');
+  const std::string before(BYTES_BEFORE_THE_MARK - 1 - PREFIX.size(), 'a');
   const std::string two_bytes = "\xC3\xA9";
   const std::string four_bytes = "\xF0\x9F\x98\x80";
-  EXPECT_EQ(failure_line_of(before + two_bytes + "b"),
-            prefix + before + " [cut]");
-  EXPECT_EQ(failure_line_of(before.substr(1) + four_bytes),
-            prefix + before.substr(1) + " [cut]");
-  EXPECT_EQ(failure_line_of(before + "b" + two_bytes),
-            prefix + before + "b [cut]");
+  const std::string tail(10, 'z');
+  EXPECT_EQ(failure_line_of(before + two_bytes + tail),
+            prefixed(before) + " [cut]");
+  EXPECT_EQ(failure_line_of(before.substr(1) + four_bytes + tail),
+            prefixed(before.substr(1)) + " [cut]");
+  EXPECT_EQ(failure_line_of(before + "b" + two_bytes + tail),
+            prefixed(before) + "b [cut]");
+}
+
+TEST(AgentReporterTest, ACutOfTextThatIsNotUtf8KeepsItsLength) {
+  const std::string continuation_bytes(400, '\x80');
+  const std::size_t kept = BYTES_BEFORE_THE_MARK - PREFIX.size();
+  EXPECT_EQ(failure_line_of(continuation_bytes),
+            prefixed(continuation_bytes.substr(0, kept)) + " [cut]");
+}
+
+TEST(AgentReporterTest, ALineHasNoCarriageReturn) {
+  EXPECT_EQ(block_text(failed(ADD, {failure_at(4, "a\r\nb\r")})),
+            "FAIL Math.Add\nsrc/math_test.cpp:4: error: a\nb\n"
+            "repro: --filter=Math.Add\n");
+}
+
+TEST(AgentReporterTest, TheMarkOfAFullLineKeepsTheLimit) {
+  const std::string fits(300 - PREFIX.size(), 'a');
+  const std::vector<std::string> lines = lines_of(block_text(
+      failed(ADD, std::vector<Failure>(6, Failure{.message = fits}))));
+  ASSERT_EQ(lines.size(), 7U);
+  EXPECT_EQ(lines[5],
+            prefixed(fits).substr(0, BYTES_BEFORE_THE_MARK) + " [cut]");
 }
 
 void fail_times(AgentReporter& reporter, int count) {
@@ -198,7 +227,7 @@ void fail_times(AgentReporter& reporter, int count) {
 TEST(AgentReporterTest, TenBlocksPrintAndTheSummaryCountsTheOthers) {
   Agent agent;
   fail_times(agent.reporter(), 12);
-  agent.reporter().write_summary(1, std::nullopt);
+  agent.reporter().write_summary(1, std::nullopt, false);
   const std::vector<std::string> lines = lines_of(agent.text());
   ASSERT_EQ(lines.size(), 32U);
   EXPECT_EQ(lines[30], "... and 2 more.");
@@ -206,9 +235,9 @@ TEST(AgentReporterTest, TenBlocksPrintAndTheSummaryCountsTheOthers) {
 }
 
 TEST(AgentReporterTest, TheCountOfTheOthersNamesTheResultsFile) {
-  Agent agent(LocationStyle::GCC, true);
+  Agent agent;
   fail_times(agent.reporter(), 11);
-  agent.reporter().write_summary(1, std::nullopt);
+  agent.reporter().write_summary(1, std::nullopt, true);
   EXPECT_TRUE(
       agent.text().ends_with("\n... and 1 more. See the results file.\n"
                              "sueve: 0 passed, 11 failed, 0 skipped, exit 1\n"))
@@ -216,9 +245,9 @@ TEST(AgentReporterTest, TheCountOfTheOthersNamesTheResultsFile) {
 }
 
 TEST(AgentReporterTest, TenBlocksHaveNoCountOfOthers) {
-  Agent agent(LocationStyle::GCC, true);
+  Agent agent;
   fail_times(agent.reporter(), 10);
-  agent.reporter().write_summary(1, std::nullopt);
+  agent.reporter().write_summary(1, std::nullopt, true);
   EXPECT_EQ(agent.text().find("more"), std::string::npos);
 }
 
@@ -235,7 +264,7 @@ TEST(AgentReporterTest, ARunLevelFailureCountsAsABlock) {
   Agent agent;
   fail_times(agent.reporter(), 10);
   agent.reporter().on_run_level_failure(failure_at(8, "late"));
-  agent.reporter().write_summary(1, std::nullopt);
+  agent.reporter().write_summary(1, std::nullopt, false);
   EXPECT_EQ(agent.text().find("FAIL (run level)"), std::string::npos);
   EXPECT_NE(agent.text().find("\n... and 1 more.\n"), std::string::npos);
 }
@@ -256,7 +285,7 @@ TEST(AgentReporterTest, TheSummaryCountsEachResult) {
   agent.reporter().on_test_end(
       {.test_case = &ADD, .status = TestStatus::SKIPPED});
   fail_times(agent.reporter(), 1);
-  agent.reporter().write_summary(1, std::nullopt);
+  agent.reporter().write_summary(1, std::nullopt, false);
   EXPECT_TRUE(agent.text().ends_with(
       "\nsueve: 2 passed, 1 failed, 1 skipped, exit 1\n"));
   EXPECT_TRUE(agent.has_flushed_text());

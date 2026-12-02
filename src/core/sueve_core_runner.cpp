@@ -633,15 +633,17 @@ int stop_at_setup_errors(std::span<const TestCase> tests, const CurrentRun& run,
   });
 }
 
-void print_after_run(const CurrentRun& run,
+bool print_after_run(const CurrentRun& run,
                      std::span<Reporter* const> reporters,
                      const std::function<void()>& print) {
-  run_in_new_context(run.config, run.host, [&](const RunConfig& /*copy*/) {
-    print();
-    copy_run_level_failures_for_outer_context();
-    send_run_level_failures(reporters);
-    return EXIT_CODE_FAILED;
-  });
+  const int exit_code =
+      run_in_new_context(run.config, run.host, [&](const RunConfig& /*copy*/) {
+        print();
+        copy_run_level_failures_for_outer_context();
+        return send_run_level_failures(reporters) ? EXIT_CODE_FAILED
+                                                  : EXIT_CODE_PASSED;
+      });
+  return exit_code == EXIT_CODE_FAILED;
 }
 
 bool report_after_run(const CurrentRun& run,

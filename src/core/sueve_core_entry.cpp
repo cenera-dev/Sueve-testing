@@ -113,14 +113,12 @@ detail::SeedNote seed_note(const RunConfig& config) {
 using MainReporter =
     std::variant<detail::ConsoleReporter, detail::AgentReporter>;
 
-MainReporter make_main_reporter(const RunConfig& config, Host& host,
-                                bool writes_results_file) {
+MainReporter make_main_reporter(const RunConfig& config, Host& host) {
   OutputSink& output = host.output();
   if (config.reporter == ReporterKind::AGENT) {
     return MainReporter(std::in_place_type<detail::AgentReporter>, output,
                         detail::resolve_location_style(config.location_style,
-                                                       LocationStyle::GCC),
-                        writes_results_file);
+                                                       LocationStyle::GCC));
   }
   // The calls of the host can register test cases, so the seed note comes
   // after them.
@@ -147,15 +145,26 @@ void print_failed_gate(const detail::CurrentRun& run,
   }
 }
 
-void print_summary(const detail::CurrentRun& run,
-                   std::span<Reporter* const> reporters,
-                   MainReporter& main_reporter, int exit_code,
-                   const std::optional<detail::GateResult>& gate) {
+struct RunEnd {
+  int exit_code = EXIT_CODE_PASSED;
+  std::optional<detail::GateResult> gate;
+  bool results_file_written = false;
+};
+
+// Gives the exit code after the summary. A failure of the sink makes a passed
+// run fail.
+int print_summary(const detail::CurrentRun& run,
+                  std::span<Reporter* const> reporters,
+                  MainReporter& main_reporter, const RunEnd& end) {
   auto* const agent = std::get_if<detail::AgentReporter>(&main_reporter);
-  if (agent != nullptr) {
-    detail::print_after_run(run, reporters,
-                            [&] { agent->write_summary(exit_code, gate); });
+  if (agent == nullptr) {
+    return end.exit_code;
   }
+  const bool failed = detail::print_after_run(run, reporters, [&] {
+    agent->write_summary(end.exit_code, end.gate, end.results_file_written);
+  });
+  return failed && end.exit_code == EXIT_CODE_PASSED ? EXIT_CODE_FAILED
+                                                     : end.exit_code;
 }
 
 // NaN stays NaN, so that it is an error. In this order of the arguments,
@@ -318,8 +327,7 @@ int run_and_write_results(const RunConfig& config, Host& host,
   const CurrentRun run{.config = raised, .host = host};
   ResultsOutput results(raised, host, place);
   RunSetup setup = set_up(raised, host, results);
-  MainReporter main_reporter =
-      make_main_reporter(raised, host, results.collector() != nullptr);
+  MainReporter main_reporter = make_main_reporter(raised, host);
   const std::vector<Reporter*> reporters = existing_reporters(
       {reporter_of(main_reporter), results.collector()}, extra_reporters);
   const std::span<const TestCase> tests = registered_tests();
@@ -341,8 +349,12 @@ int run_and_write_results(const RunConfig& config, Host& host,
       results.collector() != nullptr && report_after_run(run, reporters, error);
   const int last_exit_code =
       failed && exit_code == EXIT_CODE_PASSED ? EXIT_CODE_FAILED : exit_code;
-  print_summary(run, reporters, main_reporter, last_exit_code, gate_result);
-  return last_exit_code;
+  const bool results_file_written =
+      results.collector() != nullptr && !error.has_value();
+  const RunEnd end{.exit_code = last_exit_code,
+                   .gate = gate_result,
+                   .results_file_written = results_file_written};
+  return print_summary(run, reporters, main_reporter, end);
 }
 
 const RunConfig& stored_run_config() { return entry_state().config; }

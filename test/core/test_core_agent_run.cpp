@@ -6,9 +6,11 @@
 
 #include "bench/test_bench_baseline_host.hpp"
 #include "core/sueve_core_entry_impl.hpp"
+#include "core/sueve_core_runner.hpp"
 #include "core/test_core_empty_registry.hpp"
 #include "core/test_core_fake_host.hpp"
 #include "report/sueve_report_results_output.hpp"
+#include "sueve/sueve_core_entry.hpp"
 #include "sueve/sueve_core_registry.hpp"
 #include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_core_test_case.hpp"
@@ -157,6 +159,54 @@ TEST(AgentRunTest, TheSummaryComesAfterAnErrorOfTheLastWrite) {
   EXPECT_TRUE(
       host.text().ends_with("\nsueve: 1 passed, 0 failed, 0 skipped, exit 1\n"))
       << host.text();
+}
+
+void fail_and_fail_the_next_writes() {
+  host_of_the_run->files().fail_writes();
+  fail();
+}
+
+TEST(AgentRunTest, AFileThatWasNotWrittenIsNotNamed) {
+  sueve_test::MemoryHost host;
+  host_of_the_run = &host;
+  output_on(host, tests_of(fail_and_fail_the_next_writes, 11),
+            {.results_path = "r.json"});
+  host_of_the_run = nullptr;
+  EXPECT_NE(host.text().find("\n... and 1 more.\nsueve: "), std::string::npos)
+      << host.text();
+}
+
+class SummaryCheckingSink final : public sueve::OutputSink {
+ public:
+  void write(std::string_view text) override {
+    EXPECT_FALSE(text.starts_with("sueve: ")) << "in the sink";
+  }
+};
+
+class SummaryCheckingHost final : public sueve::Host {
+ public:
+  sueve::OutputSink& output() override { return _sink; }
+  sueve_test::FakeTimer& timer() override { return _timer; }
+
+ private:
+  SummaryCheckingSink _sink;
+  sueve_test::FakeTimer _timer;
+};
+
+int nested_exit_code = -1;
+
+void run_nested_with_a_failing_summary() {
+  SummaryCheckingHost host;
+  nested_exit_code = sueve::run_all(
+      {.filter = "None.*", .reporter = ReporterKind::AGENT}, host);
+}
+
+TEST(AgentRunTest, AFailureOfTheSinkInTheSummaryFailsTheRun) {
+  sueve_test::MemoryHost host;
+  const int outer_exit_code = sueve::detail::run_tests(
+      tests_of(run_nested_with_a_failing_summary), {}, host, {});
+  EXPECT_EQ(nested_exit_code, 1);
+  EXPECT_EQ(outer_exit_code, 1);
 }
 
 }  // namespace

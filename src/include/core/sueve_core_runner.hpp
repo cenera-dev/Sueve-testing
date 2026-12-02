@@ -44,8 +44,8 @@ int stop_at_setup_errors(std::span<const TestCase> tests, const CurrentRun& run,
 // Calls print, which writes to the sink after the run, for example the gate.
 // The context of a run keeps the checks of the sink away from the test case
 // that called a nested run. The outer context still gets the failures of the
-// sink. They do not change the exit code.
-void print_after_run(const CurrentRun& run,
+// sink. True when there was one of them.
+bool print_after_run(const CurrentRun& run,
                      std::span<Reporter* const> reporters,
                      const std::function<void()>& print);
 

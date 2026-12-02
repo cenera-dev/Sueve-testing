@@ -232,10 +232,10 @@ The output has limits. The [results file](#gate-in-the-results-file) has all fai
 
 | Limit | Value | When it is reached |
 | --- | --- | --- |
-| Blocks | 10 | Then `... and M more. See the results file.`, or `... and M more.` without a results file |
+| Blocks | 10 | Then `... and M more. See the results file.`, or `... and M more.` when sueve did not write a results file |
 | Failures in a block | 5 | The last line of the fifth failure ends with ` [cut]` |
 | Lines in a block | 20 | The last kept line ends with ` [cut]`. The `repro:` line stays |
-| Bytes in a line | 300 | The line ends with ` [cut]`. A UTF-8 character stays whole |
+| Bytes in a line | 300 | The line ends with ` [cut]`. The 300 bytes include the mark. A UTF-8 character stays whole |
 
 With `--strict`, the summary also has the gate. A failed gate first prints its reasons, as the console does.
 This example uses the test cases of [Strict mode](#strict-mode):
