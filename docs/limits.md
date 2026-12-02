@@ -346,7 +346,7 @@ sueve finds the names of the parameters in their source text. Some texts give an
 - A `<` after a name in a template argument starts a template argument list, also when the name is a number constant.
   Then all names are `argument 1`, `argument 2` and so on. Put the expression in parentheses: `std::array<bool, (N < 2)> flags`.
 - A word with parentheses after the name becomes the name, for example `__attribute__((unused))` with GCC. Put such a word before the type.
-- In a parameter without a name, the last word of the type can become the name, for example `__int64` in `unsigned __int64`. Give each parameter a name.
+- A name that starts with `__`, or with `_` and an upper-case letter, is reserved for the compiler. sueve writes `argument 1` for it.
 
 ### Counterexample
 

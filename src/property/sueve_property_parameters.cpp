@@ -189,8 +189,20 @@ bool contains(const std::array<std::string_view, Count>& words,
   return std::ranges::find(words, word) != words.end();
 }
 
+bool is_upper(char character) { return 'A' <= character && character <= 'Z'; }
+
+// The words of compiler extensions, for example "__int64" and
+// "__attribute__", are reserved for the implementation.
+bool is_reserved(const Token& token) {
+  const std::string_view word = token.text;
+  return token.kind == TokenKind::WORD &&
+         (word.starts_with("__") ||
+          (word.size() > 1 && word[0] == '_' && is_upper(word[1])));
+}
+
 bool is_name(const Token& token) {
-  return token.kind == TokenKind::WORD && !contains(KEYWORDS, token.text);
+  return token.kind == TokenKind::WORD && !contains(KEYWORDS, token.text) &&
+         !is_reserved(token);
 }
 
 bool is_group(const Token& token, char opening) {

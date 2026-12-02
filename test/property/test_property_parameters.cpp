@@ -124,6 +124,14 @@ TEST(PropertyParametersTest, ATypeIsNoName) {
   EXPECT_EQ(name_in("Outer<int>::Inner"), NOT_FOUND);
 }
 
+TEST(PropertyParametersTest, AWordOfTheImplementationIsNoName) {
+  EXPECT_EQ(name_in("unsigned __int64"), NOT_FOUND);
+  EXPECT_EQ(name_in("unsigned _Reserved"), NOT_FOUND);
+  EXPECT_EQ(name_in("unsigned __int64 value"), "value");
+  EXPECT_EQ(name_in("__int64 value"), "value");
+  EXPECT_EQ(name_in("int _lower"), "_lower");
+}
+
 TEST(PropertyParametersTest, TheOtherParametersKeepTheirNames) {
   EXPECT_EQ(parameter_names("int a, Vec3, int c", 3),
             (Names{"a", "argument 2", "c"}));
