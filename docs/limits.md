@@ -400,6 +400,10 @@ sueve finds the names of the parameters in their source text. Some texts give an
 - A volatile object without its own rule prints `<unprintable object>`. Also a volatile member pointer does.
 - With libc++, a `long double` prints as a `double`. When it has more bits, it can print rounded, as `inf` or as `0`.
 - With libc++, the elements of a constant `std::vector<bool>` can print as `1` and `0`.
+- sueve calls your `print_to()` and your `operator<<` from the library. Thus MSVC does not show warning C4702 (unreachable code) for a printer that always throws. MSVC can still show the warning in these cases:
+  - Link-time code generation (`/GL`, or `CMAKE_INTERPROCEDURAL_OPTIMIZATION`) for sueve and your code.
+  - A conversion to a `char*` that always throws.
+  - A `begin()`, `end()` or iterator of a range that always throws.
 
 ### Text after a check
 
