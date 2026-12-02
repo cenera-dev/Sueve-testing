@@ -510,7 +510,7 @@ These limits apply to `StdFileSystem`.
 - `write()` has no maximum size. It can make a file that is too large for `read()`.
 - On Windows, the tests need a build folder that supports locked bytes and files that only one handle can open.
 - With MSVC, a read error in a pipe looks like its end. `read()` then returns the first part.
-- With libc++, the same is true for each file without an end position. No test of sueve ran with libc++.
+- With libc++, the same is true for each file without an end position. No test of sueve checks this with libc++.
 - With the UCRT of sueve, `setlocale()` with a UTF-8 locale changes the encoding of the paths. The encoding of `argv` stays the same.
 - On Windows, a path that is longer than the system permits is an error. The usual maximum is 259 characters.
 - On Windows, the tests of `StdFileSystem` need a build folder with a short path and only ASCII characters.
@@ -529,7 +529,8 @@ These limits apply to `StdFileSystem`.
 ## Other platforms
 
 - sueve cannot see a terminal there, so `auto` turns colour off.
-- With the Android NDK, sueve and its tests compile and link. The tests did not run on a device.
-- With the NDK, the test of `std::vector<bool>` in the value printer fails. A second test fails where `long double` has 128 bits. See [Value printing](#value-printing).
+- With the Android NDK, sueve and its tests compile and link. The tests did not run on a device or an emulator.
+- One time, the tests of the NDK for x86_64 ran in Linux, without the files of the build folder.
+  There, the test of `std::vector<bool>` in the value printer failed, and the test of `long double` failed. See [Value printing](#value-printing).
 - The test of the number locale uses a C locale with a decimal comma only when the platform has one.
 - For Clang, ARM64, 32-bit platforms and macOS, see [Supported compilers](configuration.md#supported-compilers).
