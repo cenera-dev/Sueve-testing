@@ -68,6 +68,7 @@ The real output shows the file path that the compiler gives. This guide shows on
 | [Build and use](build.md) | Add sueve to a CMake project. Static and shared builds. Exceptions off |
 | [Test cases](test_cases.md) | `TEST`, `TEST_F`, fixtures, suite hooks and the lifecycle |
 | [Checks](checks.md) | Each check macro, messages, matchers and skips |
+| [Properties](properties.md) | How sueve shrinks a failed case of a property |
 | [Value printing](printing.md) | How messages show your types |
 | [Run the test cases](running.md) | Command line, filter, environment variables, output and exit codes |
 | [Reporters and hosts](reporters_and_hosts.md) | Your own reporter, output and clock |

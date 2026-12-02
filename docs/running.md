@@ -302,7 +302,7 @@ sueve counts each check that a test case runs: in its constructor, `set_up()`, i
 Each `EXPECT_*`, `ASSERT_*`, `ADD_FAILURE()`, `FAIL()` and `SUCCEED()` counts as one.
 `NO_FATAL_FAILURE` counts as one, and each check in its statement also counts.
 
-In a property, each case that ran counts as one check. A discarded case and the checks in a case do not count.
+In a property, each case that ran counts as one check. A discarded case, a case of shrinking and the checks in a case do not count.
 
 The checks in suite hooks, in a nested run and in the failure events of a reporter do not count.
 The checks in a thread that does not run the test cases also do not count.
