@@ -324,7 +324,7 @@ That check can then fail, although the property passes. Let the runner call the 
 - Shrinking runs at most 1000 more cases for each failed property. A large case can stop shrinking before it is small.
 - The smallest case is not always the smallest possible case. A smaller case that needs two changes of choices at the same time can stay unknown.
   For example, `std::pair<int, int>` with the condition `first > second` can stop at `(1, 0)` or at `(0, -1)`.
-- A shrink replays the choices of a case. After the last choice, each draw gets 0. After 100,000 such draws, the draws get fixed random choices, and sueve does not keep the case.
+- A case of shrinking replays the choices of a case. After the last choice, each draw gets 0. After 100,000 such draws, the draws get fixed random choices, and sueve does not keep the case.
   A generator loop that no choice can end does not end.
 - When the second run of the smallest case passes, sueve reports the failures of its first run with `The property is not deterministic.` The `Reproduce:` line can then give another result.
 - A body or a generator with side effects runs once for each case of shrinking.

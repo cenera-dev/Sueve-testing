@@ -38,11 +38,12 @@ sueve changes the choices of the failed case and runs the case again with them:
 1. It deletes one to four choices that are next to each other.
 2. It sets one choice to 0.
 3. It makes one choice smaller by bisection.
-4. When the first three steps find no smaller case, it makes one choice 1 or 2 smaller and the next choice very large.
+4. When the first three steps find no smaller case, it makes one choice 1 or 2 smaller.
+   It sets the next choice to 2^k or 2^k + 1, for k = 63, 59, 55 and down to 3.
    This changes an edge value, for example the largest `int`, into a number that can shrink again.
 
 sueve keeps a case only when it fails and its choices are simpler. Fewer choices are simpler. With the same number of choices, the case with the first smaller choice is simpler.
-A case that passes or that `ASSUME` discards is not kept. Each failure counts, also a failure of another check.
+sueve does not keep a case that passes or that `ASSUME` discards. Each failure counts, also a failure of another check.
 
 The diagram shows the loop:
 
@@ -54,7 +55,7 @@ The diagram shows the loop:
      |
      | no case was kept
      v
- one choice smaller, next choice large  --- a case was kept --->  (again)
+ one choice smaller, next choice 2^k  --- a case was kept --->  (again)
      |
      | no case was kept, or 1000 runs
      v
@@ -64,20 +65,21 @@ The diagram shows the loop:
 ### Limits of shrinking
 
 - Shrinking runs at most 1000 more cases for each failed property. The last of them is the second run of the smallest case.
-- The cases of shrinking are not counted in `N cases` and they are not checks. Their failures are not reported.
+- sueve does not count the cases of shrinking in `N cases` or as checks. It does not report their failures.
 - A `SKIP()` while sueve shrinks stops the shrinking. The property fails with the smallest case that failed before the skip.
 - The result is small, but it is not always the smallest possible case. Two changes at the same time can be necessary.
 
 ### The smallest case runs again
 
-sueve runs the smallest case a second time. When it fails again, the failures of this run are reported.
-When it passes, the property is not deterministic. The failures of its first run are reported, and the first failure has this line before the counterexample:
+sueve runs the smallest case a second time. When it fails again, sueve reports the failures of this run.
+When it passes, the property is not deterministic. sueve then reports the failures of the first run of the smallest case.
+The first failure has this line before the counterexample:
 
 ```text
 The property is not deterministic.
 ```
 
-Make the body and the generators deterministic: use only their arguments and the `Source`, not a clock or a global counter.
+Make the body and the generators deterministic. Use only their arguments and the `Source`, not a clock or a global counter.
 
 ### Reproduce a failure
 
