@@ -1,6 +1,8 @@
 #include <ostream>
 #include <stdexcept>
+#include <tuple>
 #include <type_traits>
+#include <utility>
 
 #include "property/sueve_property_case.hpp"
 #include "property/test_property_case_run.hpp"
@@ -76,6 +78,26 @@ TEST(PropertyCaseExceptionsTest, AnExceptionInThePrinterIsNoFailure) {
   EXPECT_EQ(run.events, Lines{"test_end A.1 PASSED"});
   EXPECT_EQ(run.result.argument_texts,
             (Lines{"false", "(not printed)", "false"}));
+}
+
+struct CannotStream {};
+
+CannotStream generate(std::type_identity<CannotStream> /*type*/,
+                      Source& /*source*/) {
+  return {};
+}
+
+std::ostream& operator<<(std::ostream& /*os*/, const CannotStream& /*value*/) {
+  throw std::runtime_error("text");
+}
+
+TEST(PropertyCaseExceptionsTest, AnExceptionInThePrinterOfAPartIsNoFailure) {
+  const CaseRun run = run_case(+[](const std::pair<CannotPrint, bool>&,
+                                   const std::tuple<bool, CannotStream>&) {});
+  EXPECT_EQ(run.result.status, CaseStatus::PASSED);
+  EXPECT_EQ(messages_of(run.result.failures), Lines{});
+  EXPECT_EQ(run.result.argument_texts,
+            (Lines{"(not printed)", "(not printed)"}));
 }
 
 }  // namespace

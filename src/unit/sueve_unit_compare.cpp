@@ -9,7 +9,6 @@
 #include <limits>
 #include <locale>
 #include <ostream>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -122,13 +121,6 @@ void use_classic_numbers(std::ostream& os) {
       !shares_facet<Writer>(current, classic)) {
     os.imbue(current.combine<Digits>(classic).combine<Writer>(classic));
   }
-}
-
-std::string printed_text(ErasedPrinter print, const void* address) {
-  std::ostringstream os;
-  use_classic_numbers(os);
-  print(os, address);
-  return std::move(os).str();
 }
 
 CheckResult boolean_failure(std::string_view expression, bool expected) {

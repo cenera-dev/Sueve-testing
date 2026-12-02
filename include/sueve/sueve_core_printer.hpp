@@ -62,6 +62,29 @@ SUEVE_API void print_address(std::ostream& os, std::uintptr_t address);
 SUEVE_API void print_object_bytes(std::ostream& os,
                                   std::span<const std::byte> bytes);
 
+using ErasedPrinter = void (*)(std::ostream& os, const void* address);
+
+// A printer of the user runs from the library. Without link-time code
+// generation, the compiler cannot inline one that always throws and then find
+// the code after it unreachable (MSVC C4702).
+SUEVE_API void call_printer(std::ostream& os, ErasedPrinter print,
+                            const void* address);
+
+// The address points to the address of the value: the address of a volatile
+// value does not convert to const void*.
+template <auto Print, typename ValueAddress>
+void print_erased(std::ostream& os, const void* address) {
+  Print(os, **static_cast<const ValueAddress*>(address));
+}
+
+template <auto Print, typename T>
+void print_out_of_line(std::ostream& os, const T& value) {
+  using ValueAddress = decltype(std::addressof(value));
+  const ValueAddress value_address = std::addressof(value);
+  detail::call_printer(os, &print_erased<Print, ValueAddress>,
+                       static_cast<const void*>(&value_address));
+}
+
 namespace adl {
 
 // Stops ordinary lookup here, so only argument-dependent lookup finds print_to.
@@ -72,8 +95,13 @@ concept custom_printable =
     requires(const T& value, std::ostream& os) { print_to(value, os); };
 
 template <typename T>
-void print_custom(std::ostream& os, const T& value) {
+void call_print_to(std::ostream& os, const T& value) {
   print_to(value, os);
+}
+
+template <typename T>
+void print_custom(std::ostream& os, const T& value) {
+  detail::print_out_of_line<&call_print_to<T>>(os, value);
 }
 
 }  // namespace adl
@@ -301,12 +329,17 @@ void print_standard_text(std::ostream& os, Pointer text) {
 }
 
 template <typename T>
+void stream_value(std::ostream& os, const T& value) {
+  os << value;
+}
+
+template <typename T>
 void print_streamed(std::ostream& os, const T& value) {
   if constexpr (prints_standard_text<T>) {
     detail::print_standard_text<typename text_probe::PrintResult<T>::Pointer>(
         os, value);
   } else {
-    os << value;
+    detail::print_out_of_line<&stream_value<T>>(os, value);
   }
 }
 

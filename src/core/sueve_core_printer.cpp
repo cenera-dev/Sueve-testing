@@ -73,6 +73,10 @@ void print_escaped(std::ostream& os, char32_t code, char quote) {
 
 }  // namespace
 
+void call_printer(std::ostream& os, ErasedPrinter print, const void* address) {
+  print(os, address);
+}
+
 void print_character_code(std::ostream& os, char32_t code, std::int64_t value) {
   os << '\'';
   print_escaped(os, code, '\'');
