@@ -83,9 +83,12 @@ def block(reason):
                   "Do not try another form: report it.\n")
 
 
+def file_name(path):
+    return re.sub(r".*[/\\]", "", path, count=1, flags=re.S)
+
+
 def program(word):
-    name = re.sub(r".*[/\\]", "", word, count=1, flags=re.S).lower()
-    return re.sub(r"\.exe$", "", name, count=1)
+    return re.sub(r"\.exe$", "", file_name(word).lower(), count=1)
 
 
 def is_protected(path):
@@ -114,8 +117,7 @@ def check_copy(words):
     target = re.sub(r"[/\\]+$", "", target, count=1)
     if not re.search(r"\.claude$", target):
         return check_write(target)
-    check_write(*(f"{target}/" + re.sub(r".*[/\\]", "", source, count=1,
-                                        flags=re.S) for source in sources))
+    check_write(*(f"{target}/{file_name(source)}" for source in sources))
 
 
 def options(words):
