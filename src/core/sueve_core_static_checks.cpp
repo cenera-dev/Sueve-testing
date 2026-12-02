@@ -101,12 +101,9 @@ struct StreamOnly {};
 [[maybe_unused]] std::ostream& operator<<(std::ostream& os,
                                           const StreamOnly& value);
 
-struct TextWithOperator : std::atomic<const char*> {
-  [[maybe_unused]] friend std::ostream& operator<<(
-      std::ostream& os, const TextWithOperator& /*text*/) {
-    return os;
-  }
-};
+struct TextWithOperator : std::atomic<const char*> {};
+[[maybe_unused]] std::ostream& operator<<(std::ostream& os,
+                                          const TextWithOperator& text);
 
 enum class StreamEnum : std::uint8_t { VALUE };
 [[maybe_unused]] std::ostream& operator<<(std::ostream& os, StreamEnum value);

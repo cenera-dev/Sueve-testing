@@ -20,7 +20,7 @@ static_assert(std::has_virtual_destructor_v<Reporter>);
 constexpr sueve::TestCase TEST_CASE{
     .suite = "Suite", .name = "Name", .location = {}, .suite_hooks = {}};
 
-sueve::Failure failure_with(std::string message) {
+sueve::Failure failure_without_file(std::string message) {
   return {.file = {}, .message = std::move(message)};
 }
 
@@ -35,8 +35,8 @@ void send_all_events(Reporter& reporter) {
   reporter.on_iteration_start(1, {});
   reporter.on_suite_start({.name = "Suite"});
   reporter.on_test_start(TEST_CASE);
-  reporter.on_assertion_failed(TEST_CASE, failure_with("failed"));
-  reporter.on_run_level_failure(failure_with("outside"));
+  reporter.on_assertion_failed(TEST_CASE, failure_without_file("failed"));
+  reporter.on_run_level_failure(failure_without_file("outside"));
   reporter.on_bench_result(TEST_CASE, {.iterations = 3, .samples_ns = {}});
   reporter.on_test_end(passed_result());
   reporter.on_suite_end({.name = "Suite"});
@@ -52,8 +52,9 @@ void call_all_base_functions(sueve_test::EventRecorder& recorder) {
   recorder.Reporter::on_iteration_start(1, {});
   recorder.Reporter::on_suite_start({.name = "Suite"});
   recorder.Reporter::on_test_start(TEST_CASE);
-  recorder.Reporter::on_assertion_failed(TEST_CASE, failure_with("failed"));
-  recorder.Reporter::on_run_level_failure(failure_with("outside"));
+  recorder.Reporter::on_assertion_failed(TEST_CASE,
+                                         failure_without_file("failed"));
+  recorder.Reporter::on_run_level_failure(failure_without_file("outside"));
   recorder.Reporter::on_bench_result(TEST_CASE,
                                      {.iterations = 3, .samples_ns = {}});
   recorder.Reporter::on_test_end(passed_result());

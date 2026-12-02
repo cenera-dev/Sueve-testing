@@ -519,7 +519,6 @@ No summary and no gate follow, and the results file stays `incomplete`.
 See also [Reporters and hosts](reporters_and_hosts.md).
 
 - A reporter must not throw an exception. The same rule applies to an output sink, a timer and a file system.
-- Clang with `-Wextra` warns about a designated initializer that omits a member without a default value, for example `TestResult{.test_case = &test_case}`. Name that member with `= {}`, or set the members of a default object.
 - A `TestCase` pointer stays valid until the registry is destroyed at process exit. Do not use it in static destructors.
 - A `TestCase` pointer does not identify a test case across runs.
 - Registration during a run has no effect on that run. `init()` and changes of the `RunConfig` have no effect on it.
@@ -643,6 +642,27 @@ These limits apply to `StdFileSystem`.
 - On Windows, the tests need one UCRT for sueve and the test executable.
 - On Linux, the tests need `/proc`, `/sys`, `/dev/full` and a build folder that accepts file names that are not UTF-8.
 - Do not run one test executable of sueve two times at the same time. Both runs use the same files.
+
+## Designated initializers
+
+Some members of the structs of sueve have no default value, for example `TestCase::location` and `TestResult::failures`.
+The structs include `TestCase`, `TestResult`, `Failure`, `RunInfo`, `RunSummary`, `BenchResult` and `PropertyResult`.
+Clang with `-Wextra` gives `-Wmissing-designated-field-initializers` when a designated initializer omits such a member.
+Name the member with `.member = {}`, or set the members of a default object:
+
+```cpp
+#include "sueve/sueve_core_events.hpp"
+#include "sueve/sueve_core_test_case.hpp"
+
+const sueve::TestCase ADD{
+    .suite = "Math", .name = "Add", .location = {}, .suite_hooks = {}};
+
+sueve::TestResult passed_result() {
+  sueve::TestResult result;
+  result.test_case = &ADD;
+  return result;
+}
+```
 
 ## Windows
 

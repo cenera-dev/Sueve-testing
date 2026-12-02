@@ -37,13 +37,13 @@ static_assert(
     std::is_same_v<std::underlying_type_t<sueve::detail::ConsoleColor>,
                    std::uint8_t>);
 
-constexpr TestCase test_case_of(std::string_view suite, std::string_view name) {
+constexpr TestCase case_of(std::string_view suite, std::string_view name) {
   return {.suite = suite, .name = name, .location = {}, .suite_hooks = {}};
 }
 
-constexpr TestCase ADD = test_case_of("Math", "Add");
-constexpr TestCase NORMALIZE = test_case_of("Math", "Normalize");
-constexpr TestCase PBR = test_case_of("Render", "Pbr");
+constexpr TestCase ADD = case_of("Math", "Add");
+constexpr TestCase NORMALIZE = case_of("Math", "Normalize");
+constexpr TestCase PBR = case_of("Render", "Pbr");
 
 TestResult result_of(const TestCase& test_case,
                      TestStatus status = TestStatus::PASSED) {

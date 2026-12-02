@@ -42,7 +42,7 @@ Lines lines_of(const Gate& gate) {
   return lines;
 }
 
-constexpr TestCase test_case_of(Kind kind) {
+constexpr TestCase case_of(Kind kind) {
   return {.kind = kind,
           .suite = "S",
           .name = "N",
@@ -50,10 +50,10 @@ constexpr TestCase test_case_of(Kind kind) {
           .suite_hooks = {}};
 }
 
-constexpr TestCase UNIT_TEST = test_case_of(Kind::UNIT);
-constexpr TestCase PROPERTY_TEST = test_case_of(Kind::PROPERTY);
-constexpr TestCase BENCHMARK_TEST = test_case_of(Kind::BENCH);
-constexpr TestCase IMAGE_TEST = test_case_of(Kind::IMAGE);
+constexpr TestCase UNIT_TEST = case_of(Kind::UNIT);
+constexpr TestCase PROPERTY_TEST = case_of(Kind::PROPERTY);
+constexpr TestCase BENCHMARK_TEST = case_of(Kind::BENCH);
+constexpr TestCase IMAGE_TEST = case_of(Kind::IMAGE);
 
 struct Outcome {
   const TestCase* test_case = nullptr;

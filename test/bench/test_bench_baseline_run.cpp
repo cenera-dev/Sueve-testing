@@ -73,7 +73,7 @@ void must_not_run() {
   sueve::report_failure(std::source_location::current(), true, "a test ran");
 }
 
-TestCase test_case(Kind kind, std::string_view name, sueve::RunFn body) {
+TestCase case_of(Kind kind, std::string_view name, sueve::RunFn body) {
   return {.kind = kind,
           .suite = "A",
           .name = name,
@@ -84,7 +84,7 @@ TestCase test_case(Kind kind, std::string_view name, sueve::RunFn body) {
 
 TestCase benchmark(std::string_view name = "1",
                    sueve::RunFn body = measure_100_ns) {
-  return test_case(Kind::BENCH, name, body);
+  return case_of(Kind::BENCH, name, body);
 }
 
 // The file of a run with one benchmark that takes the time.
@@ -533,7 +533,7 @@ TEST(BenchBaselineRunTest, WithFailOnRegressionADifferentBuildIsAnError) {
 }
 
 TEST(BenchBaselineRunTest, WithoutABenchmarkTheBaselineIsNotChecked) {
-  const TestCase unit = test_case(Kind::UNIT, "1", must_not_run);
+  const TestCase unit = case_of(Kind::UNIT, "1", must_not_run);
   MemoryHost host;
   host.files().set_file(BASELINE_PATH, results_with(50, true));
   const Run result = run_on(host, {unit}, with_failing_regression());
