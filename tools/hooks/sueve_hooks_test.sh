@@ -435,6 +435,8 @@ needs_the_user_form() { # name, expected, accepts: none, full or other, a second
   result=blocked
   [ "$(git rev-parse HEAD)" = "$old" ] || result=moved
   case $output in *kind=removed_test*kind=pierzu_ignore*) result="$result, reasons shown" ;; esac
+  [ -z "$4" ] || [ "$(od -An -c "$main/.git/sueve-gate/$new" | tr -d ' \n')" != "$new\\n" ] ||
+    result="$result, only the commit"
   report "needs the user: $1" "$2" "$result"
   [ "$result" = "$2" ] || printf '%s\n' "$gate_output" "$output" | head -n 8
 }
@@ -443,7 +445,7 @@ needs_the_user_forms() {
   needs_the_user_form 'no accept' 'blocked, reasons shown' none
   needs_the_user_form 'accept of the commit' moved full
   needs_the_user_form 'accept of another commit' 'blocked, reasons shown' other
-  needs_the_user_form 'a later run without reasons' moved none again
+  needs_the_user_form 'a later run without reasons' 'moved, only the commit' none again
 }
 
 # The gate writes a record only for a clean tree of the commit that it checked.
