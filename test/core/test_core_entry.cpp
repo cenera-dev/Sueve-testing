@@ -38,7 +38,8 @@ bool has_default_bench_options(const RunConfig& config) noexcept {
 bool has_default_output_options(const RunConfig& config) noexcept {
   return !config.results_path.has_value() &&
          !config.baseline_path.has_value() && !config.strict &&
-         !config.allowed_skips_path.has_value();
+         !config.allowed_skips_path.has_value() &&
+         config.reporter == sueve::ReporterKind::CONSOLE;
 }
 
 bool is_stored_state_default() noexcept {
