@@ -300,6 +300,7 @@ It also gives one for `EQ` and `NE` of a function and `nullptr`. Use a function 
 - `FLOAT_EQ` and `DOUBLE_EQ` see infinity as 1 ULP from the largest finite value.
 - NaN in an enumeration, in a wrapper or in a user type is not found. The operator of the type gives the result.
 - A `long double` with more than 64 bits converts to `double` for the NaN test. This can set the overflow flag.
+- Clang with optimization and the default floating-point model can change the NaN bit test into a comparison. Then a check of a signaling NaN can raise `FE_INVALID`. The result of the check stays correct.
 
 ### Fast math
 

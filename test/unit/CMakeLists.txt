@@ -19,6 +19,19 @@ else()
     sueve_add_tests(NOT_BUILT test_unit_lifecycle_exceptions.cpp)
 endif()
 
+# The NaN tests read the floating-point flags. With optimization, Clang can
+# turn the bit test of a NaN into a comparison that raises FE_INVALID.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+        set(strict_fp_exceptions /clang:-ffp-exception-behavior=strict)
+    else()
+        set(strict_fp_exceptions -ffp-exception-behavior=strict)
+    endif()
+    set_source_files_properties(test_unit_compare.cpp
+        TARGET_DIRECTORY sueve_tests sueve_public_tests
+        PROPERTIES COMPILE_OPTIONS "${strict_fp_exceptions}")
+endif()
+
 # MinGW refuses the name of the locale.
 if(MSVC)
     sueve_add_tests(
