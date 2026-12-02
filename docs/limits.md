@@ -398,6 +398,16 @@ That check can then fail, although the property passes. Let the runner call the 
 - A nested run with `strict` has its own gate. Its reasons change only the exit code of the nested run.
 - When sueve cannot read the file, an executable without test cases has the exit code 2, not 3.
 
+### Agent reporter
+
+- An incorrect flag prints the usage without a summary, also with `--reporter=agent`.
+  `init()` reads the flags before the run, and a run that does not start prints no summary.
+- A property has no `repro:` line. A long counterexample can cut its own `Reproduce:` line. The results file has the full text.
+- The `repro:` line has the names as they are. A name that a direct `register_test()` gives, with `*`, `?`, `:` or `-`, can select other test cases.
+- The summary counts the results of all repeats. A test case that fails in two repeats counts two times.
+- A benchmark result and a regression print no block. A regression with `--fail-on-regression` shows only in the exit code.
+- A failure that the output sink causes while the summary prints comes after the summary.
+
 ### Crashes
 
 sueve does not catch crashes. After a crash, the last `[ RUN      ]` line shows the test case. No summary follows.

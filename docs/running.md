@@ -26,6 +26,7 @@ TEST(Window, Closes) { EXPECT_EQ(3, 4); }
 | `--seed=N` | Set the seed of the run. 0 selects a random seed with `--shuffle`, or when the run selects a test case of `Kind::PROPERTY` |
 | `--color=MODE` | `auto`, `always` or `never` |
 | `--location-style=STYLE` | `auto`, `msvc` for `file(line)`, or `gcc` for `file:line` |
+| `--reporter=KIND` | `console` (the default) or `agent`. See [Agent reporter](#agent-reporter) |
 | `--fail-fast` | Skip the remaining test cases after the first failed test case |
 | `--list-tests` | Print the full names and run nothing |
 | `--strict` | Fail a run that proves too little. See [Strict mode](#strict-mode) |
@@ -205,6 +206,49 @@ engine_tests.cpp:9: error: Expected equality of these values:
  1 FAILED TEST
 ```
 
+## Agent reporter
+
+`--reporter=agent` replaces the console output with short text for a program, for example an AI agent or a script:
+
+```console
+> engine_tests --reporter=agent
+FAIL Window.Closes
+engine_tests.cpp:9: error: Expected equality of these values:
+  3
+  4
+repro: --filter=Window.Closes
+sueve: 2 passed, 1 failed, 1 skipped, exit 1
+```
+
+- A test case that passed or is skipped prints nothing. The summary counts it.
+- Each failed test case prints one block: `FAIL`, its failures, and a `repro:` line with the flags that run it again.
+- The `repro:` line has `--seed` only when the run has a seed. A property has no `repro:` line: its failure has its own `Reproduce:` line.
+- A run-level failure prints a block `FAIL (run level)`.
+- A warning starts with `warning: `, and an error starts with `error: `.
+- The last line is always the summary, also after an early stop and with `--list-tests`. It has the exit code.
+- There is no colour. The location style is `gcc`, also on Windows. `--location-style` changes it.
+
+The output has limits. The [results file](#gate-in-the-results-file) has all failures:
+
+| Limit | Value | When it is reached |
+| --- | --- | --- |
+| Blocks | 10 | Then `... and M more. See the results file.`, or `... and M more.` without a results file |
+| Failures in a block | 5 | The last line of the fifth failure ends with ` [cut]` |
+| Lines in a block | 20 | The last kept line ends with ` [cut]`. The `repro:` line stays |
+| Bytes in a line | 300 | The line ends with ` [cut]`. A UTF-8 character stays whole |
+
+With `--strict`, the summary also has the gate. A failed gate first prints its reasons, as the console does.
+This example uses the test cases of [Strict mode](#strict-mode):
+
+```console
+> engine_tests --reporter=agent --strict --filter=Strict.*
+gate: no_checks: Strict.HasNoCheck
+gate: only_succeed: Strict.HasOnlySucceed
+sueve: 3 passed, 0 failed, 0 skipped, exit 1, gate FAILED (no_checks 1, only_succeed 1)
+```
+
+The summary of a gate that passed ends with `, gate PASSED`. A gate that failed without a reason gives `, gate FAILED`.
+
 ## Strict mode
 
 A run without a failure can still prove nothing. With `--strict`, the run has a strict gate.
@@ -358,6 +402,7 @@ int main() {
 | `seed` | `0` | `--seed` |
 | `color` | `ColorMode::AUTO` | `--color` |
 | `location_style` | `LocationStyle::AUTO` | `--location-style` |
+| `reporter` | `ReporterKind::CONSOLE` | `--reporter` |
 | `fail_fast` | `false` | `--fail-fast` |
 | `list_tests` | `false` | `--list-tests` |
 | `strict` | `false` | `--strict` |
