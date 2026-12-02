@@ -18,10 +18,15 @@ TEST(RunConfigTest, TheNewMembersFollowTheOldOnesInOrder) {
                                 .results_path = "results",
                                 .baseline_path = "baseline",
                                 .strict = true,
-                                .allowed_skips_path = "skips"};
+                                .allowed_skips_path = "skips",
+                                .reporter = sueve::ReporterKind::AGENT};
   const auto& [filter, repeat, shuffle, seed, color, location_style, fail_fast,
                eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth,
-               fifteenth, sixteenth, seventeenth, eighteenth] = config;
+               fifteenth, sixteenth, seventeenth, eighteenth, nineteenth] =
+      config;
+  EXPECT_EQ(nineteenth, sueve::ReporterKind::AGENT);
+  static_assert(
+      std::is_same_v<decltype(nineteenth), const sueve::ReporterKind>);
   EXPECT_EQ(eighth, true);
   EXPECT_EQ(ninth, false);
   EXPECT_EQ(tenth, 11);

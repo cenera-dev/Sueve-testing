@@ -13,6 +13,7 @@
 
 #include "bench/sueve_bench_baseline.hpp"
 #include "bench/sueve_bench_baseline_file.hpp"
+#include "core/sueve_core_agent_reporter.hpp"
 #include "core/sueve_core_allowed_skips.hpp"
 #include "core/sueve_core_cli.hpp"
 #include "core/sueve_core_config_errors.hpp"
@@ -109,13 +110,52 @@ detail::SeedNote seed_note(const RunConfig& config) {
              : detail::SeedNote::ONLY_WITH_SHUFFLE;
 }
 
-detail::ConsoleReporter make_console_reporter(const RunConfig& config,
-                                              Host& host) {
+using MainReporter =
+    std::variant<detail::ConsoleReporter, detail::AgentReporter>;
+
+MainReporter make_main_reporter(const RunConfig& config, Host& host,
+                                bool writes_results_file) {
   OutputSink& output = host.output();
-  return {output, detail::use_color(config.color, output.supports_color()),
-          detail::resolve_location_style(config.location_style,
-                                         host.default_location_style()),
-          seed_note(config)};
+  if (config.reporter == ReporterKind::AGENT) {
+    return MainReporter(std::in_place_type<detail::AgentReporter>, output,
+                        detail::resolve_location_style(config.location_style,
+                                                       LocationStyle::GCC),
+                        writes_results_file);
+  }
+  // The calls of the host can register test cases, so the seed note comes
+  // after them.
+  const bool color = detail::use_color(config.color, output.supports_color());
+  const LocationStyle style = detail::resolve_location_style(
+      config.location_style, host.default_location_style());
+  return MainReporter(std::in_place_type<detail::ConsoleReporter>, output,
+                      color, style, seed_note(config));
+}
+
+Reporter* reporter_of(MainReporter& main_reporter) {
+  return std::visit([](auto& reporter) -> Reporter* { return &reporter; },
+                    main_reporter);
+}
+
+void print_failed_gate(const detail::CurrentRun& run,
+                       std::span<Reporter* const> reporters,
+                       MainReporter& main_reporter,
+                       const std::optional<detail::GateResult>& gate) {
+  auto* const console = std::get_if<detail::ConsoleReporter>(&main_reporter);
+  if (console != nullptr && gate.has_value() && !gate->passed) {
+    detail::print_after_run(run, reporters,
+                            [&] { console->write_gate(*gate); });
+  }
+}
+
+void print_summary(const detail::CurrentRun& run,
+                   std::span<Reporter* const> reporters,
+                   MainReporter& main_reporter, int exit_code,
+                   const std::optional<detail::GateResult>& gate) {
+  auto* const agent = std::get_if<detail::AgentReporter>(&main_reporter);
+  if (agent != nullptr) {
+    detail::print_after_run(run, reporters,
+                            [&] { agent->write_summary(exit_code, gate); });
+  }
 }
 
 // NaN stays NaN, so that it is an error. In this order of the arguments,
@@ -275,11 +315,13 @@ int run_and_write_results(const RunConfig& config, Host& host,
                           std::span<Reporter* const> extra_reporters,
                           RunPlace place) {
   const RunConfig raised = raised_to_minimums(config);
+  const CurrentRun run{.config = raised, .host = host};
   ResultsOutput results(raised, host, place);
   RunSetup setup = set_up(raised, host, results);
-  ConsoleReporter console = make_console_reporter(raised, host);
-  const std::vector<Reporter*> reporters =
-      existing_reporters({&console, results.collector()}, extra_reporters);
+  MainReporter main_reporter =
+      make_main_reporter(raised, host, results.collector() != nullptr);
+  const std::vector<Reporter*> reporters = existing_reporters(
+      {reporter_of(main_reporter), results.collector()}, extra_reporters);
   const std::span<const TestCase> tests = registered_tests();
   results.set_tests(tests);
   const std::unique_ptr<const Baseline> baseline =
@@ -288,21 +330,19 @@ int run_and_write_results(const RunConfig& config, Host& host,
   const int exit_code =
       setup.errors.empty()
           ? run_tests_with_extras(
-                tests, {.config = raised, .host = host}, reporters,
+                tests, run, reporters,
                 {.baseline = baseline.get(), .gate = gate.get()})
-          : stop_at_setup_errors(tests, {.config = raised, .host = host},
-                                 reporters, setup.errors);
+          : stop_at_setup_errors(tests, run, reporters, setup.errors);
   const std::optional<GateResult> gate_result = result_of(gate.get());
-  if (gate_result.has_value() && !gate_result->passed) {
-    print_gate({.config = raised, .host = host}, reporters, console,
-               *gate_result);
-  }
+  print_failed_gate(run, reporters, main_reporter, gate_result);
   const std::optional<std::string> error =
       results.finish(exit_code, gate_result);
   const bool failed =
-      results.collector() != nullptr &&
-      report_after_run({.config = raised, .host = host}, reporters, error);
-  return failed && exit_code == EXIT_CODE_PASSED ? EXIT_CODE_FAILED : exit_code;
+      results.collector() != nullptr && report_after_run(run, reporters, error);
+  const int last_exit_code =
+      failed && exit_code == EXIT_CODE_PASSED ? EXIT_CODE_FAILED : exit_code;
+  print_summary(run, reporters, main_reporter, last_exit_code, gate_result);
+  return last_exit_code;
 }
 
 const RunConfig& stored_run_config() { return entry_state().config; }

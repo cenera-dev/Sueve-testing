@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <list>
 #include <map>
 #include <optional>
@@ -16,7 +17,6 @@
 #include <vector>
 
 #include "bench/sueve_bench_baseline.hpp"
-#include "core/sueve_core_console_reporter.hpp"
 #include "core/sueve_core_context_impl.hpp"
 #include "core/sueve_core_exceptions.hpp"
 #include "core/sueve_core_filter.hpp"
@@ -633,10 +633,11 @@ int stop_at_setup_errors(std::span<const TestCase> tests, const CurrentRun& run,
   });
 }
 
-void print_gate(const CurrentRun& run, std::span<Reporter* const> reporters,
-                ConsoleReporter& console, const GateResult& failed_gate) {
+void print_after_run(const CurrentRun& run,
+                     std::span<Reporter* const> reporters,
+                     const std::function<void()>& print) {
   run_in_new_context(run.config, run.host, [&](const RunConfig& /*copy*/) {
-    console.write_gate(failed_gate);
+    print();
     copy_run_level_failures_for_outer_context();
     send_run_level_failures(reporters);
     return EXIT_CODE_FAILED;

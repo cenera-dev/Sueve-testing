@@ -17,6 +17,7 @@ using sueve::ColorMode;
 using sueve::ExtraArgs;
 using sueve::InitStatus;
 using sueve::LocationStyle;
+using sueve::ReporterKind;
 using sueve::RunConfig;
 using sueve::detail::CliResult;
 using sueve::detail::Environment;
@@ -135,6 +136,7 @@ void expect_config(const RunConfig& config, const RunConfig& expected) {
   EXPECT_EQ(config.seed, expected.seed);
   EXPECT_EQ(config.color, expected.color);
   EXPECT_EQ(config.location_style, expected.location_style);
+  EXPECT_EQ(config.reporter, expected.reporter);
   EXPECT_EQ(config.shuffle, expected.shuffle);
   EXPECT_EQ(config.fail_fast, expected.fail_fast);
   EXPECT_EQ(config.list_tests, expected.list_tests);
@@ -613,6 +615,24 @@ TEST(CliTest, LocationStyleRefusesOtherValues) {
   EXPECT_TRUE(is_refused("--location-style=clang"));
   EXPECT_TRUE(is_refused("--location-style=MSVC"));
   EXPECT_TRUE(is_refused("--location-style=gcc "));
+}
+
+TEST(CliTest, ReporterAcceptsItsTwoKinds) {
+  expect_config(accepted_config({"--reporter=agent"}),
+                {.reporter = ReporterKind::AGENT});
+  expect_config(accepted_config({"--reporter=agent", "--reporter=console"}),
+                {.reporter = ReporterKind::CONSOLE});
+}
+
+TEST(CliTest, ReporterRefusesOtherValues) {
+  EXPECT_TRUE(is_refused("--reporter="));
+  EXPECT_TRUE(is_refused("--reporter=Agent"));
+  EXPECT_TRUE(is_refused("--reporter=agent "));
+  EXPECT_TRUE(is_refused("--reporter=json"));
+  EXPECT_TRUE(is_refused("--reporter"));
+  EXPECT_EQ(usage_error({"--reporter=json"}),
+            "invalid value 'json' for --reporter: expected console or agent");
+  EXPECT_TRUE(usage_lists("--reporter=KIND"));
 }
 
 TEST(CliTest, SwitchFlagWithValueIsAnError) {

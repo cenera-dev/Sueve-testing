@@ -40,6 +40,7 @@ constexpr std::string_view USAGE =
     "random).\n"
     "  --color=MODE             Set the colour mode: auto, always or never.\n"
     "  --location-style=STYLE   Set the location style: auto, msvc or gcc.\n"
+    "  --reporter=KIND          Set the reporter: console or agent.\n"
     "  --fail-fast              Stop after the first failed test case.\n"
     "  --list-tests             Print the test case names and run nothing.\n"
     "  --property-cases=N       Run N cases of each property (N >= 1).\n"
@@ -178,6 +179,15 @@ constexpr std::array LOCATION_STYLE_CHOICES{
     Choice<LocationStyle>{.name = "gcc", .value = LocationStyle::GCC},
 };
 
+constexpr std::array REPORTER_CHOICES{
+    Choice<ReporterKind>{.name = "console", .value = ReporterKind::CONSOLE},
+    Choice<ReporterKind>{.name = "agent", .value = ReporterKind::AGENT},
+};
+
+bool parse_reporter(std::string_view value, RunConfig& config) {
+  return parse_choice(value, REPORTER_CHOICES, config.reporter);
+}
+
 bool parse_color(std::string_view value, RunConfig& config) {
   return parse_choice(value, COLOR_CHOICES, config.color);
 }
@@ -212,6 +222,10 @@ constexpr std::array VALUE_FLAGS{
               .placeholder = "STYLE",
               .expected = "auto, msvc or gcc",
               .parse = parse_location_style},
+    ValueFlag{.name = "--reporter",
+              .placeholder = "KIND",
+              .expected = "console or agent",
+              .parse = parse_reporter},
     ValueFlag{
         .name = "--property-cases",
         .placeholder = "N",
