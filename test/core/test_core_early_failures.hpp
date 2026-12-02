@@ -2,6 +2,7 @@
 #define TEST_CORE_EARLY_FAILURES_HPP
 
 #include <array>
+#include <exception>
 #include <string>
 #include <vector>
 
@@ -76,6 +77,16 @@ auto keep_early_failures(Step step) {
 
 #ifdef SUEVE_HAS_EXCEPTIONS
 
+// Without memory for the report, the process ends as it does for an exception
+// from a static initializer: the run fails, not silently.
+inline void report_exception_before_main() noexcept {
+  try {
+    sueve::report_failure({}, false, "exception before main()");
+  } catch (...) {
+    std::terminate();
+  }
+}
+
 // Only code before main() is in no run. An exception there fails the run, also
 // when the filter selects no test that looks at the default object.
 template <typename Step>
@@ -83,7 +94,7 @@ auto value_before_main(Step step) noexcept -> decltype(step()) {
   try {
     return keep_early_failures(step);
   } catch (...) {
-    sueve::report_failure({}, false, "exception before main()");
+    report_exception_before_main();
     return {};
   }
 }
