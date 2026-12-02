@@ -19,6 +19,17 @@ check_process(own_main PROBE sueve_process_own_main EXIT 0
   ARGUMENTS leftover --filter=ProcessTest.*)
 check_process(skips PROBE sueve_process_own_main EXIT 0
   CONTAINS "[  PASSED  ] 0 tests.\n[  SKIPPED ] 1 test," ARGUMENTS --filter=*.Skips)
+check_process(skip_exit_code PROBE sueve_process_own_main EXIT 77
+  CONTAINS "[  PASSED  ] 1 test.\n[  SKIPPED ] 1 test," ARGUMENTS --skip-exit-code=77)
+check_process(skip_exit_code_without_a_skip PROBE sueve_process_passing EXIT 0
+  CONTAINS "[  PASSED  ] 1 test.\n" ARGUMENTS --skip-exit-code=77)
+check_process(skip_exit_code_with_a_failed_gate PROBE sueve_process_own_main EXIT 1
+  CONTAINS "\ngate: skip_not_allowed: ProcessTest.Skips\n" ARGUMENTS --strict --skip-exit-code=77)
+check_process(skip_exit_code_with_a_list PROBE sueve_process_own_main EXIT 0
+  CONTAINS "ProcessTest.Skips\n" ARGUMENTS --skip-exit-code=77 --list-tests)
+check_process(skip_exit_code_outside_the_range PROBE sueve_process_passing EXIT 2
+  CONTAINS "sueve: error: invalid value '3' for --skip-exit-code: expected 0 or an integer of 4 to 255\n"
+  LACKS "[ RUN      ]" ARGUMENTS --skip-exit-code=3)
 check_process(writes_through_cout PROBE sueve_process_own_main EXIT 0
   CONTAINS "[  PASSED  ] 1 test.\n" ARGUMENTS --filter=*.WritesThroughStdCout)
 

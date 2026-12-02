@@ -369,7 +369,8 @@ state 2 is not known
 
 ## Skips
 
-`SKIP(reason)` stops the function and marks the test case as skipped. A skip does not change the exit code:
+`SKIP(reason)` stops the function and marks the test case as skipped.
+A skip does not change the exit code, unless you set a [skip exit code](running.md#skip-exit-code):
 
 ```cpp
 #include "sueve/sueve_unit.hpp"
@@ -402,6 +403,7 @@ set up a GPU to run this test case
 - A test case with a skip and a failure is failed.
 - The first skip of a test case gives the reason and the location.
 - `SKIP()` outside a test case is a fatal run-level failure.
+- With `--skip-exit-code=N`, a run with a skip and no failure returns `N`. CTest can then show the executable as skipped.
 
 ## Checks outside a test case
 

@@ -29,6 +29,7 @@ sueve_add_tests(
         test_core_runner_failures.cpp
         test_core_runner_order.cpp
         test_core_runner_stops.cpp
+        test_core_skip_exit_code.cpp
         test_core_trial_scope.cpp
     HEADERS
         test_core_early_failures.hpp

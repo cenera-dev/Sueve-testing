@@ -71,7 +71,7 @@ The file is one line, without a line end at the end. This example shows it with 
 | --- | --- |
 | `schema` | Always `"sueve-results/1"` in this version |
 | `state` | `"complete"`, or `"incomplete"` while the run continues |
-| `exit_code` | The exit code of the run |
+| `exit_code` | The exit code of the run. It can be the [skip exit code](running.md#skip-exit-code) |
 | `environment` | The build: `compiler`, `pointer_bits`, `ndebug` and `exceptions` |
 | `run` | The settings: `filter`, `repeat`, `shuffle`, `seed` and `bench` |
 | `messages` | The warnings and errors: `{ "level": "warning" or "error", "text" }` |

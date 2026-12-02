@@ -419,15 +419,17 @@ sueve finds the names of the parameters in their source text. Some texts give an
 
 | Code | Causes that you cannot separate by the code |
 | --- | --- |
-| 0 | All passed, `--help` or `--list-tests`. Without `--strict`, also all skipped or a filter that matches nothing |
+| 0 | All passed, `--help` or `--list-tests`. Without `--strict`, also a filter that matches nothing. Without `--strict` and `--skip-exit-code`, also all skipped |
 | 1 | A failed test case, only a run-level failure, or only a regression with `--fail-on-regression`. Also only a failed gate with `--strict`, or only a results file that sueve cannot write after the run. A run without a failed test case can print no `FAILED` line |
 | 2 | An incorrect flag, variable or filter, a left argument, or a registration error. Also a results file that sueve cannot write before the run, or a baseline that sueve cannot use. Also a file of allowed skips that sueve cannot read, and an error in the `RunConfig` |
 | 3 | No test cases, no benchmarks with `--bench`, or with MSVC also `abort()` when the crash dialogs are off |
+| `N` of `--skip-exit-code` | One skipped test case or all skipped. Also a test case that calls `exit(N)` |
 
 - `--help` and `--list-tests` can return 0 after a failure before `main()`.
 - `--list-tests` still returns 2 for a registration error and 3 for no test cases.
   With `--bench`, it returns 0 when there are test cases but no benchmarks.
-- A crash gives the exit code of the operating system or of the runtime library. It can be equal to a code above.
+- A crash gives the exit code of the operating system or of the runtime library. It can be equal to a code above, also to `N`.
+- The results file has the exit code `N`, but no field tells that `N` is the skip exit code.
 - In continuous integration, look for the line `[  PASSED  ]` with a number above 0 too, also with `--strict`.
   A test case that calls `exit(0)` ends the process with the code 0, without a summary and without a gate.
 

@@ -78,6 +78,7 @@ static_assert(!RunConfig{}.baseline_path.has_value());
 static_assert(!RunConfig{}.strict);
 static_assert(!RunConfig{}.allowed_skips_path.has_value());
 static_assert(RunConfig{}.reporter == ReporterKind::CONSOLE);
+static_assert(RunConfig{}.skip_exit_code == 0);
 
 namespace {
 

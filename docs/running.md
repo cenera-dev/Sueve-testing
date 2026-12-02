@@ -31,6 +31,7 @@ TEST(Window, Closes) { EXPECT_EQ(3, 4); }
 | `--list-tests` | Print the full names and run nothing |
 | `--strict` | Fail a run that proves too little. See [Strict mode](#strict-mode) |
 | `--allowed-skips=FILE` | Allow the skips of the test cases in `FILE`. It needs `--strict` |
+| `--skip-exit-code=N` | Return `N` in place of 0 when a test case is skipped. `N` is 4 to 255, or 0 for off. See [Skip exit code](#skip-exit-code) |
 | `--results=FILE` | Write the results to `FILE`. See [Results file](results.md) |
 | `--property-cases=N` | Run `N` cases of each property. See [Properties](properties.md#cases-and-seed) |
 | `--bench` | Measure the benchmarks, and run no other test cases. See [Benchmarks](benchmarks.md#measure) |
@@ -300,6 +301,7 @@ gate: only_succeed: Strict.HasOnlySucceed
 - With `--repeat`, each repeat can add reasons. One reason of a test case comes one time.
 - A run that stops early with the exit code 2 or 3 keeps that code. Its gate fails without a reason.
 - A run that `--fail-fast` stopped has a gate that failed, also without a reason.
+- With `--skip-exit-code=N`, a gate that passed with an allowed skip gives the exit code `N`.
 
 ### Number of checks
 
@@ -353,6 +355,7 @@ Each result has `"checks"` and `"succeeds"`. `succeeds` is the part of `checks` 
 | 1 | One or more failed test cases or run-level failures, in any repeat. Also a failed gate with `--strict`, a regression with `--fail-on-regression`, and a results file that sueve cannot write after the run |
 | 2 | Usage error, registration error or setup error |
 | 3 | The executable has no test cases, or `--bench` finds no benchmarks |
+| `N` | With `--skip-exit-code=N`: one or more skipped test cases, and the run has no other cause for a code above |
 
 A setup error is an error in the `RunConfig`, or a file that sueve needs before the run and cannot use.
 These files are the baseline, the file of allowed skips and the results file.
@@ -385,12 +388,74 @@ flowchart TD
   regression -- yes --> one
   regression -- no --> written{"--results and the file<br>cannot be written?"}
   written -- yes --> one
-  written -- no --> zero["0"]
+  written -- no --> skipped{"--skip-exit-code=N and<br>a skipped test case?"}
+  skipped -- yes --> skip_code["N"]
+  skipped -- no --> zero["0"]
 ```
 
 An early stop with the code 2 or 3 also writes a complete results file when it can. That write does not change the code.
 
 One code can have more than one cause. See [Limits](limits.md#exit-codes).
+
+### Skip exit code
+
+`--skip-exit-code=N` makes a skip visible to a test driver, for example CTest.
+A run that passed returns `N` in place of 0 when it skipped one or more test cases.
+The test executable:
+
+```cpp
+#include "sueve/sueve_unit.hpp"
+
+namespace {
+
+bool has_gpu() { return false; }
+
+}  // namespace
+
+TEST(Render, Clear) {
+  if (!has_gpu()) {
+    SKIP("no GPU");
+  }
+  EXPECT_TRUE(has_gpu());
+}
+
+TEST(Render, Size) { EXPECT_EQ(2 * 8, 16); }
+```
+
+Give the same code to CTest with `SKIP_RETURN_CODE`:
+
+```cmake
+enable_testing()
+
+add_executable(render_tests render_test.cpp)
+target_link_libraries(render_tests PRIVATE sueve::sueve sueve_main)
+
+add_test(NAME render_tests COMMAND render_tests --skip-exit-code=77)
+set_tests_properties(render_tests PROPERTIES SKIP_RETURN_CODE 77)
+```
+
+```console
+> ctest -C Debug
+Test project C:/engine/build
+    Start 1: render_tests
+1/1 Test #1: render_tests .....................***Skipped   0.03 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.06 sec
+
+The following tests did not run:
+	  1 - render_tests (Skipped)
+```
+
+- `N` is 4 to 255. 0 turns the skip exit code off, and is the default. Other values are an error, with the exit code 2.
+- A failed test case, a failed gate and the other causes of the exit code 1 give 1, also with a skip.
+- With `--strict`, a skip that is not in the file of allowed skips fails the gate. The exit code is 1.
+- A skip in any repeat gives `N`.
+- `--list-tests` returns 0. A list skips no test case.
+- The [results file](results.md) has the exit code `N`.
+- A nested run uses the skip exit code of its own `RunConfig`. Its skips do not change the exit code of the outer run.
+- CTest shows the complete executable as skipped, also when other test cases passed.
 
 ## Run from code
 
@@ -430,6 +495,7 @@ int main() {
 | `baseline_path` | `std::nullopt` | `--baseline` |
 | `bench_threshold` | `10.0` | `--bench-threshold` |
 | `fail_on_regression` | `false` | `--fail-on-regression` |
+| `skip_exit_code` | `0` | `--skip-exit-code` |
 
 Here, sueve does not remove blanks from the filter. A filter with more than one `-` prints an error, and the exit code is 2.
 A `repeat` below 1 runs the test cases one time. A `property_cases`, `bench_samples` or `bench_time_ms` below its minimum also gets the minimum.
@@ -441,6 +507,7 @@ These values are errors. The run prints the error, and the exit code is 2:
 - `baseline_path` or `fail_on_regression` without `bench`, and `fail_on_regression` without `baseline_path`.
 - `allowed_skips_path` without `strict`.
 - A `bench_threshold` that is NaN or positive infinity.
+- A `skip_exit_code` that is not 0 and not 4 to 255.
 
 `bench_samples`, `bench_time_ms` and `bench_threshold` without `bench` are not errors here. Only the flags are errors.
 

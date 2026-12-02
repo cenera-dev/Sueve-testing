@@ -168,8 +168,21 @@ struct RunEnd {
   bool results_file_written = false;
 };
 
-// Gives the exit code after the summary. A failure of the sink makes a passed
-// run fail.
+// An incorrect skip exit code can be equal to the code of its usage error.
+bool is_passed(int exit_code, const RunConfig& config) {
+  return exit_code == EXIT_CODE_PASSED ||
+         (exit_code == config.skip_exit_code &&
+          detail::is_valid_skip_exit_code(config.skip_exit_code));
+}
+
+// A failure after the run makes a passed run fail, also one with a skip.
+int exit_code_after(int exit_code, bool failed_after_run,
+                    const RunConfig& config) {
+  return failed_after_run && is_passed(exit_code, config) ? EXIT_CODE_FAILED
+                                                          : exit_code;
+}
+
+// Gives the exit code after the summary.
 int print_summary(const detail::CurrentRun& run,
                   std::span<Reporter* const> reporters,
                   MainReporter& main_reporter, const RunEnd& end) {
@@ -180,8 +193,7 @@ int print_summary(const detail::CurrentRun& run,
   const bool failed = detail::print_after_run(run, reporters, [&] {
     agent->write_summary(end.exit_code, end.gate, end.results_file_written);
   });
-  return failed && end.exit_code == EXIT_CODE_PASSED ? EXIT_CODE_FAILED
-                                                     : end.exit_code;
+  return exit_code_after(end.exit_code, failed, run.config);
 }
 
 // NaN stays NaN, so that it is an error. In this order of the arguments,
@@ -370,8 +382,7 @@ int run_and_write_results(const RunConfig& config, Host& host,
       results.finish(exit_code, gate_result);
   const bool failed =
       results.collector() != nullptr && report_after_run(run, reporters, error);
-  const int last_exit_code =
-      failed && exit_code == EXIT_CODE_PASSED ? EXIT_CODE_FAILED : exit_code;
+  const int last_exit_code = exit_code_after(exit_code, failed, raised);
   const bool results_file_written = results.collector() != nullptr &&
                                     setup.errors.empty() && !error.has_value();
   const RunEnd end{.exit_code = last_exit_code,

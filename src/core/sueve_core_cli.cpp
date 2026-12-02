@@ -65,6 +65,9 @@ constexpr std::string_view USAGE =
     "                           with no match, no check or a skip.\n"
     "  --allowed-skips=FILE     Allow the skips of the test cases in FILE.\n"
     "                           Needs --strict.\n"
+    "  --skip-exit-code=N       Return N (4 to 255) in place of 0 when a test "
+    "case\n"
+    "                           is skipped (0 = off).\n"
     "  --help                   Print this usage.\n"
     "\n"
     "Environment variables:\n"
@@ -137,6 +140,15 @@ bool parse_path(std::string_view value, RunConfig& config) {
   return true;
 }
 
+bool parse_skip_exit_code(std::string_view value, RunConfig& config) {
+  int code = 0;
+  if (!parse_number(value, code) || !is_valid_skip_exit_code(code)) {
+    return false;
+  }
+  config.skip_exit_code = code;
+  return true;
+}
+
 bool parse_seed(std::string_view value, RunConfig& config) {
   std::uint64_t seed = 0;
   if (!parse_number(value, seed)) {
@@ -189,7 +201,8 @@ bool parse_location_style(std::string_view value, RunConfig& config) {
 
 static_assert(MIN_REPEAT == 1 && MIN_BENCH_SAMPLES == 5 &&
                   MIN_BENCH_TIME_MS == 1 && MIN_BENCH_THRESHOLD == 0 &&
-                  MIN_PROPERTY_CASES == 1,
+                  MIN_PROPERTY_CASES == 1 && MIN_SKIP_EXIT_CODE == 4 &&
+                  MAX_SKIP_EXIT_CODE == 255,
               "the usage and the expected values have these numbers");
 
 constexpr std::array VALUE_FLAGS{
@@ -248,6 +261,10 @@ constexpr std::array VALUE_FLAGS{
               .placeholder = "FILE",
               .expected = "a file path",
               .parse = parse_path<&RunConfig::allowed_skips_path>},
+    ValueFlag{.name = "--skip-exit-code",
+              .placeholder = "N",
+              .expected = "0 or an integer of 4 to 255",
+              .parse = parse_skip_exit_code},
 };
 
 constexpr std::array SWITCH_FLAGS{

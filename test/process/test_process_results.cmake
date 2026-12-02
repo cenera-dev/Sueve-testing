@@ -45,6 +45,8 @@ check_results(results_of_a_registration_error PROBE sueve_process_duplicate EXIT
   CONTAINS "'ProcessTest.Duplicate' is registered more than once.")
 check_results(results_without_tests PROBE sueve_process_no_tests EXIT 3
   CONTAINS "${complete_results},\"exit_code\":3,")
+check_results(results_with_the_skip_exit_code PROBE sueve_process_own_main EXIT 77
+  CONTAINS "${complete_results},\"exit_code\":77," ARGUMENTS --skip-exit-code=77)
 check_results(results_without_a_match PROBE sueve_process_passing EXIT 0
   CONTAINS "No tests matched the filter 'None.*'." ARGUMENTS --filter=None.*)
 check_results(results_of_bench PROBE sueve_process_benchmark EXIT 0

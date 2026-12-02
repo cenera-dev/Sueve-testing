@@ -34,6 +34,8 @@ std::vector<std::string> config_errors(const RunConfig& config) {
          "A file of allowed skips needs 'strict'.");
   add_if(replaces_allowed_skips(config),
          "The results file and the file of allowed skips are the same file.");
+  add_if(!is_valid_skip_exit_code(config.skip_exit_code),
+         "The skip exit code is not 0 and not 4 to 255.");
   return errors;
 }
 

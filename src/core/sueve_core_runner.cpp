@@ -304,7 +304,10 @@ class Runner {
   }
 
   int exit_code() const {
-    return _failed || gate_failed() ? EXIT_CODE_FAILED : EXIT_CODE_PASSED;
+    if (_failed || gate_failed()) {
+      return EXIT_CODE_FAILED;
+    }
+    return _skipped ? _config.skip_exit_code : EXIT_CODE_PASSED;
   }
 
   void add_benchmarks_to_gate(const Plan& plan) const {
@@ -446,6 +449,7 @@ class Runner {
         return;
       case TestStatus::SKIPPED:
         _tally.skipped.push_back(result.test_case);
+        _skipped = true;
         return;
     }
   }
@@ -478,6 +482,7 @@ class Runner {
   Gate* _gate;
   Tally _tally;
   bool _failed = false;
+  bool _skipped = false;
   bool _fail_fast_stopped = false;
 };
 

@@ -31,6 +31,7 @@ struct RunConfig {
   bool strict = false;
   std::optional<std::string> allowed_skips_path = std::nullopt;
   ReporterKind reporter = ReporterKind::CONSOLE;
+  int skip_exit_code = 0;
 };
 
 }  // namespace sueve

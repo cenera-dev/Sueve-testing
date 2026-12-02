@@ -19,11 +19,13 @@ TEST(RunConfigTest, TheNewMembersFollowTheOldOnesInOrder) {
                                 .baseline_path = "baseline",
                                 .strict = true,
                                 .allowed_skips_path = "skips",
-                                .reporter = sueve::ReporterKind::AGENT};
+                                .reporter = sueve::ReporterKind::AGENT,
+                                .skip_exit_code = 77};
   const auto& [filter, repeat, shuffle, seed, color, location_style, fail_fast,
                eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth,
-               fifteenth, sixteenth, seventeenth, eighteenth, nineteenth] =
-      config;
+               fifteenth, sixteenth, seventeenth, eighteenth, nineteenth,
+               twentieth] = config;
+  static_assert(std::is_same_v<decltype(twentieth), const int>);
   EXPECT_EQ(nineteenth, sueve::ReporterKind::AGENT);
   static_assert(
       std::is_same_v<decltype(nineteenth), const sueve::ReporterKind>);
@@ -44,6 +46,16 @@ TEST(RunConfigTest, TheNewMembersFollowTheOldOnesInOrder) {
       std::is_same_v<decltype(fifteenth), const std::optional<std::string>>);
   static_assert(
       std::is_same_v<decltype(sixteenth), const std::optional<std::string>>);
+}
+
+TEST(RunConfigTest, TheSkipExitCodeIsTheLastMember) {
+  const sueve::RunConfig config{.reporter = sueve::ReporterKind::AGENT,
+                                .skip_exit_code = 77};
+  const auto& [filter, repeat, shuffle, seed, color, location_style, fail_fast,
+               list_tests, bench, bench_samples, bench_time_ms, bench_threshold,
+               fail_on_regression, property_cases, results_path, baseline_path,
+               strict, allowed_skips_path, reporter, skip_exit_code] = config;
+  EXPECT_EQ(skip_exit_code, 77);
 }
 
 }  // namespace

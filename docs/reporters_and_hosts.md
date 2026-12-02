@@ -124,7 +124,7 @@ The diagram shows `on_run_level_failure` only after the end of the run.
 It can also come after `on_run_start`, in a suite, and before `on_iteration_end` or `on_run_end`.
 
 When sueve cannot write the results file after the run, it sends `on_error` after `on_run_end`.
-A failure that the file system reports in that write becomes `on_run_level_failure`. Both change the exit code 0 of `run_all()` to 1.
+A failure that the file system reports in that write becomes `on_run_level_failure`. Both change the exit code 0, or the skip exit code, of `run_all()` to 1.
 
 A run that stops early sends no `on_run_start` and no `on_run_end`.
 It sends `on_warning`, `on_error` or both. It can also send `on_run_level_failure`.
@@ -132,6 +132,7 @@ A list of the test cases sends no events when it succeeds. An error, or a progra
 
 No event has the reasons of a failed gate. The exit code of `on_run_end` contains the gate.
 The exit code of `on_iteration_end` contains the reasons of this repeat and of the earlier repeats.
+It is the skip exit code after a skip in this repeat or in an earlier repeat, when nothing failed.
 A failure of the output sink while the gate prints becomes `on_run_level_failure`, after `on_run_end`.
 A run that stops early sends no `on_run_end`, so no event then shows the gate. See [Strict mode](running.md#strict-mode).
 `TestResult::checks` and `TestResult::succeeds` have the [number of checks](running.md#number-of-checks).

@@ -8,9 +8,20 @@
 
 namespace sueve::detail {
 
-// The usage errors of the members for the comparison of benchmarks and for the
-// strict mode.
+inline constexpr int SKIP_EXIT_CODE_OFF = 0;
+inline constexpr int MIN_SKIP_EXIT_CODE = 4;
+inline constexpr int MAX_SKIP_EXIT_CODE = 255;
+
+// The usage errors of the members for the comparison of benchmarks, for the
+// strict mode and for the skip exit code.
 [[nodiscard]] std::vector<std::string> config_errors(const RunConfig& config);
+
+// The codes below the range are the other exit codes of sueve, and a process
+// cannot return a code above it on every platform.
+[[nodiscard]] constexpr bool is_valid_skip_exit_code(int code) {
+  return code == SKIP_EXIT_CODE_OFF ||
+         (code >= MIN_SKIP_EXIT_CODE && code <= MAX_SKIP_EXIT_CODE);
+}
 
 // The results would replace the list that the next strict run needs. Compares
 // the paths as replaces_required_baseline() does.

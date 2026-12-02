@@ -140,6 +140,7 @@ void expect_config(const RunConfig& config, const RunConfig& expected) {
   EXPECT_EQ(config.shuffle, expected.shuffle);
   EXPECT_EQ(config.fail_fast, expected.fail_fast);
   EXPECT_EQ(config.list_tests, expected.list_tests);
+  EXPECT_EQ(config.skip_exit_code, expected.skip_exit_code);
   expect_measurement_options(config, expected);
 }
 
@@ -890,6 +891,48 @@ TEST(CliTest, AllowedSkipsAndResultsNeedTwoFiles) {
             "--results and --allowed-skips name the same file");
   EXPECT_TRUE(
       is_ready(parse({"--strict", "--allowed-skips=a", "--results=b"})));
+}
+
+TEST(CliTest, SkipExitCodeSetsOnlyItsMember) {
+  expect_config(accepted_config({"--skip-exit-code=77"}),
+                {.skip_exit_code = 77});
+}
+
+TEST(CliTest, SkipExitCodeAcceptsZeroAndFourTo255) {
+  EXPECT_EQ(accepted_config({"--skip-exit-code=4"}).skip_exit_code, 4);
+  EXPECT_EQ(accepted_config({"--skip-exit-code=255"}).skip_exit_code, 255);
+  EXPECT_EQ(accepted_config({"--skip-exit-code=077"}).skip_exit_code, 77);
+  EXPECT_EQ(accepted_config({"--skip-exit-code=77", "--skip-exit-code=0"})
+                .skip_exit_code,
+            0);
+}
+
+TEST(CliTest, SkipExitCodeRefusesOtherValues) {
+  EXPECT_TRUE(is_refused("--skip-exit-code=1"));
+  EXPECT_TRUE(is_refused("--skip-exit-code=2"));
+  EXPECT_TRUE(is_refused("--skip-exit-code=3"));
+  EXPECT_TRUE(is_refused("--skip-exit-code=256"));
+  EXPECT_TRUE(is_refused("--skip-exit-code=-1"));
+  EXPECT_TRUE(is_refused("--skip-exit-code=-77"));
+  EXPECT_TRUE(is_refused("--skip-exit-code=4294967373"));
+  EXPECT_TRUE(is_refused("--skip-exit-code="));
+  EXPECT_TRUE(is_refused("--skip-exit-code=+77"));
+  EXPECT_TRUE(is_refused("--skip-exit-code=77.0"));
+  EXPECT_TRUE(is_refused("--skip-exit-code=skip"));
+}
+
+TEST(CliTest, AnErrorOfSkipExitCodeTellsTheExpectedValue) {
+  EXPECT_EQ(usage_error({"--skip-exit-code=3"}),
+            "invalid value '3' for --skip-exit-code: "
+            "expected 0 or an integer of 4 to 255");
+  EXPECT_EQ(usage_error({"--skip-exit-code"}),
+            "--skip-exit-code needs a value: --skip-exit-code=N");
+}
+
+TEST(CliTest, UsageListsTheSkipExitCode) {
+  EXPECT_TRUE(usage_lists("--skip-exit-code=N"));
+  EXPECT_TRUE(usage_says("--skip-exit-code=N", "Return N (4 to 255)"));
+  EXPECT_TRUE(usage_says("--skip-exit-code=N", "(0 = off)."));
 }
 
 TEST(CliTest, TheDescriptionsOfTheUsageStartInOneColumn) {
