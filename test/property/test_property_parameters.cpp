@@ -51,6 +51,17 @@ TEST(PropertyParametersTest, InOtherBracketsASmallerSignIsNoBracket) {
             (Names{"a", "b"}));
 }
 
+TEST(PropertyParametersTest, AComparisonOrAShiftInATemplateIsNoBracket) {
+  EXPECT_EQ(parameter_names("std::array<bool, 1 << 1> shifted, int after", 2),
+            (Names{"shifted", "after"}));
+  EXPECT_EQ(parameter_names("Sized<1 <= 2> a, Sized<2 < 3> b, int c", 3),
+            (Names{"a", "b", "c"}));
+  EXPECT_EQ(parameter_names("Sized<(1) < 2> a, Sized<N<<1> b, int c", 3),
+            (Names{"a", "b", "c"}));
+  EXPECT_EQ(parameter_names("Sized<1 <=> 2 == 0> a, int b", 2),
+            (Names{"a", "b"}));
+}
+
 TEST(PropertyParametersTest, ALiteralHasNoBracketsAndNoCommas) {
   EXPECT_EQ(parameter_names("Text<'<', ','> a, int b", 2), (Names{"a", "b"}));
   EXPECT_EQ(parameter_names("Text<\"(,\\\"<\"> a, int b", 2),

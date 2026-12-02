@@ -66,6 +66,10 @@ char closing_bracket(char opening) {
 // In brackets that are not < and >, a < is an operator.
 enum class Angles : std::uint8_t { BRACKETS, OPERATORS };
 
+// The longest first, so that "<=>" is not "<=" and ">".
+constexpr std::array<std::string_view, 6> LONG_SYMBOLS{
+    "<=>", "<<=", "::", "->", "<<", "<="};
+
 class Scanner {
  public:
   explicit Scanner(std::string_view text) : _text(text) { skip_spaces(); }
@@ -77,6 +81,7 @@ class Scanner {
     const TokenKind kind = skip_token(angles);
     const std::size_t end = std::min(_position, _text.size());
     skip_spaces();
+    _previous = kind;
     return {.kind = kind, .text = _text.substr(start, end - start)};
   }
 
@@ -104,12 +109,28 @@ class Scanner {
       return TokenKind::SYMBOL;
     }
     if (const char last = closing_bracket(first);
-        last != '\0' && (first != '<' || angles == Angles::BRACKETS)) {
+        last != '\0' && (first != '<' || opens_template(angles))) {
       skip_group(last);
       return TokenKind::GROUP;
     }
     skip_symbol();
     return TokenKind::SYMBOL;
+  }
+
+  // Only a name has template arguments, as in "std::array<". A "<" after a
+  // number or a group, as in "1 < 2", and a "<<" or "<=" are operators.
+  bool opens_template(Angles angles) const {
+    return angles == Angles::BRACKETS && _previous == TokenKind::WORD &&
+           long_symbol_length() == 0;
+  }
+
+  std::size_t long_symbol_length() const {
+    const std::string_view rest = _text.substr(_position);
+    const auto symbol =
+        std::ranges::find_if(LONG_SYMBOLS, [rest](std::string_view candidate) {
+          return rest.starts_with(candidate);
+        });
+    return symbol == LONG_SYMBOLS.end() ? 0 : symbol->size();
   }
 
   void skip_word() {
@@ -137,6 +158,7 @@ class Scanner {
     const Angles angles = last == '>' ? Angles::BRACKETS : Angles::OPERATORS;
     ++_position;
     skip_spaces();
+    _previous = TokenKind::SYMBOL;
     while (!at_end() && current() != last) {
       next(angles);
     }
@@ -144,12 +166,12 @@ class Scanner {
   }
 
   void skip_symbol() {
-    const std::string_view pair = _text.substr(_position, 2);
-    _position += pair == "::" || pair == "->" ? 2 : 1;
+    _position += std::max<std::size_t>(long_symbol_length(), 1);
   }
 
   std::string_view _text;
   std::size_t _position = 0;
+  TokenKind _previous = TokenKind::SYMBOL;
 };
 
 std::vector<Token> tokens_of(std::string_view text) {
