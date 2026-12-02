@@ -257,15 +257,19 @@ nested='git commit -n'
 for _ in $(seq 50); do nested="echo \"\$($nested)\""; done
 blocks "$nested"
 passes "${nested//commit -n/log}"
-for _ in $(seq 950); do nested="echo \"\$($nested)\""; done
+for _ in $(seq 350); do nested="echo \"\$($nested)\""; done
+passes "${nested//commit -n/log}"
+for _ in $(seq 600); do nested="echo \"\$($nested)\""; done
 blocks "${nested//commit -n/log}"
 
 call='"tool_name":"Bash","tool_input":{"command":"git log"}'
 expect_input 2 'byte order mark' $'\xef\xbb\xbf{'"$call}"
 expect_input 2 'not UTF-8' $'{"tool_name":"Bash","tool_input":{"command":"git log \xff"}}'
 expect_input 2 'lone surrogate' '{"tool_name":"Bash","tool_input":{"command":"git log \ud800"}}'
+# printf writes the JSON escape of the pair: an editor can turn a literal one into the character.
 pair=$(printf '\\%s\\%s' ud83d ude00)
 expect_input 0 'surrogate pair' "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"git log $pair\"}}"
+expect_input 0 'four bytes of UTF-8' "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"git log $(printf '\xf0\x9f\x98\x80')\"}}"
 expect_input 2 'NaN' "{\"x\":NaN,$call}"
 expect_input 2 'control character' $'{"tool_name":"Bash","tool_input":{"command":"git log\x01"}}'
 expect_input 2 'text after the object' "{$call} x"
