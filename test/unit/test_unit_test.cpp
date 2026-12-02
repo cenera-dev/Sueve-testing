@@ -41,14 +41,28 @@ class RealFixture : public sueve::Test {};
 
 int body_runs = 0;
 
+// Each body checks that its macro registered it on its line.
+void run_body_of(std::string_view suite, std::string_view name,
+                 std::uint_least32_t line) {
+  ++body_runs;
+  EXPECT_EQ(registered_test(suite, name).location.line(), line)
+      << suite << '.' << name;
+}
+
 constexpr std::uint_least32_t TEST_LINE = __LINE__ + 1;
-TEST(UnitTestPlain, Short) { ++body_runs; }
+TEST(UnitTestPlain, Short) { run_body_of("UnitTestPlain", "Short", TEST_LINE); }
 constexpr std::uint_least32_t SUEVE_TEST_LINE = __LINE__ + 1;
-SUEVE_TEST(UnitTestPlain, Long) { ++body_runs; }
+SUEVE_TEST(UnitTestPlain, Long) {
+  run_body_of("UnitTestPlain", "Long", SUEVE_TEST_LINE);
+}
 constexpr std::uint_least32_t TEST_F_LINE = __LINE__ + 1;
-TEST_F(PlainFixture, Short) { ++body_runs; }
+TEST_F(PlainFixture, Short) {
+  run_body_of("PlainFixture", "Short", TEST_F_LINE);
+}
 constexpr std::uint_least32_t SUEVE_TEST_F_LINE = __LINE__ + 1;
-SUEVE_TEST_F(PlainFixture, Long) { ++body_runs; }
+SUEVE_TEST_F(PlainFixture, Long) {
+  run_body_of("PlainFixture", "Long", SUEVE_TEST_F_LINE);
+}
 
 struct Registration {
   std::string_view suite;
@@ -112,10 +126,24 @@ TEST(UnitTest, EachBaseClassHasItsFixtureId) {
   EXPECT_NE(fixture_id_of<RealFixture>(), fixture_id_of<sueve::Test>());
 }
 
-TEST(SUITE, ERROR) { SUCCEED(); }
-SUEVE_TEST(SUITE, SUITE) { SUCCEED(); }
-TEST_F(FIXTURE, ERROR) { SUCCEED(); }
-SUEVE_TEST_F(OTHERFIXTURE, ERROR) { SUCCEED(); }
+void expect_fixture_of(std::string_view suite, std::string_view name,
+                       const void* fixture_id) {
+  EXPECT_EQ(registered_test(suite, name).fixture_id, fixture_id)
+      << suite << '.' << name;
+}
+
+TEST(SUITE, ERROR) {
+  expect_fixture_of("SUITE", "ERROR", fixture_id_of<sueve::Test>());
+}
+SUEVE_TEST(SUITE, SUITE) {
+  expect_fixture_of("SUITE", "SUITE", fixture_id_of<sueve::Test>());
+}
+TEST_F(FIXTURE, ERROR) {
+  expect_fixture_of("FIXTURE", "ERROR", fixture_id_of<RealFixture>());
+}
+SUEVE_TEST_F(OTHERFIXTURE, ERROR) {
+  expect_fixture_of("OTHERFIXTURE", "ERROR", fixture_id_of<RealFixture>());
+}
 
 static_assert(std::is_base_of_v<sueve::Test, SUITE_ERROR_SueveTest>);
 static_assert(std::is_base_of_v<sueve::Test, SUITE_SUITE_SueveTest>);
@@ -153,8 +181,13 @@ TEST(UnitTest, TheGeneratedMembersHaveTheirDocumentedNames) {
 using ConstAlias = const PlainFixture;
 using VolatileAlias = volatile PlainFixture;
 
-TEST_F(ConstAlias, Registers) { SUCCEED(); }
-TEST_F(VolatileAlias, Registers) { SUCCEED(); }
+TEST_F(ConstAlias, Registers) {
+  expect_fixture_of("ConstAlias", "Registers", fixture_id_of<PlainFixture>());
+}
+TEST_F(VolatileAlias, Registers) {
+  expect_fixture_of("VolatileAlias", "Registers",
+                    fixture_id_of<PlainFixture>());
+}
 
 TEST(UnitTest, AQualifiedAliasHasTheFixtureIdOfTheFixture) {
   const void* const expected = fixture_id_of<PlainFixture>();

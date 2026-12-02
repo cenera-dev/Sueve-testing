@@ -32,8 +32,6 @@ PROPERTY(PROPERTY_SUITE, PROPERTY_NAME, bool) { ++body_calls; }
 constexpr std::uint_least32_t LONG_MACRO_NAME_LINE = __LINE__ + 1;
 SUEVE_PROPERTY(PROPERTY_SUITE, PROPERTY_SUITE, bool) { ++body_calls; }
 
-TEST(PropertyMacroPlain, ATestCanBeInTheSuite) { SUCCEED(); }
-
 // The result does not depend on the seed.
 PROPERTY(PropertyMacroFixed, AStringHasTheLengthOfItsParts,
          const std::string& first, const std::pair<std::string, int>& second,
@@ -69,6 +67,15 @@ sueve::TestCase registered_test(std::string_view suite, std::string_view name) {
         return test_case.suite == suite && test_case.name == name;
       });
   return found == tests.end() ? sueve::TestCase{} : *found;
+}
+
+// A suite with two base classes is a registration error.
+TEST(PropertyMacroPlain, ATestCanBeInTheSuite) {
+  const void* const fixture_id =
+      registered_test("PropertyMacroPlain", "ATestCanBeInTheSuite").fixture_id;
+  EXPECT_NE(fixture_id, nullptr);
+  EXPECT_EQ(fixture_id,
+            registered_test("PropertyMacroPlain", "Short").fixture_id);
 }
 
 void expect_registered(std::string_view suite, std::string_view name,

@@ -38,8 +38,6 @@ BENCHMARK(BENCH_SUITE, BENCH_NAME) { count_iterations(bench); }
 constexpr std::uint_least32_t LONG_MACRO_NAME_LINE = __LINE__ + 1;
 SUEVE_BENCHMARK(BENCH_SUITE, BENCH_SUITE) { count_iterations(bench); }
 
-TEST(BenchMacroPlain, ATestCanBeInTheSuite) { SUCCEED(); }
-
 sueve::TestCase registered_test(std::string_view suite, std::string_view name) {
   const std::span<const sueve::TestCase> tests = sueve::registered_tests();
   const auto found =
@@ -47,6 +45,14 @@ sueve::TestCase registered_test(std::string_view suite, std::string_view name) {
         return test_case.suite == suite && test_case.name == name;
       });
   return found == tests.end() ? sueve::TestCase{} : *found;
+}
+
+// A suite with two base classes is a registration error.
+TEST(BenchMacroPlain, ATestCanBeInTheSuite) {
+  const void* const fixture_id =
+      registered_test("BenchMacroPlain", "ATestCanBeInTheSuite").fixture_id;
+  EXPECT_NE(fixture_id, nullptr);
+  EXPECT_EQ(fixture_id, registered_test("BenchMacroPlain", "Short").fixture_id);
 }
 
 void expect_registered(std::string_view suite, std::string_view name,
