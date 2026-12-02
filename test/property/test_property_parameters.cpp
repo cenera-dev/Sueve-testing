@@ -140,6 +140,8 @@ TEST(PropertyParametersTest, AWordOfTheImplementationIsNoName) {
   EXPECT_EQ(name_in("unsigned __int64 value"), "value");
   EXPECT_EQ(name_in("__int64 value"), "value");
   EXPECT_EQ(name_in("int _lower"), "_lower");
+  EXPECT_EQ(parameter_names("int a, unsigned _Reserved", 2),
+            (Names{"a", "argument 2"}));
 }
 
 TEST(PropertyParametersTest, TheOtherParametersKeepTheirNames) {
