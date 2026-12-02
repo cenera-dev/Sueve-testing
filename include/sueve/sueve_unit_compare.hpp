@@ -8,6 +8,7 @@
 #include <cstring>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <ostream>
 #include <source_location>
 #include <sstream>
@@ -158,12 +159,24 @@ bool values_compare(const A& a, const B& b) {
 
 SUEVE_API void use_classic_numbers(std::ostream& os);
 
+using ErasedPrinter = void (*)(std::ostream& os, const void* address);
+
+// Outside the header, the compiler cannot inline a printer that always throws
+// and then find the text that follows it unreachable (MSVC C4702).
+SUEVE_API std::string printed_text(ErasedPrinter print, const void* address);
+
+// The address points to the address of the value: the address of a volatile
+// value does not convert to const void*.
+template <typename ValueAddress>
+void print_erased(std::ostream& os, const void* address) {
+  sueve::print_value(os, **static_cast<const ValueAddress*>(address));
+}
+
 template <typename T>
 std::string printed_value(const T& value) {
-  std::ostringstream os;
-  use_classic_numbers(os);
-  sueve::print_value(os, value);
-  return std::move(os).str();
+  const auto* const value_address = std::addressof(value);
+  return printed_text(&print_erased<decltype(value_address)>,
+                      static_cast<const void*>(&value_address));
 }
 
 struct Operand {
