@@ -27,7 +27,7 @@ constexpr std::int64_t MAX_EXPONENT = DoubleLimits::max_exponent - 1;
 constexpr std::uint64_t INFINITY_BITS = 0x7FF0'0000'0000'0000;
 constexpr std::uint64_t SIGN_BIT = 0x8000'0000'0000'0000;
 
-// A value exactly between two doubles has 767 digits or fewer, so one digit in
+// A value exactly between two doubles has 768 digits or fewer, so one digit in
 // the place of all later digits gives the same rounding.
 constexpr std::size_t MAX_DIGITS = 800;
 
@@ -91,13 +91,14 @@ class Natural {
   std::vector<std::uint32_t> _limbs;
 };
 
-// Multiplies by the largest power of the base that fits into a limb first.
-void multiply_by_power(Natural& value, std::uint32_t base,
-                       std::int64_t exponent) {
+template <std::uint32_t Base>
+void multiply_by_power(Natural& value, std::int64_t exponent) {
+  constexpr std::uint32_t largest_factor =
+      std::numeric_limits<std::uint32_t>::max() / Base;
   while (exponent > 0) {
     std::uint32_t factor = 1;
-    for (; exponent > 0 && factor <= UINT32_MAX / base; --exponent) {
-      factor *= base;
+    for (; exponent > 0 && factor <= largest_factor; --exponent) {
+      factor *= Base;
     }
     value.multiply(factor);
   }
@@ -187,8 +188,8 @@ Ratio exact_ratio(const Decimal& decimal) {
   for (const char digit : decimal.digits) {
     ratio.numerator.multiply_add(10, static_cast<std::uint32_t>(digit - '0'));
   }
-  multiply_by_power(ratio.numerator, 10, decimal.exponent);
-  multiply_by_power(ratio.denominator, 10, -decimal.exponent);
+  multiply_by_power<10>(ratio.numerator, decimal.exponent);
+  multiply_by_power<10>(ratio.denominator, -decimal.exponent);
   return ratio;
 }
 
@@ -197,8 +198,8 @@ Ratio exact_ratio(const Decimal& decimal) {
 std::int64_t remove_exponent(Ratio& ratio) {
   std::int64_t exponent = ratio.numerator.bit_width_of_positive() -
                           ratio.denominator.bit_width_of_positive();
-  multiply_by_power(ratio.denominator, 2, exponent);
-  multiply_by_power(ratio.numerator, 2, -exponent);
+  multiply_by_power<2>(ratio.denominator, exponent);
+  multiply_by_power<2>(ratio.numerator, -exponent);
   if (ratio.numerator < ratio.denominator) {
     ratio.numerator.multiply(2);
     --exponent;

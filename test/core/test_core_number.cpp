@@ -223,10 +223,11 @@ TEST(NumberTest, AllDigitsOfALongNumberCount) {
   expect_double("9007199254740993" + zeros(3000) + "1e-3001", 0x1p53 + 2);
 }
 
-// The digits of 3 * 5^1075, so with the exponent -1075 the value is exactly
-// between the two smallest subnormal numbers.
-std::string digits_of_smallest_middle() {
-  std::string digits = "3";
+// With the exponent -1075, these digits give the odd multiple of 2^-1075 that
+// is exactly between two subnormal numbers, or between the largest subnormal
+// number and the smallest normal number.
+std::string digits_of_middle(std::uint64_t odd_multiple) {
+  std::string digits = std::to_string(odd_multiple);
   for (int count = 0; count < 1075; ++count) {
     int carry = 0;
     for (char& digit : std::ranges::reverse_view(digits)) {
@@ -241,14 +242,23 @@ std::string digits_of_smallest_middle() {
   return digits;
 }
 
-TEST(NumberTest, AllDigitsOfTheLongestMiddleCount) {
-  const std::string middle = digits_of_smallest_middle();
-  ASSERT_EQ(middle.size(), 752U);
-  std::string below = middle;
-  below.back() = static_cast<char>(below.back() - 1);
-  expect_double(middle + "e-1075", 2 * MIN_SUBNORMAL);
-  expect_double(below + "e-1075", MIN_SUBNORMAL);
-  expect_double(middle + "1e-1076", 2 * MIN_SUBNORMAL);
+void expect_middle(std::uint64_t odd_multiple, std::size_t digit_count,
+                   double below, double above) {
+  const std::string middle = digits_of_middle(odd_multiple);
+  ASSERT_EQ(middle.size(), digit_count);
+  std::string lower = middle;
+  lower.back() = static_cast<char>(lower.back() - 1);
+  const double even =
+      std::bit_cast<std::uint64_t>(below) % 2 == 0 ? below : above;
+  expect_double(middle + "e-1075", even);
+  expect_double(lower + "e-1075", below);
+  expect_double(middle + "1e-1076", above);
+}
+
+TEST(NumberTest, AllDigitsOfAMiddleCount) {
+  expect_middle(3, 752, MIN_SUBNORMAL, 2 * MIN_SUBNORMAL);
+  expect_middle((std::uint64_t{1} << 53U) - 1, 768, MIN_NORMAL - MIN_SUBNORMAL,
+                MIN_NORMAL);
 }
 
 TEST(NumberTest, ZerosDoNotLimitTheExponent) {
