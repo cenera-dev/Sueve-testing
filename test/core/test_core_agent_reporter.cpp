@@ -203,6 +203,17 @@ TEST(AgentReporterTest, ACutOfTextThatIsNotUtf8KeepsItsLength) {
             prefixed(continuation_bytes.substr(0, kept)) + " [cut]");
 }
 
+// A lead byte four bytes before the cut, then more continuation bytes than a
+// UTF-8 character has: the cut stays at the limit.
+TEST(AgentReporterTest, ACutStepsBackAtMostThreeContinuationBytes) {
+  const std::size_t lead_index = BYTES_BEFORE_THE_MARK - 4;
+  const std::string before(lead_index - PREFIX.size(), 'a');
+  const std::string text = before + "\xF0" + std::string(20, '\x80');
+  const std::string line = failure_line_of(text);
+  EXPECT_EQ(line, prefixed(text).substr(0, BYTES_BEFORE_THE_MARK) + " [cut]");
+  EXPECT_EQ(line.size(), 300U);
+}
+
 TEST(AgentReporterTest, ALineHasNoCarriageReturn) {
   EXPECT_EQ(block_text(failed(ADD, {failure_at(4, "a\r\nb\r")})),
             "FAIL Math.Add\nsrc/math_test.cpp:4: error: a\nb\n"
@@ -351,6 +362,15 @@ TEST(AgentReporterTest, AFailedGateCountsEachReasonInTheOrderOfTheKinds) {
             "gate: only_succeed: S.C\n"
             "sueve: 0 passed, 0 failed, 0 skipped, exit 1, gate FAILED "
             "(no_checks 1, only_succeed 2)\n");
+}
+
+TEST(AgentReporterTest, AFailedGateCountsTheLastKindAfterTheOthers) {
+  const GateResult gate{
+      .reasons = {reason(GateReasonKind::BENCH_WITHOUT_NDEBUG, "A"),
+                  reason(GateReasonKind::NO_CHECKS, "B")}};
+  EXPECT_TRUE(summary_of(1, gate).ends_with(
+      "gate FAILED (no_checks 1, bench_without_ndebug 1)\n"))
+      << summary_of(1, gate);
 }
 
 TEST(AgentReporterTest, AFailedGateNamesTenReasonsAtMost) {
