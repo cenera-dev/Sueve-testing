@@ -1,9 +1,5 @@
 cmake_minimum_required(VERSION 3.29)
 
-# Pierzu compares the change with the base by itself. Exit code 3 means that a
-# person must look at the change: a new suppression, a switched-off lint, a
-# skipped or removed test, or changed settings.
-
 include("${CMAKE_CURRENT_LIST_DIR}/sueve_check_support.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/sueve_gate_support.cmake")
 
@@ -15,22 +11,8 @@ set(COMPARE_NEEDS_HUMAN 3)
 find_tool(pierzu pierzu PATHS "$ENV{USERPROFILE}/.cargo/bin" "$ENV{HOME}/.cargo/bin")
 find_tool(git git)
 
-function(run_pierzu folder out)
-  count_check()
-  execute_process(COMMAND "${pierzu}" check . --format json
-    WORKING_DIRECTORY "${folder}"
-    TIMEOUT 300
-    ENCODING UTF-8
-    RESULT_VARIABLE exit_code OUTPUT_VARIABLE json ERROR_VARIABLE errors)
-  if(NOT exit_code STREQUAL "0" OR NOT errors STREQUAL "")
-    message(FATAL_ERROR "pierzu check: exit code ${exit_code}\n${errors}\n${json}")
-  endif()
-  set(${out} "${json}" PARENT_SCOPE)
-endfunction()
-
-# Pierzu refuses a short commit id, so the base is always a full id.
-function(run_comparison folder base out_exit_code out_json out_errors)
-  execute_process(COMMAND "${pierzu}" check . --changed-since "${base}" --format json
+function(pierzu_check folder out_exit_code out_json out_errors)
+  execute_process(COMMAND "${pierzu}" check . --format json ${ARGN}
     WORKING_DIRECTORY "${folder}"
     TIMEOUT 300
     ENCODING UTF-8
@@ -38,6 +20,15 @@ function(run_comparison folder base out_exit_code out_json out_errors)
   set(${out_exit_code} "${exit_code}" PARENT_SCOPE)
   set(${out_json} "${json}" PARENT_SCOPE)
   set(${out_errors} "${errors}" PARENT_SCOPE)
+endfunction()
+
+function(run_pierzu folder out)
+  count_check()
+  pierzu_check("${folder}" exit_code json errors)
+  if(NOT exit_code STREQUAL "0" OR NOT errors STREQUAL "")
+    message(FATAL_ERROR "pierzu check: exit code ${exit_code}\n${errors}\n${json}")
+  endif()
+  set(${out} "${json}" PARENT_SCOPE)
 endfunction()
 
 function(read_number out json)
@@ -59,52 +50,45 @@ endfunction()
 
 function(has_warning json out)
   read_number(count "${json}" summary findings)
-  set(found FALSE)
   set(index 0)
   while(index LESS count)
     string(JSON severity GET "${json}" findings ${index} severity)
     math(EXPR index "${index} + 1")
     if(NOT severity STREQUAL "Info")
-      set(found TRUE)
+      set(${out} TRUE PARENT_SCOPE)
+      return()
     endif()
   endwhile()
-  set(${out} ${found} PARENT_SCOPE)
+  set(${out} FALSE PARENT_SCOPE)
 endfunction()
 
-# Each entry of a list in the comparison, as one line of text.
-function(entries_of json list_name members out)
+# One failure line for each entry of a list of the comparison.
+function(report_entries check json list_name members)
   string(JSON count ERROR_VARIABLE error LENGTH "${json}" ${list_name})
   if(NOT error STREQUAL "NOTFOUND")
     message(FATAL_ERROR "the comparison of pierzu has no list ${list_name}\n${json}")
   endif()
-  set(lines "")
   set(index 0)
   while(index LESS count)
-    set(parts "")
+    set(line "")
     foreach(member IN LISTS members)
       read_text(value "${json}" ${list_name} ${index} ${member})
       if(NOT value STREQUAL "")
-        string(APPEND parts " ${member}=${value}")
+        string(APPEND line " ${member}=${value}")
       endif()
     endforeach()
     math(EXPR index "${index} + 1")
-    string(REGEX REPLACE "[];[\\]" "," parts "${parts}")
-    list(APPEND lines "${parts}")
-  endwhile()
-  set(${out} "${lines}" PARENT_SCOPE)
-endfunction()
-
-function(report_entries check json list_name members)
-  entries_of("${json}" ${list_name} "${members}" lines)
-  foreach(line IN LISTS lines)
     report_check_failure(${check} "${line}")
-  endforeach()
+  endwhile()
 endfunction()
 
+# Exit code 3 means that a person must look at the change: a new suppression,
+# a switched-off lint, a skipped or removed test, or changed settings. Pierzu
+# refuses a short commit id, so the base must stay a full id.
 function(check_comparison)
   count_check()
   base_commit(base)
-  run_comparison("${GATE_ROOT}" "${base}" exit_code json errors)
+  pierzu_check("${GATE_ROOT}" exit_code json errors --changed-since "${base}")
   if(exit_code STREQUAL "${COMPARE_PASSED}")
     return()
   elseif(exit_code STREQUAL "${COMPARE_WORSE}")
@@ -197,47 +181,39 @@ function(canary_code out)
   set(${out} "${code}  return r;\n}\n" PARENT_SCOPE)
 endfunction()
 
-# The checks must be able to fail, also when no file changed.
+function(run_canary_git folder)
+  run_tool(exit_code output "${git}" -C "${folder}"
+    -c user.name=sueve-gate -c user.email=gate@sueve.invalid ${ARGN})
+  if(NOT exit_code STREQUAL "0")
+    message(FATAL_ERROR "git ${ARGN} in the canary: exit code ${exit_code}\n${output}")
+  endif()
+endfunction()
+
+# The checks must be able to fail, also when no file changed. The canary is a
+# repository whose last commit adds a function with 40 branches.
 function(check_canary)
+  count_check()
+  set(folder "${GATE_WORK_DIR}/canary/pierzu")
+  file(REMOVE_RECURSE "${folder}")
+  file(WRITE "${folder}/canary.cpp" "int canary(int a) { return a; }\n")
+  run_canary_git("${folder}" init --quiet)
+  run_canary_git("${folder}" add canary.cpp)
+  run_canary_git("${folder}" commit --quiet -m base)
   canary_code(code)
-  file(WRITE "${GATE_WORK_DIR}/canary/pierzu/canary.cpp" "${code}")
-  run_pierzu("${GATE_WORK_DIR}/canary/pierzu" json)
+  file(WRITE "${folder}/canary.cpp" "${code}")
+  run_canary_git("${folder}" commit --quiet -a -m change)
+  run_pierzu("${folder}" json)
   has_warning("${json}" found)
   if(NOT found)
     report_check_failure(canary "pierzu accepts a function with 40 branches")
   endif()
-endfunction()
-
-function(run_git folder)
-  execute_process(COMMAND "${git}" -c user.name=sueve-gate -c user.email=gate@sueve.invalid ${ARGN}
-    WORKING_DIRECTORY "${folder}"
-    RESULT_VARIABLE exit_code OUTPUT_QUIET ERROR_VARIABLE errors)
-  if(NOT exit_code STREQUAL "0")
-    message(FATAL_ERROR "git ${ARGN} in the canary: exit code ${exit_code}\n${errors}")
-  endif()
-endfunction()
-
-function(check_comparison_canary)
-  count_check()
-  set(folder "${GATE_WORK_DIR}/canary/compare")
-  file(REMOVE_RECURSE "${folder}")
-  file(WRITE "${folder}/canary.cpp" "int canary(int a) { return a; }\n")
-  run_git("${folder}" init --quiet)
-  run_git("${folder}" add canary.cpp)
-  run_git("${folder}" commit --quiet -m base)
-  canary_code(code)
-  file(WRITE "${folder}/canary.cpp" "${code}")
-  run_git("${folder}" commit --quiet -a -m change)
-  run_comparison("${folder}" HEAD~1 exit_code json errors)
-  if(NOT exit_code STREQUAL "${COMPARE_WORSE}")
-    report_check_failure(canary "pierzu compares a function with 40 branches with exit code ${exit_code}, expected ${COMPARE_WORSE}\n${errors}")
-  endif()
+  pierzu_check("${folder}" exit_code json errors --changed-since HEAD~1)
+  expect_exit_code(canary "${exit_code}" "${COMPARE_WORSE}" "${errors}")
 endfunction()
 
 check_settings_canary()
 refuse_settings()
 check_canary()
-check_comparison_canary()
 run_pierzu("${GATE_ROOT}" json)
 check_all_files_were_read("${json}")
 check_score("${json}")
