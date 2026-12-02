@@ -209,6 +209,26 @@ bool is_group(const Token& token, char opening) {
   return token.kind == TokenKind::GROUP && token.text.starts_with(opening);
 }
 
+// As in "int value __attribute__((unused))".
+bool ends_with_an_extension(Tokens tokens) {
+  return tokens.size() >= 2 && is_group(tokens.back(), '(') &&
+         is_reserved(tokens[tokens.size() - 2]);
+}
+
+// Array bounds, attributes and extensions after the name.
+Tokens without_suffixes(Tokens tokens) {
+  while (!tokens.empty()) {
+    if (is_group(tokens.back(), '[')) {
+      tokens = tokens.first(tokens.size() - 1);
+    } else if (ends_with_an_extension(tokens)) {
+      tokens = tokens.first(tokens.size() - 2);
+    } else {
+      break;
+    }
+  }
+  return tokens;
+}
+
 // Attributes are also groups with [.
 bool is_part_of_a_type(const Token& token) {
   if (token.kind == TokenKind::WORD) {
@@ -255,10 +275,8 @@ std::string_view name_of_function(Tokens tokens) {
 
 std::string_view parameter_name(Tokens tokens) {
   const auto result = std::ranges::find(tokens, "->", &Token::text);
-  tokens = tokens.first(static_cast<std::size_t>(result - tokens.begin()));
-  while (!tokens.empty() && is_group(tokens.back(), '[')) {
-    tokens = tokens.first(tokens.size() - 1);
-  }
+  tokens = without_suffixes(
+      tokens.first(static_cast<std::size_t>(result - tokens.begin())));
   const std::string_view name = name_at_end(tokens);
   return name.empty() ? name_of_function(tokens) : name;
 }

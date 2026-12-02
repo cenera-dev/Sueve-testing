@@ -79,6 +79,16 @@ TEST(PropertyParametersTest, AttributesAreNoNames) {
   EXPECT_EQ(name_in("[[maybe_unused]] Vec3"), NOT_FOUND);
 }
 
+TEST(PropertyParametersTest, AnExtensionAfterTheNameIsNoName) {
+  EXPECT_EQ(name_in("int value __attribute__((unused))"), "value");
+  EXPECT_EQ(name_in("int value __attribute__((unused)) __attribute__((a))"),
+            "value");
+  EXPECT_EQ(name_in("int value __declspec(align(16))"), "value");
+  EXPECT_EQ(name_in("int __attribute__((unused))"), NOT_FOUND);
+  EXPECT_EQ(parameter_names("int a __attribute__((unused)), int b", 2),
+            (Names{"a", "b"}));
+}
+
 TEST(PropertyParametersTest, FunctionTypes) {
   EXPECT_EQ(name_in("std::function<void(int, A)> f"), "f");
   EXPECT_EQ(name_in("Vec3 (*f)(int, A)"), "f");
