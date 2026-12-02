@@ -2,7 +2,13 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <span>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
+
+#include "sueve/sueve_core_test_case.hpp"
 
 namespace sueve::detail {
 
@@ -145,6 +151,30 @@ static_assert(!is_selected("EcsSuite.*:", "MathSuite", "Vec3Add"));
 static_assert(is_selected("-EcsSuite.*:", "MathSuite", "Vec3Add"));
 static_assert(!is_selected("-EcsSuite.*:", "EcsSuite", "Remove"));
 
+bool is_plain(char character) {
+  return ('a' <= character && character <= 'z') ||
+         ('A' <= character && character <= 'Z') ||
+         ('0' <= character && character <= '9') || character == '_';
+}
+
+// A '-', '*' or ':' has a meaning in a filter, a '$' in a shell, and the
+// command line can have another encoding than the name. A '?' selects each.
+std::string filter_part(std::string_view name) {
+  std::string part;
+  for (const char character : name) {
+    part += is_plain(character) ? character : '?';
+  }
+  return part;
+}
+
+std::string pattern_of(const TestCase& test) {
+  return filter_part(test.suite) + '.' + filter_part(test.name);
+}
+
+bool is_same(const TestCase& first, const TestCase& second) {
+  return first.suite == second.suite && first.name == second.name;
+}
+
 }  // namespace
 
 bool is_valid_filter(std::string_view text) {
@@ -160,6 +190,30 @@ Filter::Filter(std::string_view text) {
 bool Filter::selects(std::string_view suite, std::string_view name) const {
   return is_selected(FilterParts{.positive = _positive, .negative = _negative},
                      FullName(suite, name));
+}
+
+// A '?' can also select other test cases. The negative part removes each of
+// them whose pattern does not also select the test case, once.
+std::string exact_filter(const TestCase& test,
+                         std::span<const TestCase> tests) {
+  const std::string positive = pattern_of(test);
+  const Filter selection(positive);
+  std::vector<std::string> excluded;
+  for (const TestCase& other : tests) {
+    if (is_same(other, test) || !selection.selects(other.suite, other.name)) {
+      continue;
+    }
+    std::string pattern = pattern_of(other);
+    if (!Filter(pattern).selects(test.suite, test.name) &&
+        std::ranges::find(excluded, pattern) == excluded.end()) {
+      excluded.push_back(std::move(pattern));
+    }
+  }
+  std::string filter = positive;
+  for (const std::string& pattern : excluded) {
+    filter.append(filter == positive ? "-" : ":").append(pattern);
+  }
+  return filter;
 }
 
 }  // namespace sueve::detail
