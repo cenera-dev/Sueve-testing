@@ -46,9 +46,11 @@ set_source_files_properties(test_core_config.cpp
 
 # libstdc++ casts a facet with dynamic_cast when it installs it, so the facet
 # needs RTTI also when sueve is built without it. The file has no sueve code.
-set_source_files_properties(test_core_comma_locale.cpp
-    TARGET_DIRECTORY sueve_tests
-    PROPERTIES COMPILE_OPTIONS "$<$<CXX_COMPILER_FRONTEND_VARIANT:GNU>:-frtti>")
+if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "GNU")
+    set_source_files_properties(test_core_comma_locale.cpp
+        TARGET_DIRECTORY sueve_tests
+        PROPERTIES COMPILE_OPTIONS -frtti)
+endif()
 
 if(SUEVE_EXCEPTIONS)
     sueve_add_tests(PRIVATE

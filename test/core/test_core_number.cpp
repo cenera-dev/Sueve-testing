@@ -288,6 +288,8 @@ TEST(NumberTest, PrintedDoublesConvertBack) {
 
 TEST(NumberTest, TheLocaleHasNoEffect) {
   const CommaLocale locale;
+  ASSERT_EQ(std::use_facet<std::numpunct<char>>(std::locale()).decimal_point(),
+            ',');
   expect_double("1.5", 1.5);
   expect_double("1234.5e-1", 123.45);
   expect_usual_refusals();
