@@ -300,7 +300,9 @@ It also gives one for `EQ` and `NE` of a function and `nullptr`. Use a function 
 ### Fast math
 
 sueve finds NaN by its bits, also when the compiler uses fast math.
-No automatic test of sueve uses fast math. Manual checks with MSVC and GCC found no wrong result. Fast math with Clang is not tested.
+No automatic test of sueve uses fast math. Manual checks of the NaN tests with MSVC and GCC found no wrong result. Fast math with Clang is not tested.
+
+Do not build sueve itself with fast math. In one review, a median of two samples of the largest `double` was infinite with MSVC `/fp:fast` and GCC `-ffast-math`. Nobody repeated this check.
 
 ### Failures in a nested run
 
@@ -319,6 +321,10 @@ A property does not report some fatal failures, but `NO_FATAL_FAILURE` counts th
 A test can call the run function of a property directly in `EXPECT_NO_FATAL_FAILURE`.
 That check can then fail, although the property passes. Let the runner call the property.
 
+## Properties
+
+See also [Properties](properties.md).
+
 ### Shrinking
 
 - Shrinking runs at most 1000 more cases for each failed property. A large case can stop shrinking before it is small.
@@ -328,6 +334,50 @@ That check can then fail, although the property passes. Let the runner call the 
   A generator loop that no choice can end does not end.
 - When the second run of the smallest case passes, sueve reports the failures of its first run with `The property is not deterministic.` The `Reproduce:` line can then give another result.
 - A body or a generator with side effects runs once for each case of shrinking.
+
+### Parameter names
+
+sueve finds the names of the parameters in their source text. Some texts give an incorrect name:
+
+- A `<`, `<=` or `<<` outside parentheses in a parameter removes all names. Then the names are `argument 1`, `argument 2` and so on.
+  Put the expression in parentheses: `std::array<bool, (1 << 1)> flags`.
+- A word with parentheses after the name becomes the name, for example `__attribute__((unused))` with GCC. Put such a word before the type.
+- In a parameter without a name, the last word of the type can become the name, for example `__int64` in `unsigned __int64`. Give each parameter a name.
+
+### Counterexample
+
+- A value with more than one line is not indented after its first line. The counterexample is then more difficult to read.
+- A crash shows no counterexample. The process ends before sueve prints it.
+- The `Reproduce:` line replaces each byte of a name that is not A to Z, a to z, 0 to 9 or `_` with `?`.
+  Such a filter can select other test cases too. Some shells, for example zsh, expand the `?`. Put quotes around the flag.
+
+### Skips and ASSUME
+
+- A `SKIP()` in the body of a property skips it after the first case. The generators of that case already ran.
+- `ASSUME` with a true condition outside a property does nothing. Only a false condition there is a failure.
+
+### Generators
+
+- The built-in generators make vectors and strings of 32 elements at most, and floating-point values from -2^20 to 2^20.
+  Write a generator of your own for larger values.
+- Vectors and optionals are empty at level 6 and deeper. One case has at most 10,000 of their elements, for all arguments together.
+- A recursive type ends only through a built-in `std::vector` or `std::optional`.
+  A generator of your own that calls itself through a different type must stop by itself. Otherwise, the generation does not end.
+- A `std::vector` with an allocator that is not the default one has no generator.
+- `std::array<T, 0>` has no generator when the default constructor of `T` is `explicit`.
+- A `std::array` parameter gives a `-Wmissing-braces` warning with GCC in a header of sueve. GCC turns this warning on only by name.
+- A type that the standard library forbids, for example `std::vector<const int>`, stops the compilation in the standard library.
+  The error does not come from sueve.
+- A generator of your own that is ambiguous or deleted stops the built-in generator of its type.
+
+### Source
+
+- `real()` divides its range into 2^53 steps. In a wide range, many values never come, for example small values in -1e300 to 1e300.
+- `real()` never gives -0.0. A generated zero is always +0.0.
+- `integer()` accepts integers of 8 to 64 bits. `bool`, character types and larger integers do not compile.
+- `real()` accepts only `float` and `double`. `long double` does not compile.
+- A seed gives the same values in each build that calculates with `double`. A build that calculates with the x87 unit can give other values.
+- With fast math and Clang, sueve can miss a bound of `real()` that is NaN or infinite.
 
 ## Value printing
 
