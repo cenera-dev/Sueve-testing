@@ -423,7 +423,7 @@ sueve finds the names of the parameters in their source text. Some texts give an
 | 1 | A failed test case, only a run-level failure, or only a regression with `--fail-on-regression`. Also only a failed gate with `--strict`, or only a results file that sueve cannot write after the run. A run without a failed test case can print no `FAILED` line |
 | 2 | An incorrect flag, variable or filter, a left argument, or a registration error. Also a results file that sueve cannot write before the run, or a baseline that sueve cannot use. Also a file of allowed skips that sueve cannot read, and an error in the `RunConfig` |
 | 3 | No test cases, no benchmarks with `--bench`, or with MSVC also `abort()` when the crash dialogs are off |
-| `N` of `--skip-exit-code` | One skipped test case or all skipped. Also a test case that calls `exit(N)` |
+| `N` of `--skip-exit-code` | One or more skipped test cases and no failure, also when all are skipped. Also a test case that calls `exit(N)` |
 
 - `--help` and `--list-tests` can return 0 after a failure before `main()`.
 - `--list-tests` still returns 2 for a registration error and 3 for no test cases.
@@ -482,7 +482,7 @@ sueve finds the names of the parameters in their source text. Some texts give an
 - The summary counts the results of all repeats. A test case that fails in two repeats counts two times.
 - A benchmark result and a regression print no block. A regression with `--fail-on-regression` shows only in the exit code.
 - A failure that the output sink causes while the summary prints comes after the summary.
-  It changes the exit code 0 to 1, but the summary and the results file still show 0.
+  It changes the exit code 0, or the skip exit code, to 1, but the summary and the results file still show the old code.
 - A line end `\r\n` becomes `\n`. A line that is not UTF-8 is cut at the byte limit.
 - The `repro:` line has no `--bench` and no `--repeat`. Add them when the failure needs them.
 - With more than ten blocks and more than ten gate reasons, two lines start with `... and`. The first counts blocks, the second counts gate reasons.
@@ -561,7 +561,7 @@ See also [Benchmarks](benchmarks.md).
   There is no error. Use an absolute path.
 - When the first write cannot open the file, and for an empty path or a null file system, an old file stays.
   When only a part of the first write succeeds, the file can be empty or damaged.
-- A file system can report a failure in the second write. The exit code 0 then becomes 1, but the file has the code 0.
+- A file system can report a failure in the second write. The exit code 0, or the skip exit code, then becomes 1, but the file has the old code.
 - A file system must not call `run_all()`.
 - An error message has the bytes of the path. On Windows, a path that is not ASCII can give text that is not UTF-8.
 - A test case that calls `std::exit()` ends the process. The file then stays `incomplete`.

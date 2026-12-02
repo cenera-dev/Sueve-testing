@@ -259,7 +259,7 @@ The summary of a gate that passed ends with `, gate PASSED`. A gate that failed 
 ## Strict mode
 
 A run without a failure can still prove nothing. With `--strict`, the run has a strict gate.
-The gate fails for each of these reasons, and a failed gate changes the exit code 0 to 1:
+The gate fails for each of these reasons, and a failed gate changes the exit code 0, or the skip exit code, to 1:
 
 | Reason | When |
 | --- | --- |
