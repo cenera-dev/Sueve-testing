@@ -286,17 +286,21 @@ bool check_compares(Float a, Float b) {
   });
 }
 
-// An ordered comparison with NaN raises FE_INVALID, also without fast math, so
-// the flag shows a lost NaN test. Clang can use a comparison that raises
-// nothing.
+constexpr float FLOAT_SIGNALING_NAN =
+    std::numeric_limits<float>::signaling_NaN();
+constexpr double DOUBLE_SIGNALING_NAN =
+    std::numeric_limits<double>::signaling_NaN();
+
+// Each comparison instruction raises FE_INVALID for a signaling NaN, so the
+// flag shows a lost NaN test. For a quiet NaN, Clang uses a comparison that
+// raises nothing.
 TEST(UnitCompareNan, TheBitTestComesBeforeTheOperator) {
-  const volatile float nan = FLOAT_NAN;
-  if (raises_invalid([&] { return nan < 1.0F; })) {
-    EXPECT_FALSE(check_compares(FLOAT_NAN, 1.0F));
-    EXPECT_FALSE(check_compares(1.0F, FLOAT_NAN));
-    EXPECT_FALSE(check_compares(DOUBLE_NAN, 1.0));
-    EXPECT_FALSE(check_compares(1.0, DOUBLE_NAN));
-  }
+  const volatile float nan = FLOAT_SIGNALING_NAN;
+  ASSERT_TRUE(raises_invalid([&] { return nan < 1.0F; }));
+  EXPECT_FALSE(check_compares(FLOAT_SIGNALING_NAN, 1.0F));
+  EXPECT_FALSE(check_compares(1.0F, FLOAT_SIGNALING_NAN));
+  EXPECT_FALSE(check_compares(DOUBLE_SIGNALING_NAN, 1.0));
+  EXPECT_FALSE(check_compares(1.0, DOUBLE_SIGNALING_NAN));
 }
 
 struct AlwaysEqual {
