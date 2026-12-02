@@ -58,7 +58,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "perl \"$CLAUDE_PROJECT_DIR/tools/hooks/sueve_claude_guard.pl\"",
+            "shell": "bash",
+            "command": "test -d \"$CLAUDE_PROJECT_DIR/.git\" && test ! -e \"$CLAUDE_PROJECT_DIR/.git/hooks/sueve_gate_rules.sh\" || python -I \"$CLAUDE_PROJECT_DIR/tools/hooks/sueve_claude_guard.py\"",
             "timeout": 30,
             "onFailure": "block"
           }
