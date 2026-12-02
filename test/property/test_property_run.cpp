@@ -457,7 +457,7 @@ std::string message_of(const TestResult& result) {
 
 std::string flag_value(const std::string& message, const std::string& flag) {
   const std::size_t start = message.find(flag) + flag.size();
-  return message.substr(start, message.find_first_of(" \n", start) - start);
+  return message.substr(start, message.find_first_of("\" \n", start) - start);
 }
 
 void fail_for_large(std::uint64_t value) {

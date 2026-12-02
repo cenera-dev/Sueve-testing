@@ -18,6 +18,7 @@
 #include "property/sueve_property_shrink.hpp"
 #include "sueve/sueve_core_context.hpp"
 #include "sueve/sueve_core_events.hpp"
+#include "sueve/sueve_core_registry.hpp"
 #include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_core_test_case.hpp"
 #include "sueve/sueve_property_property.hpp"
@@ -154,7 +155,8 @@ class PropertyRun {
            .text = std::move(failed.argument_texts[index])});
     }
     failed.failures.front().message +=
-        '\n' + falsified_message(_property, _result, _settings.property_cases);
+        '\n' + falsified_message(_property, registered_tests(), _result,
+                                 _settings.property_cases);
     attach_property_result(_result);
     record_failures(failed.failures);
   }

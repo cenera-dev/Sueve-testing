@@ -1,9 +1,11 @@
 #include "property/sueve_property_message.hpp"
 
 #include <cstddef>
+#include <span>
 #include <string>
 #include <string_view>
 
+#include "core/sueve_core_filter.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_run_config.hpp"
 #include "sueve/sueve_core_test_case.hpp"
@@ -34,11 +36,44 @@ std::string filter_part(std::string_view name) {
   return part;
 }
 
+std::string pattern_of(const TestCase& test) {
+  return filter_part(test.suite) + '.' + filter_part(test.name);
+}
+
+bool is_same(const TestCase& first, const TestCase& second) {
+  return first.suite == second.suite && first.name == second.name;
+}
+
+// A '?' can also select other test cases. The negative part removes each of
+// them whose pattern does not also select the property.
+std::string exact_filter(const TestCase& property,
+                         std::span<const TestCase> tests) {
+  const std::string positive = pattern_of(property);
+  const Filter selection(positive);
+  std::string negative;
+  for (const TestCase& test : tests) {
+    const std::string pattern = pattern_of(test);
+    if (!is_same(test, property) && selection.selects(test.suite, test.name) &&
+        !Filter(pattern).selects(property.suite, property.name)) {
+      negative.append(negative.empty() ? "-" : ":").append(pattern);
+    }
+  }
+  return positive + negative;
+}
+
+// Double quotes keep a '?' from bash, zsh, PowerShell and cmd. They are not
+// necessary for the other characters of a filter.
+std::string filter_flag(const TestCase& property,
+                        std::span<const TestCase> tests) {
+  const std::string flag = "--filter=" + exact_filter(property, tests);
+  return flag.find('?') == std::string::npos ? flag : '"' + flag + '"';
+}
+
 std::string reproduce_flags(const TestCase& property,
+                            std::span<const TestCase> tests,
                             const PropertyResult& result, int property_cases) {
-  std::string flags = "--filter=" + filter_part(property.suite) + '.' +
-                      filter_part(property.name) +
-                      " --seed=" + std::to_string(result.seed);
+  std::string flags =
+      filter_flag(property, tests) + " --seed=" + std::to_string(result.seed);
   if (property_cases != RunConfig{}.property_cases) {
     flags += " --property-cases=" + std::to_string(property_cases);
   }
@@ -62,6 +97,7 @@ std::string indented(std::string_view value) {
 }  // namespace
 
 std::string falsified_message(const TestCase& property,
+                              std::span<const TestCase> tests,
                               const PropertyResult& result,
                               int property_cases) {
   std::string text = "Property falsified after " +
@@ -71,8 +107,8 @@ std::string falsified_message(const TestCase& property,
     text.append("  ").append(argument.name).append(" = ");
     text.append(indented(argument.text)).append("\n");
   }
-  return text +
-         "Reproduce: " + reproduce_flags(property, result, property_cases);
+  return text + "Reproduce: " +
+         reproduce_flags(property, tests, result, property_cases);
 }
 
 }  // namespace sueve::detail

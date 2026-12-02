@@ -27,6 +27,7 @@ function(check_flags_of_block name block)
   expect_exit_code(${name} "${exit_code}" 1 "${output}")
   expect_contains(${name} "${output}" "${block}")
   expect_contains(${name} "${output}" "\n 1 FAILED TEST\n")
+  expect_contains(${name} "${output}" "Running 1 test from 1 test suite.\n")
 endfunction()
 
 # The flags of each failure must give its complete block again.
@@ -61,5 +62,5 @@ check_process(reproduce_line_has_no_seed_of_zero PROBE sueve_process_property EX
   CONTAINS "\nReproduce: --filter=ProcessFails.StaysSmall --seed=1\n" LACKS "--seed=0"
   ARGUMENTS --filter=ProcessFails.StaysSmall --repeat=2 --seed=18446744073709551615)
 check_process(reproduce_line_of_other_characters PROBE sueve_process_property EXIT 1
-  CONTAINS "\nReproduce: --filter=ProcessFails.Gr????e --seed=5\n"
+  CONTAINS "\nReproduce: \"--filter=ProcessFails.Gr????e-ProcessFails.GrABCDe\" --seed=5\n"
   ARGUMENTS --filter=ProcessFails.Gr* --seed=5)

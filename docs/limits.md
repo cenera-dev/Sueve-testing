@@ -352,7 +352,8 @@ sueve finds the names of the parameters in their source text. Some texts give an
 
 - A crash shows no counterexample. The process ends before sueve prints it.
 - In the `Reproduce:` line, `?` replaces each byte of a name that is not A to Z, a to z, 0 to 9 or `_`.
-  Such a filter can select other test cases too. Some shells, for example zsh, expand the `?`. Put quotes around the flag.
+  A negative part removes the other test cases that the `?` also selects. sueve cannot remove a test case whose name gives the same pattern.
+  For example, the filter of `Café.Moves` also selects `Cafè.Moves`.
 
 ### Skips and ASSUME
 

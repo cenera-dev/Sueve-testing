@@ -304,8 +304,17 @@ my_tests --filter=Health.StaysBelowTheLimit --seed=7
 When the run has another number of cases, the line also has `--property-cases=N`.
 
 - Each character of a name that is not a letter A to Z or a to z, a digit or `_` becomes `?`. A UTF-8 character gives one `?` for each byte.
-- A `?` matches any character, so the line can also select other test cases.
-- Some shells, for example zsh, expand a `?`. Put quotes around the flag: `'--filter=Caf??.Moves'`.
+  The command line of Windows can have another encoding than the name. The `?` matches each encoding.
+- A `?` matches any character. A negative part removes each other test case that the `?` also selects.
+- A flag with a `?` has double quotes. Then bash, zsh, PowerShell and cmd do not expand the `?`.
+
+For the property `Café.Moves` and a test case `CafXY.Moves`, the line is:
+
+```text
+Reproduce: "--filter=Caf??.Moves-CafXY.Moves" --seed=7
+```
+
+Two names with the same pattern, for example `Café` and `Cafè`, both match. See [Limits](limits.md#counterexample).
 
 ### Your generators and shrinking
 
