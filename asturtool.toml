@@ -50,7 +50,7 @@ install.linux = "Install Python 3.11 or later as the command python"
 name = "Pierzu"
 platforms = ["windows"]
 check = ["pierzu", "--version"]
-version = ">=0.1"
+version = ">=0.2"
 install.windows = "Clone https://github.com/cenera-dev/pierzu-analyzer and run: cargo install --path crates/pierzu-cli"
 
 [build]

@@ -113,7 +113,7 @@ flowchart LR
 | `clang-format` | The format of each C++ file that differs from the base, without `clang-format off` |
 | `clang-tidy` | No warning in these files. A header needs a `.cpp` file that includes it. This check runs beside the next four checks |
 | `test_count`, `smoke`, `process`, `compile` | The check scripts below |
-| `pierzu` | A score of 90 or more, no warning that the base does not have, no `.pierzu`, and a `pierzu.toml` with only the `SUEVE_API` line |
+| `pierzu` | A score of 90 or more, and no finding that the change makes new or worse (`pierzu check --changed-since`). No `.pierzu`, and a `pierzu.toml` with only the `SUEVE_API` line. Exit code 3 of Pierzu is the failure `pierzu_human`: the change needs Human review |
 
 The base is the newest commit of `main` that your branch has. Rebase before you merge, and run the gate again.
 
@@ -140,9 +140,7 @@ Other limits of the gate:
 - clang-tidy checks a changed header through one source. It does not check the macros and templates that this source does not use.
 - The complete `clang-tidy` check has a limit of 30 minutes. A change of many test files can need more in the full mode.
 - Pierzu does not measure the files in `test/`. A complex test function gives no warning and does not change the score.
-- A Pierzu warning of the base that gets a worse value is not new. Only the score can stop it.
-- When the base has a Pierzu warning, a test of the same file can hide a new one.
-- When the base has a Pierzu clone warning, each change can fail.
+- For the limits of the comparison, read the section "Checking a change" of `docs/known-limits.md` in the Pierzu repository.
 - git does not show ignored files and files that are marked as unchanged. The gate checks them, but the note does not count them.
 - The option `OneLineFormatOffRegex` in `.clang-format` can hide lines from the format check.
 - clang-tidy checks a source with the compile definitions of one of its targets.
@@ -230,7 +228,7 @@ bash tools/hooks/sueve_claude_guard_test.sh
 ### Work with the hooks
 
 1. Commit on a work branch. The fast gate runs. Give the command a long timeout.
-   When all staged files are Markdown files, only the name check runs. Run `pierzu check .` yourself.
+   When all staged files are Markdown files, only the name check runs. Run `pierzu check . --changed-since main` yourself.
 2. Rebase onto `main`. A rebase, a cherry-pick and a revert do not run the gate.
 3. Run the full gate in the worktree of the branch. Read the line `record:`.
 4. Run `git merge --ff-only` in the main worktree. When the hook refuses it, no file changes.

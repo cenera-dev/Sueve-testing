@@ -96,8 +96,7 @@ cmake --build --preset release   # build Release
 1. Implement one small change with one purpose.
 2. Classify the change: **Low**, **Medium**, **High** or **Human review**.
 3. Before each commit that changes code, tests, tools or CMake, run the fast gate: `cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -DMODE=fast -P tools/sueve_gate.cmake`.
-   For a commit that changes only documentation, run the name check and `pierzu check .`.
-   Do not use Pierzu suppressions yet: the rule names will change.
+   For a commit that changes only documentation, run the name check and `pierzu check . --changed-since main`. Pierzu's exit code 3 means a change for a person (a new `pierzu-ignore`, a switched-off lint, a skipped or removed test, a changed `pierzu.toml`): treat it as Human review. Do not add `pierzu-ignore` comments.
 4. Commit on your `work/` branch. Use one line: `[TAG] Description`, for example `[CORE] Add test registry`.
    Tags: `[CORE]`, `[UNIT]`, `[HOST]`, `[MAIN]`, `[BENCH]`, `[PROPERTY]`, `[CHAOS]`, `[REPORT]`, `[BUILD]`, `[TOOLS]`, `[DOCS]`, `[TEST]`. For a change across modules, use the main module's tag or split the change.
 5. Do the review steps for the level (table below). Commit each fix as steps 3 and 4 say.
