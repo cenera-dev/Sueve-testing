@@ -3,6 +3,9 @@
 #   cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -P tools/<script>
 
 set(TEST_TIMEOUT_SECONDS 300)
+# Other programs share the memory of the machine. Each build job and each
+# clang-tidy process needs much memory, and too little memory resets the machine.
+set(PARALLEL_JOBS 2)
 
 # The environment of the user must not change the result of a check.
 foreach(variable IN ITEMS SUEVE_FILTER SUEVE_SEED SUEVE_COLOR NO_COLOR)
@@ -14,7 +17,7 @@ set_property(GLOBAL PROPERTY SUEVE_CHECK_FAILURE_COUNT 0)
 
 function(build_sueve out_exit_code out_output)
   execute_process(
-    COMMAND "${CMAKE_COMMAND}" --build "${sueve_build_dir}" --config ${CONFIG} --parallel ${ARGN}
+    COMMAND "${CMAKE_COMMAND}" --build "${sueve_build_dir}" --config ${CONFIG} --parallel ${PARALLEL_JOBS} ${ARGN}
     RESULT_VARIABLE exit_code OUTPUT_VARIABLE output ERROR_VARIABLE output)
   set(${out_exit_code} "${exit_code}" PARENT_SCOPE)
   set(${out_output} "${output}" PARENT_SCOPE)

@@ -157,6 +157,17 @@ You can also pass `-DCONFIG=Release`. The other variants are not part of the gat
 
 Do not change a file while the gate runs. The check `tree` finds the change and fails.
 
+### Parallel jobs
+
+The gate and the check scripts use 2 parallel jobs. `PARALLEL_JOBS` in `tools/sueve_check_support.cmake` sets this value.
+Other programs use the same memory of the machine. Each build job and each clang-tidy process needs much memory.
+When there is not sufficient memory, the machine can stop.
+
+- Each build gives the value to `cmake --build --parallel`. MSBuild then starts 2 processes.
+- clang-tidy checks 2 files at the same time.
+- clang-tidy runs beside the check scripts. Thus 2 build jobs and 2 clang-tidy processes can run at the same time.
+- The environment variable `CMAKE_BUILD_PARALLEL_LEVEL` does not change the value.
+
 ## Hooks
 
 The hooks run the gate without a decision of the person or the agent that makes the change.
