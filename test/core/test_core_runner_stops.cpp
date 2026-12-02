@@ -198,6 +198,7 @@ struct RunsBeforeMain {
   ListRuns lists;
   FailingSinkRuns failing_sink;
   Run normal_after_static_failure;
+  bool complete = false;
 };
 
 // The test executable is a run, so a run in a test case is nested. Only a run
@@ -211,20 +212,14 @@ RunsBeforeMain make_runs_before_main() {
       .lists = run_lists_after_static_failure(),
       .failing_sink = run_after_failing_sink(),
       .normal_after_static_failure =
-          run_after_static_failure(passing_test(), RunConfig{})};
+          run_after_static_failure(passing_test(), RunConfig{}),
+      .complete = true};
 }
 
-const RunsBeforeMain& runs_before_main() {
-  static const RunsBeforeMain RUNS = make_runs_before_main();
-  return RUNS;
-}
-
-bool run_before_main() {
-  runs_before_main();
-  return true;
-}
-
-const bool RAN_BEFORE_MAIN = sueve_test::value_before_main(run_before_main);
+// After an exception, the tests see a default object. A test case must not
+// make the runs again: there, they would be nested.
+const RunsBeforeMain RUNS_BEFORE_MAIN =
+    sueve_test::value_before_main(make_runs_before_main);
 
 Lines passing_run_events() {
   return {"run_start 1",         "iteration_start 1",
@@ -242,7 +237,7 @@ Lines run_events_with_earlier_failure(const std::string& message) {
 }
 
 TEST(RunnerStopsTest, TheRunsBeforeMainEndWithoutAnException) {
-  EXPECT_TRUE(RAN_BEFORE_MAIN);
+  EXPECT_TRUE(RUNS_BEFORE_MAIN.complete);
 }
 
 TEST(RunnerStopsTest, AnInvalidFilterIsAUsageError) {
@@ -397,7 +392,7 @@ TEST(RunnerStopsTest, AListWithoutAMatchWritesNothing) {
 
 TEST(RunnerStopsTest, AStaticFailureComesBeforeTheMessageOfEachStop) {
   const std::string failure = "run_level_failure before the run";
-  const StopRuns& runs = runs_before_main().after_static_failure;
+  const StopRuns& runs = RUNS_BEFORE_MAIN.after_static_failure;
   EXPECT_EQ(runs.invalid_filter.events, (Lines{failure, INVALID_FILTER_EVENT}));
   EXPECT_EQ(runs.registration_errors.events, (Lines{failure, DUPLICATE_EVENT}));
   EXPECT_EQ(runs.no_tests.events, (Lines{failure, NO_TESTS_EVENT}));
@@ -405,7 +400,7 @@ TEST(RunnerStopsTest, AStaticFailureComesBeforeTheMessageOfEachStop) {
 }
 
 TEST(RunnerStopsTest, AStaticFailureChangesOnlyTheExitCodeOfNoMatch) {
-  const StopRuns& runs = runs_before_main().after_static_failure;
+  const StopRuns& runs = RUNS_BEFORE_MAIN.after_static_failure;
   EXPECT_EQ(runs.invalid_filter.exit_code, 2);
   EXPECT_EQ(runs.registration_errors.exit_code, 2);
   EXPECT_EQ(runs.no_tests.exit_code, 3);
@@ -413,13 +408,13 @@ TEST(RunnerStopsTest, AStaticFailureChangesOnlyTheExitCodeOfNoMatch) {
 }
 
 TEST(RunnerStopsTest, AStaticFailureComesAfterRunStartAndFailsTheRun) {
-  const Run& result = runs_before_main().normal_after_static_failure;
+  const Run& result = RUNS_BEFORE_MAIN.normal_after_static_failure;
   EXPECT_EQ(result.exit_code, 1);
   EXPECT_EQ(result.events, run_events_with_earlier_failure("before the run"));
 }
 
 TEST(RunnerStopsTest, AListSendsNoStaticFailure) {
-  const ListRuns& runs = runs_before_main().lists;
+  const ListRuns& runs = RUNS_BEFORE_MAIN.lists;
   EXPECT_EQ(runs.stops.invalid_filter.events, Lines{INVALID_FILTER_EVENT});
   EXPECT_EQ(runs.stops.registration_errors.events, Lines{DUPLICATE_EVENT});
   EXPECT_EQ(runs.stops.no_tests.events, Lines{NO_TESTS_EVENT});
@@ -428,7 +423,7 @@ TEST(RunnerStopsTest, AListSendsNoStaticFailure) {
 }
 
 TEST(RunnerStopsTest, AStaticFailureDoesNotChangeTheExitCodesOfAList) {
-  const ListRuns& runs = runs_before_main().lists;
+  const ListRuns& runs = RUNS_BEFORE_MAIN.lists;
   EXPECT_EQ(runs.stops.invalid_filter.exit_code, 2);
   EXPECT_EQ(runs.stops.registration_errors.exit_code, 2);
   EXPECT_EQ(runs.stops.no_tests.exit_code, 3);
@@ -437,14 +432,14 @@ TEST(RunnerStopsTest, AStaticFailureDoesNotChangeTheExitCodesOfAList) {
 }
 
 TEST(RunnerStopsTest, AListWritesTheNamesAlsoWithAStaticFailure) {
-  const ListRuns& runs = runs_before_main().lists;
+  const ListRuns& runs = RUNS_BEFORE_MAIN.lists;
   EXPECT_EQ(runs.stops.no_match.output, "");
   EXPECT_EQ(runs.list.output, "A.1\n");
 }
 
 TEST(RunnerStopsTest, AListKeepsTheStaticFailureForTheNextRun) {
-  EXPECT_EQ(runs_before_main().lists.next.exit_code, 1);
-  EXPECT_EQ(runs_before_main().lists.next.events,
+  EXPECT_EQ(RUNS_BEFORE_MAIN.lists.next.exit_code, 1);
+  EXPECT_EQ(RUNS_BEFORE_MAIN.lists.next.events,
             run_events_with_earlier_failure("before the list"));
 }
 
@@ -511,7 +506,7 @@ TEST(RunnerStopsTest, AReporterFailureFollowsTheErrorThatCausesIt) {
 }
 
 TEST(RunnerStopsTest, AReporterFailureDoesNotGoToTheNextRun) {
-  const StopRuns& next = runs_before_main().after_failing_reporter;
+  const StopRuns& next = RUNS_BEFORE_MAIN.after_failing_reporter;
   EXPECT_EQ(next.invalid_filter.events, passing_run_events());
   EXPECT_EQ(next.registration_errors.events, passing_run_events());
   EXPECT_EQ(next.no_tests.events, passing_run_events());
@@ -519,16 +514,16 @@ TEST(RunnerStopsTest, AReporterFailureDoesNotGoToTheNextRun) {
 }
 
 TEST(RunnerStopsTest, AReporterFailureOfAListDoesNotGoToTheNextRun) {
-  const StopRuns& next = runs_before_main().after_listing_with_failing_reporter;
+  const StopRuns& next = RUNS_BEFORE_MAIN.after_listing_with_failing_reporter;
   EXPECT_EQ(next.invalid_filter.events, passing_run_events());
   EXPECT_EQ(next.registration_errors.events, passing_run_events());
   EXPECT_EQ(next.no_tests.events, passing_run_events());
 }
 
 TEST(RunnerStopsTest, AListFailureThatIsNotNestedGoesToTheNextRun) {
-  EXPECT_EQ(runs_before_main().failing_sink.list_exit_code, 0);
-  EXPECT_EQ(runs_before_main().failing_sink.next.exit_code, 1);
-  EXPECT_EQ(runs_before_main().failing_sink.next.events,
+  EXPECT_EQ(RUNS_BEFORE_MAIN.failing_sink.list_exit_code, 0);
+  EXPECT_EQ(RUNS_BEFORE_MAIN.failing_sink.next.exit_code, 1);
+  EXPECT_EQ(RUNS_BEFORE_MAIN.failing_sink.next.events,
             run_events_with_earlier_failure("in the sink"));
 }
 
