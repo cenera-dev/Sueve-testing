@@ -78,7 +78,8 @@ auto keep_early_failures(Step step) {
 #ifdef SUEVE_HAS_EXCEPTIONS
 
 // Without memory for the report, the process ends as it does for an exception
-// from a static initializer: the run fails, not silently.
+// from a static initializer: the run fails, not silently. noexcept alone would
+// end it too; the explicit end shows clang-tidy that no exception escapes.
 inline void report_exception_before_main() noexcept {
   try {
     sueve::report_failure({}, false, "exception before main()");
