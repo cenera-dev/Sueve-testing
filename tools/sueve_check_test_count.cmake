@@ -64,6 +64,21 @@ function(check_tests_of target)
   endif()
 endfunction()
 
+# The run of the gate: a test case without a check, a skip or no match fails
+# it. The agent reporter keeps the output of a failure short.
+set(PASSED_STRICT_SUMMARY
+  "\nsueve: [1-9][0-9]* passed, 0 failed, 0 skipped, exit 0, gate PASSED\n$")
+
+function(check_strict_run_of target)
+  count_check()
+  run_test_executable(${target} exit_code output --reporter=agent --strict)
+  expect_exit_code(${target}_strict "${exit_code}" 0 "${output}")
+  if(NOT "\n${output}" MATCHES "${PASSED_STRICT_SUMMARY}")
+    report_check_failure(${target}_strict
+      "the last line is not a passed strict run:\n${output}")
+  endif()
+endfunction()
+
 function(find_files name folder out)
   list(TRANSFORM ARGN PREPEND "${folder}/" OUTPUT_VARIABLE patterns)
   file(GLOB_RECURSE files ${patterns})
@@ -158,4 +173,6 @@ check_platform_sources()
 check_all_test_files_are_listed()
 check_tests_of(sueve_tests)
 check_tests_of(sueve_public_tests)
+check_strict_run_of(sueve_tests)
+check_strict_run_of(sueve_public_tests)
 finish_checks(sueve_check_test_count)

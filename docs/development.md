@@ -296,7 +296,7 @@ cmake -P tools/sueve_check_names.cmake
 | `sueve_check_smoke.cmake` | The console output, except line ends, folders and durations |
 | `sueve_check_process.cmake` | Exit codes, flags and environment variables |
 | `sueve_check_compile.cmake` | Code that must not compile or link |
-| `sueve_check_test_count.cmake` | Each test case of the two test executables runs and passes. CMake lists each source file |
+| `sueve_check_test_count.cmake` | Each test case of the two test executables runs and passes. Both executables also pass with `--reporter=agent --strict`. CMake lists each source file |
 | `sueve_check_names.cmake` | File names and header guards |
 
 ```mermaid
