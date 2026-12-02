@@ -66,8 +66,8 @@ bool refuses_run_without_registry() {
     return false;
   }
   std::fputs(
-      "error: sueve destroyed the list of test cases before this run. No test "
-      "cases ran.\n",
+      "sueve: error: sueve destroyed the list of test cases before this run. "
+      "No test cases ran.\n",
       stderr);
   return true;
 }

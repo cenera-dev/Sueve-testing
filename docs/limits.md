@@ -499,8 +499,9 @@ No summary and no gate follow, and the results file stays `incomplete`.
   When the program starts one more run, that run reports such a failure as a run-level failure.
 - Do not call `run_all()` from an exit function that you register before the static objects of sueve exist.
   sueve destroys its objects first. When the list of test cases is destroyed, the run returns exit code 2 and runs nothing.
-  It writes `error: sueve destroyed the list of test cases before this run. No test cases ran.` to the standard error stream.
+  It writes `sueve: error: sueve destroyed the list of test cases before this run. No test cases ran.` to the standard error stream.
   The process does not get this exit code. To give it, call `std::_Exit()` with the result of `run_all()`.
+  The shared library on Windows destroys its objects after the exit functions of the program. There, such a run finds its test cases.
   sueve does not find the other destroyed objects, for example the default host and the configuration of `init()`. A run that uses them can crash.
 - sueve never frees some memory: the names of the files of failures and skips, the records of `NDEBUG`, and its contexts.
   A static object can then use them in its destructor. A leak check at the exit, for example `_CrtDumpMemoryLeaks()`, lists these blocks.

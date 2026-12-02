@@ -35,7 +35,7 @@ check_process(exit_run_without_ndebug PROBE sueve_process_exit_run EXIT 0
 check_process(exit_run_with_an_earlier_failure PROBE sueve_process_exit_run EXIT 0
   CONTAINS "error: reported after the run\n")
 check_process(early_exit_run PROBE sueve_process_early_exit_run EXIT 2
-  CONTAINS "[  PASSED  ] 1 test.\nerror: sueve destroyed the list of test cases before this run. No test cases ran.\n"
+  CONTAINS "[  PASSED  ] 1 test.\nsueve: error: sueve destroyed the list of test cases before this run. No test cases ran.\n"
   LACKS "No tests registered")
 
 check_process(leftover_argument PROBE sueve_process_passing EXIT 2
