@@ -25,8 +25,11 @@ using Lines = std::vector<std::string>;
 class TestedRun {
  public:
   static Lines events_of(const std::function<void()>& body) {
-    const std::array tests{
-        sueve::TestCase{.suite = "A", .name = "1", .run = [] { (*_body)(); }}};
+    const std::array tests{sueve::TestCase{.suite = "A",
+                                           .name = "1",
+                                           .location = {},
+                                           .run = [] { (*_body)(); },
+                                           .suite_hooks = {}}};
     FakeHost host;
     EventRecorder recorder;
     const std::array<sueve::Reporter*, 1> reporters{&recorder};

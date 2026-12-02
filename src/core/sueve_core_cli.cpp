@@ -342,7 +342,7 @@ struct Argument {
 Argument split_argument(std::string_view text) {
   const std::size_t separator = text.find(VALUE_SEPARATOR);
   if (separator == std::string_view::npos) {
-    return {.name = text};
+    return {.name = text, .value = {}};
   }
   return {.name = text.substr(0, separator),
           .value = text.substr(separator + 1),

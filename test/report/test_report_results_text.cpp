@@ -104,8 +104,9 @@ std::string text_of(const Expected& expected) {
 }
 
 std::string text_of_results(std::vector<StoredResult> results) {
-  return results_text(
-      RunResults{.iterations = {{.number = 1, .results = std::move(results)}}});
+  RunResults run;
+  run.iterations.push_back({.number = 1, .results = std::move(results)});
+  return results_text(run);
 }
 
 std::string text_of_results(const std::vector<TestResult>& results) {
@@ -125,7 +126,35 @@ void expect_result(const TestResult& result, std::string_view expected) {
 }
 
 TestCase case_of(Kind kind) {
-  return {.kind = kind, .suite = "S", .name = "N"};
+  return {.kind = kind,
+          .suite = "S",
+          .name = "N",
+          .location = {},
+          .suite_hooks = {}};
+}
+
+TestResult result_of(const TestCase& test_case) {
+  TestResult result;
+  result.test_case = &test_case;
+  return result;
+}
+
+TestResult with_status(TestStatus status) {
+  TestResult result;
+  result.status = status;
+  return result;
+}
+
+TestResult with_bench(BenchResult bench) {
+  TestResult result;
+  result.bench = std::move(bench);
+  return result;
+}
+
+TestResult with_property(PropertyResult property) {
+  TestResult result;
+  result.property = std::move(property);
+  return result;
 }
 
 void expect_unit_result(TestResult result,
@@ -161,9 +190,10 @@ void expect_payload(const NamedKind& kind, TestResult result,
 void expect_baseline(BenchVerdict verdict, std::string_view baseline) {
   expect_payload(
       BENCH,
-      {.bench =
-           BenchResult{
-               .baseline_median_ns = 11, .change = 0.125, .verdict = verdict}},
+      with_bench({.samples_ns = {},
+                  .baseline_median_ns = 11,
+                  .change = 0.125,
+                  .verdict = verdict}),
       joined({"{'iterations':0,'median_ns':0,'low_ns':0,'high_ns':0,",
               "'min_ns':0,'max_ns':0,'samples_ns':[],'baseline':", baseline,
               "}"}));
@@ -171,8 +201,9 @@ void expect_baseline(BenchVerdict verdict, std::string_view baseline) {
 
 void expect_environment(const BuildEnvironment& environment,
                         std::string_view expected) {
-  EXPECT_EQ(results_text(RunResults{.environment = environment}),
-            text_of({.environment = expected}));
+  RunResults results;
+  results.environment = environment;
+  EXPECT_EQ(results_text(results), text_of({.environment = expected}));
 }
 
 std::string json_string(std::string_view text) {
@@ -191,8 +222,9 @@ TEST(ResultsTextTest, EmptyRunHasEachFieldInOrder) {
 }
 
 TEST(ResultsTextTest, RunHasItsExitCode) {
-  EXPECT_EQ(results_text(RunResults{.exit_code = 3}),
-            text_of({.exit_code = "'exit_code':3,"}));
+  RunResults results;
+  results.exit_code = 3;
+  EXPECT_EQ(results_text(results), text_of({.exit_code = "'exit_code':3,"}));
 }
 
 TEST(ResultsTextTest, EnvironmentHasItsValues) {
@@ -210,10 +242,11 @@ TEST(ResultsTextTest, EnvironmentHasItsValues) {
 }
 
 TEST(ResultsTextTest, RunHasItsSettings) {
-  const RunResults results{.run = {.filter = "A.*-\"B\"",
-                                   .repeat = 7,
-                                   .shuffle = true,
-                                   .seed = LARGEST_UNSIGNED}};
+  RunResults results;
+  results.run = {.filter = "A.*-\"B\"",
+                 .repeat = 7,
+                 .shuffle = true,
+                 .seed = LARGEST_UNSIGNED};
   EXPECT_EQ(
       results_text(results),
       text_of({.run = "'run':{'filter':'A.*-\\'B\\'','repeat':7,'shuffle':true,"
@@ -221,15 +254,17 @@ TEST(ResultsTextTest, RunHasItsSettings) {
 }
 
 TEST(ResultsTextTest, RunHasItsBenchSetting) {
-  EXPECT_EQ(results_text(RunResults{.run = {.bench = true}}),
+  RunResults results;
+  results.run.bench = true;
+  EXPECT_EQ(results_text(results),
             text_of({.run = "'run':{'filter':'','repeat':1,'shuffle':false,"
                             "'seed':'0','bench':true},"}));
 }
 
 TEST(ResultsTextTest, MessagesHaveTheirLevelInOrder) {
-  const RunResults results{
-      .messages = {{.level = MessageLevel::WARNING, .text = "w\n"},
-                   {.level = MessageLevel::FAILURE, .text = "e"}}};
+  RunResults results;
+  results.messages = {{.level = MessageLevel::WARNING, .text = "w\n"},
+                      {.level = MessageLevel::FAILURE, .text = "e"}};
   EXPECT_EQ(
       results_text(results),
       text_of({.messages = "'messages':[{'level':'warning','text':'w\\u000a'},"
@@ -237,10 +272,10 @@ TEST(ResultsTextTest, MessagesHaveTheirLevelInOrder) {
 }
 
 TEST(ResultsTextTest, RunLevelFailuresHaveTheFormOfFailures) {
-  const RunResults results{
-      .run_level_failures = {
-          {.file = "a.cpp", .line = 4, .fatal = true, .message = "m"},
-          {.message = "n"}}};
+  RunResults results;
+  results.run_level_failures = {
+      {.file = "a.cpp", .line = 4, .fatal = true, .message = "m"},
+      {.file = {}, .message = "n"}};
   EXPECT_EQ(
       results_text(results),
       text_of(
@@ -251,18 +286,23 @@ TEST(ResultsTextTest, RunLevelFailuresHaveTheFormOfFailures) {
 }
 
 TEST(ResultsTextTest, APassedGateHasNoReasons) {
+  RunResults results;
+  results.gate = GateResult{.passed = true, .reasons = {}};
   EXPECT_EQ(
-      results_text(RunResults{.gate = GateResult{.passed = true}}),
+      results_text(results),
       text_of({.gate = "'gate':{'strict':true,'passed':true,'reasons':[]},"}));
 }
 
 TEST(ResultsTextTest, AFailedGateHasItsReasonsInOrder) {
-  const GateResult gate{.reasons = {{.kind = GateReasonKind::SKIP_NOT_ALLOWED,
-                                     .suite = "S",
-                                     .name = "\"N\""},
-                                    {.kind = GateReasonKind::NO_MATCH}}};
+  const GateResult gate{
+      .reasons = {{.kind = GateReasonKind::SKIP_NOT_ALLOWED,
+                   .suite = "S",
+                   .name = "\"N\""},
+                  {.kind = GateReasonKind::NO_MATCH, .suite = {}, .name = {}}}};
+  RunResults results;
+  results.gate = gate;
   EXPECT_EQ(
-      results_text(RunResults{.gate = gate}),
+      results_text(results),
       text_of({.gate = "'gate':{'strict':true,'passed':false,'reasons':["
                        "{'reason':'skip_not_allowed','suite':'S','name':"
                        "'\\'N\\''},{'reason':'no_match','suite':'','name':''}"
@@ -270,9 +310,10 @@ TEST(ResultsTextTest, AFailedGateHasItsReasonsInOrder) {
 }
 
 TEST(ResultsTextTest, IterationsHaveTheirNumberAndDuration) {
-  const RunResults results{
-      .iterations = {{.number = 1, .duration_ns = 5},
-                     {.number = 2, .duration_ns = LARGEST_INTEGER}}};
+  RunResults results;
+  results.iterations = {
+      {.number = 1, .duration_ns = 5, .results = {}},
+      {.number = 2, .duration_ns = LARGEST_INTEGER, .results = {}}};
   EXPECT_EQ(results_text(results),
             text_of({.iterations =
                          "'iterations':[{'number':1,'duration_ns':5,"
@@ -291,13 +332,15 @@ TEST(ResultsTextTest, EachKindHasItsName) {
 // The file name can have an apostrophe, so joined() does not see it.
 TEST(ResultsTextTest, ResultHasTheLocationOfItsTestCase) {
   const std::source_location location = std::source_location::current();
-  const TestCase test_case{
-      .suite = "Suite", .name = "Name", .location = location};
+  const TestCase test_case{.suite = "Suite",
+                           .name = "Name",
+                           .location = location,
+                           .suite_hooks = {}};
   const std::string before_results =
       joined({SCHEMA_AND_STATE, NO_EXIT_CODE, NO_ENVIRONMENT, NO_RUN,
               NO_MESSAGES, NO_RUN_LEVEL_FAILURES, NO_GATE,
               "'iterations':[{'number':1,'duration_ns':0,'results':["});
-  EXPECT_EQ(text_of_results(std::vector{TestResult{.test_case = &test_case}}),
+  EXPECT_EQ(text_of_results(std::vector{result_of(test_case)}),
             before_results +
                 joined({"{'kind':'unit','suite':'Suite','name':'Name',", PASSED,
                         "'file':"}) +
@@ -308,20 +351,21 @@ TEST(ResultsTextTest, ResultHasTheLocationOfItsTestCase) {
 }
 
 TEST(ResultsTextTest, ResultHasItsDurationInNanoseconds) {
+  TestResult result;
+  result.duration_ms = 9;
+  result.duration_ns = 1234567890123;
   expect_unit_result(
-      {.duration_ms = 9, .duration_ns = 1234567890123},
-      {PASSED, "'file':'','line':0,'duration_ns':1234567890123,", NO_FAILURES,
-       NO_SKIP, NO_ARTIFACTS, NO_CHECKS_AND_PAYLOAD});
+      result, {PASSED, "'file':'','line':0,'duration_ns':1234567890123,",
+               NO_FAILURES, NO_SKIP, NO_ARTIFACTS, NO_CHECKS_AND_PAYLOAD});
 }
 
 TEST(ResultsTextTest, FailedResultHasItsFailuresInOrder) {
+  TestResult result = with_status(TestStatus::FAILED);
+  result.failures = {
+      {.file = "C:\\a.cpp", .line = 12, .message = "one"},
+      {.file = "b.cpp", .line = 4294967295, .fatal = true, .message = "two"}};
   expect_unit_result(
-      {.status = TestStatus::FAILED,
-       .failures = {{.file = "C:\\a.cpp", .line = 12, .message = "one"},
-                    {.file = "b.cpp",
-                     .line = 4294967295,
-                     .fatal = true,
-                     .message = "two"}}},
+      result,
       {"'status':'failed',", NO_LOCATION_AND_DURATION,
        "'failures':[{'file':'C:\\\\a.cpp','line':12,'fatal':false,",
        "'message':'one'},{'file':'b.cpp','line':4294967295,'fatal':true,",
@@ -329,28 +373,29 @@ TEST(ResultsTextTest, FailedResultHasItsFailuresInOrder) {
 }
 
 TEST(ResultsTextTest, SkippedResultHasItsReasonAndLocation) {
+  TestResult result = with_status(TestStatus::SKIPPED);
+  result.skip_reason = "why";
+  result.skip_file = "s.cpp";
+  result.skip_line = 8;
   expect_unit_result(
-      {.status = TestStatus::SKIPPED,
-       .skip_reason = "why",
-       .skip_file = "s.cpp",
-       .skip_line = 8},
-      {"'status':'skipped',", NO_LOCATION_AND_DURATION, NO_FAILURES,
-       "'skip':{'reason':'why','file':'s.cpp','line':8},", NO_ARTIFACTS,
-       NO_CHECKS_AND_PAYLOAD});
+      result, {"'status':'skipped',", NO_LOCATION_AND_DURATION, NO_FAILURES,
+               "'skip':{'reason':'why','file':'s.cpp','line':8},", NO_ARTIFACTS,
+               NO_CHECKS_AND_PAYLOAD});
 }
 
 TEST(ResultsTextTest, SkipWithoutAReasonIsNotNull) {
-  expect_unit_result({.status = TestStatus::SKIPPED},
+  expect_unit_result(with_status(TestStatus::SKIPPED),
                      {"'status':'skipped',", NO_LOCATION_AND_DURATION,
                       NO_FAILURES, "'skip':{'reason':'','file':'','line':0},",
                       NO_ARTIFACTS, NO_CHECKS_AND_PAYLOAD});
 }
 
 TEST(ResultsTextTest, SkipOfAFailedResultIsNull) {
+  TestResult result = with_status(TestStatus::FAILED);
+  result.skip_reason = "why";
   expect_unit_result(
-      {.status = TestStatus::FAILED, .skip_reason = "why"},
-      {"'status':'failed',", NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
-       NO_ARTIFACTS, NO_CHECKS_AND_PAYLOAD});
+      result, {"'status':'failed',", NO_LOCATION_AND_DURATION, NO_FAILURES,
+               NO_SKIP, NO_ARTIFACTS, NO_CHECKS_AND_PAYLOAD});
 }
 
 TEST(ResultsTextTest, StoredResultsOwnTheirTexts) {
@@ -358,12 +403,14 @@ TEST(ResultsTextTest, StoredResultsOwnTheirTexts) {
   std::string name = "N";
   std::string file = "f.cpp";
   std::string skip_file = "s.cpp";
-  const TestCase test_case{.suite = suite, .name = name};
-  const StoredResult result = stored_result({.test_case = &test_case,
-                                             .status = TestStatus::SKIPPED,
-                                             .failures = {{.file = file}},
-                                             .skip_file = skip_file});
-  const StoredFailure failure = stored_failure({.file = file});
+  const TestCase test_case{
+      .suite = suite, .name = name, .location = {}, .suite_hooks = {}};
+  TestResult skipped = result_of(test_case);
+  skipped.status = TestStatus::SKIPPED;
+  skipped.failures = {{.file = file, .message = {}}};
+  skipped.skip_file = skip_file;
+  const StoredResult result = stored_result(skipped);
+  const StoredFailure failure = stored_failure({.file = file, .message = {}});
   for (std::string* text : {&suite, &name, &file, &skip_file}) {
     std::ranges::fill(*text, 'x');
   }
@@ -384,29 +431,34 @@ TEST(ResultsTextTest, StoredFailureHasEachValue) {
 }
 
 TEST(ResultsTextTest, ArtifactsHavePathAndLabelInOrder) {
+  TestResult result;
+  result.artifacts = {{.path = "p1", .label = "l1"},
+                      {.path = "p2", .label = "l2"}};
   expect_unit_result(
-      {.artifacts = {{.path = "p1", .label = "l1"},
-                     {.path = "p2", .label = "l2"}}},
+      result,
       {PASSED, NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
        "'artifacts':[{'path':'p1','label':'l1'},{'path':'p2','label':'l2'}],",
        NO_CHECKS_AND_PAYLOAD});
 }
 
 TEST(ResultsTextTest, ResultHasItsChecksBeforeThePayload) {
-  expect_unit_result({.checks = 7, .succeeds = 2},
+  TestResult result;
+  result.checks = 7;
+  result.succeeds = 2;
+  expect_unit_result(result,
                      {PASSED, NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
                       NO_ARTIFACTS, "'checks':7,'succeeds':2,'payload':null}"});
 }
 
 TEST(ResultsTextTest, BenchPayloadHasEachFieldInOrder) {
   expect_payload(BENCH,
-                 {.bench = BenchResult{.iterations = LARGEST_UNSIGNED,
-                                       .samples_ns = {3.5, 1, 2.25},
-                                       .median_ns = 2.25,
-                                       .low_ns = 1.5,
-                                       .high_ns = 3.25,
-                                       .min_ns = 1,
-                                       .max_ns = 3.5}},
+                 with_bench({.iterations = LARGEST_UNSIGNED,
+                             .samples_ns = {3.5, 1, 2.25},
+                             .median_ns = 2.25,
+                             .low_ns = 1.5,
+                             .high_ns = 3.25,
+                             .min_ns = 1,
+                             .max_ns = 3.5}),
                  "{'iterations':18446744073709551615,'median_ns':2.25,"
                  "'low_ns':1.5,'high_ns':3.25,'min_ns':1,'max_ns':3.5,"
                  "'samples_ns':[3.5,1,2.25],'baseline':null}");
@@ -416,15 +468,15 @@ TEST(ResultsTextTest, BenchNumbersThatAreNotFiniteAreNull) {
   constexpr double infinity = std::numeric_limits<double>::infinity();
   constexpr double nan = std::numeric_limits<double>::quiet_NaN();
   expect_payload(BENCH,
-                 {.bench = BenchResult{.samples_ns = {nan, 1, -infinity},
-                                       .median_ns = nan,
-                                       .low_ns = infinity,
-                                       .high_ns = nan,
-                                       .min_ns = infinity,
-                                       .max_ns = nan,
-                                       .baseline_median_ns = infinity,
-                                       .change = nan,
-                                       .verdict = BenchVerdict::SAME}},
+                 with_bench({.samples_ns = {nan, 1, -infinity},
+                             .median_ns = nan,
+                             .low_ns = infinity,
+                             .high_ns = nan,
+                             .min_ns = infinity,
+                             .max_ns = nan,
+                             .baseline_median_ns = infinity,
+                             .change = nan,
+                             .verdict = BenchVerdict::SAME}),
                  "{'iterations':0,'median_ns':null,'low_ns':null,"
                  "'high_ns':null,'min_ns':null,'max_ns':null,"
                  "'samples_ns':[null,1,null],'baseline':{'median_ns':null,"
@@ -446,47 +498,47 @@ TEST(ResultsTextTest, EachVerdictHasItsBaseline) {
 TEST(ResultsTextTest, PropertyPayloadHasEachFieldInOrder) {
   expect_payload(
       PROPERTY_TEST,
-      {.property =
-           PropertyResult{.cases = 100,
-                          .discarded = 20,
-                          .shrinks = 3,
-                          .seed = LARGEST_UNSIGNED,
-                          .counterexample = {{.name = "a", .text = "1"},
-                                             {.name = "b", .text = "\"x\""}}}},
+      with_property({.cases = 100,
+                     .discarded = 20,
+                     .shrinks = 3,
+                     .seed = LARGEST_UNSIGNED,
+                     .counterexample = {{.name = "a", .text = "1"},
+                                        {.name = "b", .text = "\"x\""}}}),
       "{'cases':100,'discarded':20,'shrinks':3,"
       "'seed':'18446744073709551615','counterexample':["
       "{'name':'a','text':'1'},{'name':'b','text':'\\'x\\''}]}");
 }
 
 TEST(ResultsTextTest, PropertyWithoutACounterexampleHasAnEmptyList) {
-  expect_payload(PROPERTY_TEST, {.property = PropertyResult{}},
-                 EMPTY_PROPERTY_PAYLOAD);
+  expect_payload(PROPERTY_TEST, with_property({}), EMPTY_PROPERTY_PAYLOAD);
 }
 
 TEST(ResultsTextTest, KindChoosesThePayload) {
-  const TestResult both{.bench = BenchResult{}, .property = PropertyResult{}};
+  TestResult both = with_bench({});
+  both.property = PropertyResult{};
   expect_payload(BENCH, both, EMPTY_BENCH_PAYLOAD);
   expect_payload(PROPERTY_TEST, both, EMPTY_PROPERTY_PAYLOAD);
   for (const NamedKind& kind : KINDS_WITHOUT_A_PAYLOAD) {
     expect_payload(kind, both, "null");
-    expect_payload(kind, {.bench = BenchResult{}}, "null");
-    expect_payload(kind, {.property = PropertyResult{}}, "null");
+    expect_payload(kind, with_bench({}), "null");
+    expect_payload(kind, with_property({}), "null");
   }
 }
 
 TEST(ResultsTextTest, PayloadOfAnotherKindIsNull) {
-  expect_payload(BENCH, {.property = PropertyResult{}}, "null");
-  expect_payload(PROPERTY_TEST, {.bench = BenchResult{}}, "null");
+  expect_payload(BENCH, with_property({}), "null");
+  expect_payload(PROPERTY_TEST, with_bench({}), "null");
 }
 
 TEST(ResultsTextTest, ResultsOfAnIterationKeepTheirOrder) {
-  const TestCase first{.suite = "S", .name = "A"};
-  const TestCase second{.suite = "S", .name = "B"};
+  const TestCase first{
+      .suite = "S", .name = "A", .location = {}, .suite_hooks = {}};
+  const TestCase second{
+      .suite = "S", .name = "B", .location = {}, .suite_hooks = {}};
   const std::string after_name =
       joined({PASSED, NO_LOCATION_AND_DURATION, NO_FAILURES, NO_SKIP,
               NO_ARTIFACTS, NO_CHECKS_AND_PAYLOAD});
-  EXPECT_EQ(text_of_results(std::vector{TestResult{.test_case = &first},
-                                        TestResult{.test_case = &second}}),
+  EXPECT_EQ(text_of_results(std::vector{result_of(first), result_of(second)}),
             expected_results(joined(
                 {"{'kind':'unit','suite':'S','name':'A',", after_name,
                  ",{'kind':'unit','suite':'S','name':'B',", after_name})));

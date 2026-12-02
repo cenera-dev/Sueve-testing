@@ -11,7 +11,8 @@ using sueve::TestCase;
 using sueve::detail::case_stream_seed;
 using sueve::detail::repeat_seed;
 
-constexpr TestCase CASE{.suite = "Suite", .name = "Name"};
+constexpr TestCase CASE{
+    .suite = "Suite", .name = "Name", .location = {}, .suite_hooks = {}};
 constexpr std::uint64_t HASH_OF_FULL_NAME = 0xd3d0f0a20e7d9688U;
 constexpr std::uint64_t LARGEST = std::numeric_limits<std::uint64_t>::max();
 
@@ -20,7 +21,10 @@ TEST(PropertySeedTest, HashesTheFullName) {
 }
 
 TEST(PropertySeedTest, HashesBytesWithoutASign) {
-  constexpr TestCase other{.suite = "S\xc3\xbcite", .name = "Name"};
+  constexpr TestCase other{.suite = "S\xc3\xbcite",
+                           .name = "Name",
+                           .location = {},
+                           .suite_hooks = {}};
   EXPECT_EQ(case_stream_seed(other, 0), 0x2b6ed7c42c388b50U);
 }
 

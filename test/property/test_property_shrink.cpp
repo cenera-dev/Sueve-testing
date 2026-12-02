@@ -32,7 +32,10 @@ class FakeRunner final : public sueve::detail::CaseRunner {
       : _status(std::move(status)), _record(std::move(record)) {}
 
   CaseResult run(Choices choices) override {
-    CaseResult result{.status = _status(choices), .choices = _record(choices)};
+    CaseResult result{.status = _status(choices),
+                      .failures = {},
+                      .argument_texts = {},
+                      .choices = _record(choices)};
     _tried.push_back(std::move(choices));
     return result;
   }
@@ -60,8 +63,11 @@ CaseStatus failed_when(bool fails) {
 
 ShrinkResult shrunk(const Choices& failed, FakeRunner& runner,
                     std::size_t max_runs = MAX_RUNS) {
-  return sueve::detail::shrink_case(
-      {.status = CaseStatus::FAILED, .choices = failed}, max_runs, runner);
+  return sueve::detail::shrink_case({.status = CaseStatus::FAILED,
+                                     .failures = {},
+                                     .argument_texts = {},
+                                     .choices = failed},
+                                    max_runs, runner);
 }
 
 Choices smallest(const Choices& failed, const Status& status) {
@@ -248,7 +254,8 @@ TEST(PropertyShrinkTest, KeepsTheResultOfTheSmallestCase) {
       same);
   const ShrinkResult result = sueve::detail::shrink_case(
       {.status = CaseStatus::FAILED,
-       .failures = {sueve::Failure{.message = "first"}},
+       .failures = {sueve::Failure{.file = {}, .message = "first"}},
+       .argument_texts = {},
        .choices = {4, 4}},
       MAX_RUNS, runner);
   EXPECT_EQ(result.smallest.choices, Choices{0});

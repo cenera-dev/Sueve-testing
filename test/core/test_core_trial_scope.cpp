@@ -6,6 +6,7 @@
 #include <source_location>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -50,8 +51,16 @@ using sueve_test::EventRecorder;
 using Lines = std::vector<std::string>;
 using Counts = std::vector<std::size_t>;
 
-constexpr TestCase OUTER_CASE{.suite = "Outer", .name = "Case"};
-constexpr TestCase OTHER_CASE{.suite = "Outer", .name = "Other"};
+constexpr TestCase case_of(std::string_view suite, std::string_view name,
+                           sueve::RunFn run = nullptr) {
+  return {.suite = suite,
+          .name = name,
+          .location = {},
+          .run = run,
+          .suite_hooks = {}};
+}
+
+constexpr TestCase OUTER_CASE = case_of("Outer", "Case");
 
 void fail(std::string message) {
   sueve::report_failure(std::source_location{}, false, std::move(message));
@@ -690,8 +699,7 @@ TEST(TrialScopeTest, AnOldTrialDoesNotEndTheTrialOfTheNextTestCase) {
 
 void run_nested(sueve::RunFn body, Reporter& reporter) {
   sueve_test::FakeHost host;
-  const std::array tests{
-      TestCase{.suite = "Inner", .name = "Case", .run = body}};
+  const std::array tests{case_of("Inner", "Case", body)};
   const std::array<Reporter*, 1> reporters{&reporter};
   sueve::detail::run_tests(tests, {}, host, reporters);
 }
@@ -841,23 +849,19 @@ TEST(TrialScopeTest, TheRunnerGivesTheNextTestCaseItsOwnState) {
   sueve_test::FakeHost host;
   EventRecorder recorder;
   const std::array<Reporter*, 1> reporters{&recorder};
-  const std::array tests{
-      TestCase{.suite = "A", .name = "1", .run = fail_in_inner_trial},
-      TestCase{.suite = "A",
-               .name = "2",
-               .run =
-                   [] {
-                     const TrialScope trial;
-                     fail("dropped");
-                   }},
-      TestCase{.suite = "A",
-               .name = "3",
-               .run =
-                   [] {
-                     const TrialScope trial;
-                     sueve::report_skip(std::source_location{}, "skipped");
-                   }},
-      TestCase{.suite = "A", .name = "4", .run = [] { fail("usual"); }}};
+  const std::array tests{case_of("A", "1", fail_in_inner_trial),
+                         case_of("A", "2",
+                                 [] {
+                                   const TrialScope trial;
+                                   fail("dropped");
+                                 }),
+                         case_of("A", "3",
+                                 [] {
+                                   const TrialScope trial;
+                                   sueve::report_skip(std::source_location{},
+                                                      "skipped");
+                                 }),
+                         case_of("A", "4", [] { fail("usual"); })};
   const int exit_code = sueve::detail::run_tests(tests, {}, host, reporters);
   EXPECT_EQ(exit_code, 1);
   EXPECT_EQ(recorder.events(),

@@ -57,7 +57,8 @@ TestResult run(const RunConfig& config, sueve::RunFn body = run_one_ms) {
                            .suite = "Bench",
                            .name = "Case",
                            .location = std::source_location::current(),
-                           .run = body};
+                           .run = body,
+                           .suite_hooks = {}};
   BenchHost host;
   sueve_test::ResultRecorder recorder;
   const std::array<sueve::Reporter*, 1> reporters{&recorder};
@@ -224,7 +225,9 @@ void expect_stops_in_an_event(sueve::detail::BenchBody body,
   const TestCase nothing{.kind = sueve::Kind::BENCH,
                          .suite = "Bench",
                          .name = "Nothing",
-                         .run = [] {}};
+                         .location = {},
+                         .run = [] {},
+                         .suite_hooks = {}};
   BenchHost host;
   RunLevelRecorder recorder;
   CallingReporter calling(body);

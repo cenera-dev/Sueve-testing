@@ -87,25 +87,29 @@ using detail::PrintRule;
 using detail::prints_standard_text;
 
 struct CustomOnly {};
-void print_to(const CustomOnly& value, std::ostream& os);
+[[maybe_unused]] void print_to(const CustomOnly& value, std::ostream& os);
 
 struct CustomAndStream {};
-void print_to(const CustomAndStream& value, std::ostream& os);
-std::ostream& operator<<(std::ostream& os, const CustomAndStream& value);
+[[maybe_unused]] void print_to(const CustomAndStream& value, std::ostream& os);
+[[maybe_unused]] std::ostream& operator<<(std::ostream& os,
+                                          const CustomAndStream& value);
 
 enum class CustomEnum : std::uint8_t { VALUE };
-void print_to(CustomEnum value, std::ostream& os);
+[[maybe_unused]] void print_to(CustomEnum value, std::ostream& os);
 
 struct StreamOnly {};
-std::ostream& operator<<(std::ostream& os, const StreamOnly& value);
+[[maybe_unused]] std::ostream& operator<<(std::ostream& os,
+                                          const StreamOnly& value);
 
 struct TextWithOperator : std::atomic<const char*> {
-  friend std::ostream& operator<<(std::ostream& os,
-                                  const TextWithOperator& text);
+  [[maybe_unused]] friend std::ostream& operator<<(
+      std::ostream& os, const TextWithOperator& /*text*/) {
+    return os;
+  }
 };
 
 enum class StreamEnum : std::uint8_t { VALUE };
-std::ostream& operator<<(std::ostream& os, StreamEnum value);
+[[maybe_unused]] std::ostream& operator<<(std::ostream& os, StreamEnum value);
 
 enum class ScopedEnum : std::uint8_t { VALUE };
 enum UnscopedEnum : std::uint8_t { UNSCOPED_VALUE };

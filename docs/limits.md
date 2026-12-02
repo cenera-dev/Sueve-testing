@@ -519,6 +519,7 @@ No summary and no gate follow, and the results file stays `incomplete`.
 See also [Reporters and hosts](reporters_and_hosts.md).
 
 - A reporter must not throw an exception. The same rule applies to an output sink, a timer and a file system.
+- Clang with `-Wextra` warns about a designated initializer that omits a member without a default value, for example `TestResult{.test_case = &test_case}`. Name that member with `= {}`, or set the members of a default object.
 - A `TestCase` pointer stays valid until the registry is destroyed at process exit. Do not use it in static destructors.
 - A `TestCase` pointer does not identify a test case across runs.
 - Registration during a run has no effect on that run. `init()` and changes of the `RunConfig` have no effect on it.

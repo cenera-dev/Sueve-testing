@@ -103,7 +103,11 @@ void must_not_run() { report("a test ran"); }
 
 TestCase make_test(std::string_view suite, std::string_view name,
                    sueve::RunFn body = must_not_run) {
-  return TestCase{.suite = suite, .name = name, .run = body};
+  return TestCase{.suite = suite,
+                  .name = name,
+                  .location = {},
+                  .run = body,
+                  .suite_hooks = {}};
 }
 
 TestCase make_fixture_test(std::string_view suite, std::string_view name,

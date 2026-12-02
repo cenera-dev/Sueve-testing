@@ -122,8 +122,11 @@ void take_seven_ms() { advance_ns(7 * NS_PER_MS); }
 
 TestCase make_test(std::string_view suite, std::string_view name,
                    sueve::RunFn body = pass, sueve::SuiteHooks hooks = {}) {
-  return TestCase{
-      .suite = suite, .name = name, .run = body, .suite_hooks = hooks};
+  return TestCase{.suite = suite,
+                  .name = name,
+                  .location = {},
+                  .run = body,
+                  .suite_hooks = hooks};
 }
 
 Lines started_names(const Run& result) {

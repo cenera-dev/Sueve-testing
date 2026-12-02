@@ -4,8 +4,11 @@
 namespace {
 
 bool register_duplicates() noexcept {
-  const sueve::TestCase duplicate{
-      .suite = "ProcessTest", .name = "Duplicate", .run = [] {}};
+  const sueve::TestCase duplicate{.suite = "ProcessTest",
+                                  .name = "Duplicate",
+                                  .location = {},
+                                  .run = [] {},
+                                  .suite_hooks = {}};
   return sueve::register_test(duplicate) && sueve::register_test(duplicate);
 }
 

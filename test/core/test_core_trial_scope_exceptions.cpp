@@ -1,6 +1,7 @@
 #include <array>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/sueve_core_context_impl.hpp"
@@ -22,13 +23,21 @@ using sueve::detail::run_guarded;
 using sueve::detail::TrialScope;
 using Lines = std::vector<std::string>;
 
+constexpr TestCase case_of(std::string_view suite, std::string_view name,
+                           sueve::RunFn run) {
+  return {.suite = suite,
+          .name = name,
+          .location = {},
+          .run = run,
+          .suite_hooks = {}};
+}
+
 Lines body_events(sueve::RunFn body) {
   sueve_test::FakeHost host;
   sueve_test::EventRecorder recorder;
   const std::array<Reporter*, 1> reporters{&recorder};
-  const std::array tests{
-      TestCase{.suite = "A", .name = "1", .run = body},
-      TestCase{.suite = "A", .name = "2", .run = [] { ADD_FAILURE(); }}};
+  const std::array tests{case_of("A", "1", body),
+                         case_of("A", "2", [] { ADD_FAILURE(); })};
   sueve::detail::run_tests(tests, {}, host, reporters);
   Lines events = recorder.events();
   std::erase_if(events, [](const std::string& event) {
@@ -93,7 +102,7 @@ void leave_nested_run() {
   sueve_test::FakeHost host;
   ThrowingReporter throwing;
   const std::array<Reporter*, 1> reporters{&throwing};
-  const std::array tests{TestCase{.suite = "I", .name = "1", .run = [] {}}};
+  const std::array tests{case_of("I", "1", [] {})};
   sueve::detail::run_tests(tests, {}, host, reporters);
 }
 

@@ -42,16 +42,38 @@ Lines lines_of(const Gate& gate) {
   return lines;
 }
 
-constexpr TestCase UNIT_TEST{.suite = "S", .name = "N"};
-constexpr TestCase PROPERTY_TEST{
-    .kind = Kind::PROPERTY, .suite = "S", .name = "N"};
-constexpr TestCase BENCHMARK_TEST{
-    .kind = Kind::BENCH, .suite = "S", .name = "N"};
-constexpr TestCase IMAGE_TEST{.kind = Kind::IMAGE, .suite = "S", .name = "N"};
+constexpr TestCase test_case_of(Kind kind) {
+  return {.kind = kind,
+          .suite = "S",
+          .name = "N",
+          .location = {},
+          .suite_hooks = {}};
+}
 
-Lines judged(const TestResult& result) {
+constexpr TestCase UNIT_TEST = test_case_of(Kind::UNIT);
+constexpr TestCase PROPERTY_TEST = test_case_of(Kind::PROPERTY);
+constexpr TestCase BENCHMARK_TEST = test_case_of(Kind::BENCH);
+constexpr TestCase IMAGE_TEST = test_case_of(Kind::IMAGE);
+
+struct Outcome {
+  const TestCase* test_case = nullptr;
+  TestStatus status = TestStatus::PASSED;
+  std::size_t checks = 0;
+  std::size_t succeeds = 0;
+};
+
+TestResult result_of(const Outcome& outcome) {
+  TestResult result;
+  result.test_case = outcome.test_case;
+  result.status = outcome.status;
+  result.checks = outcome.checks;
+  result.succeeds = outcome.succeeds;
+  return result;
+}
+
+Lines judged(const Outcome& outcome) {
   Gate gate({});
-  gate.judge(result);
+  gate.judge(result_of(outcome));
   return lines_of(gate);
 }
 
@@ -115,7 +137,8 @@ TEST(GateTest, ASkippedTestIsNotAllowed) {
 
 Lines skipped_with(sueve::detail::AllowedSkips allowed) {
   Gate gate(std::move(allowed));
-  gate.judge({.test_case = &UNIT_TEST, .status = TestStatus::SKIPPED});
+  gate.judge(
+      result_of({.test_case = &UNIT_TEST, .status = TestStatus::SKIPPED}));
   return lines_of(gate);
 }
 
@@ -130,16 +153,17 @@ TEST(GateTest, OnlyTheCompleteFullNameAllowsASkip) {
 
 TEST(GateTest, AnAllowedSkipStillNeedsAUsualCheckWhenItPasses) {
   Gate gate({"S.N"});
-  gate.judge({.test_case = &UNIT_TEST});
+  gate.judge(result_of({.test_case = &UNIT_TEST}));
   EXPECT_EQ(lines_of(gate), Lines{"no_checks S.N"});
 }
 
 TEST(GateTest, OneReasonOfATestCaseIsKeptOneTime) {
   Gate gate({});
-  gate.judge({.test_case = &UNIT_TEST});
+  gate.judge(result_of({.test_case = &UNIT_TEST}));
   gate.add(GateReasonKind::NO_TESTS_RAN);
-  gate.judge({.test_case = &UNIT_TEST});
-  gate.judge({.test_case = &UNIT_TEST, .status = TestStatus::SKIPPED});
+  gate.judge(result_of({.test_case = &UNIT_TEST}));
+  gate.judge(
+      result_of({.test_case = &UNIT_TEST, .status = TestStatus::SKIPPED}));
   gate.add(GateReasonKind::NO_TESTS_RAN);
   EXPECT_EQ(lines_of(gate),
             (Lines{"no_checks S.N", "no_tests_ran .", "skip_not_allowed S.N"}));
@@ -160,7 +184,8 @@ TEST(GateTest, AReasonOwnsItsNames) {
   std::string suite = "Suite";
   std::string name = "Name";
   Gate gate({});
-  gate.add(GateReasonKind::NO_CHECKS, {.suite = suite, .name = name});
+  gate.add(GateReasonKind::NO_CHECKS,
+           {.suite = suite, .name = name, .location = {}, .suite_hooks = {}});
   suite.assign("xxxxx");
   name.assign("xxxx");
   EXPECT_EQ(lines_of(gate), Lines{"no_checks Suite.Name"});
@@ -194,7 +219,12 @@ void skip() {
 
 TestCase make_test(std::string_view name, sueve::RunFn body,
                    Kind kind = Kind::UNIT) {
-  return {.kind = kind, .suite = "A", .name = name, .run = body};
+  return {.kind = kind,
+          .suite = "A",
+          .name = name,
+          .location = {},
+          .run = body,
+          .suite_hooks = {}};
 }
 
 TEST(GateRunTest, ARunWithGoodTestsPasses) {
@@ -316,7 +346,9 @@ TestCase recorded_benchmark(std::string_view name, bool has_ndebug) {
   const TestCase benchmark{.kind = Kind::BENCH,
                            .suite = "GateRunBench",
                            .name = name,
-                           .run = do_nothing};
+                           .location = {},
+                           .run = do_nothing,
+                           .suite_hooks = {}};
   sueve::detail::record_ndebug(benchmark, has_ndebug);
   return benchmark;
 }

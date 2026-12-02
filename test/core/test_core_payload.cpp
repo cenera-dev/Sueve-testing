@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/sueve_core_context_impl.hpp"
@@ -29,7 +30,16 @@ using sueve::detail::end_suite_scope;
 using sueve::detail::end_test_case;
 using sueve::detail::RunScope;
 
-constexpr TestCase TEST_CASE{.suite = "Outer", .name = "Case"};
+constexpr TestCase case_of(std::string_view suite, std::string_view name,
+                           sueve::RunFn run = nullptr) {
+  return {.suite = suite,
+          .name = name,
+          .location = {},
+          .run = run,
+          .suite_hooks = {}};
+}
+
+constexpr TestCase TEST_CASE = case_of("Outer", "Case");
 
 bool attach_bench(std::uint64_t iterations) {
   return attach_bench_result(
@@ -160,16 +170,15 @@ std::vector<TestResult> results_of(const std::vector<TestCase>& tests) {
 
 void attach_around_nested_run() {
   attach_bench(1);
-  results_of({TestCase{.suite = "I", .name = "1", .run = [] {
-                         attach_bench(2);
-                         attach_property(2);
-                       }}});
+  results_of({case_of("I", "1", [] {
+    attach_bench(2);
+    attach_property(2);
+  })});
 }
 
 TEST(PayloadTest, TheReportersGetTheResultOfTheirOwnRun) {
   const std::vector<TestResult> results = results_of(
-      {TestCase{.suite = "A", .name = "1", .run = attach_around_nested_run},
-       TestCase{.suite = "A", .name = "2", .run = [] {}}});
+      {case_of("A", "1", attach_around_nested_run), case_of("A", "2", [] {})});
   ASSERT_EQ(results.size(), 2U);
   EXPECT_EQ(results[0].bench.value_or(BenchResult{}).iterations, 1U);
   EXPECT_FALSE(results[0].property.has_value());

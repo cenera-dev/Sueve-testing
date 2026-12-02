@@ -46,7 +46,11 @@ std::string_view numbered_name(std::size_t number) {
 }
 
 TestCase test_case_named(std::string_view name, sueve::RunFn run) {
-  return {.suite = NUMBERED_SUITE, .name = name, .run = run};
+  return {.suite = NUMBERED_SUITE,
+          .name = name,
+          .location = {},
+          .run = run,
+          .suite_hooks = {}};
 }
 
 void register_numbered_tests(std::size_t first, std::size_t last) {

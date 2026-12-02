@@ -21,8 +21,8 @@ using sueve::Source;
 struct WithoutGenerator {};
 
 struct WithGenerator {};
-WithGenerator generate(std::type_identity<WithGenerator> /*type*/,
-                       Source& /*source*/) {
+[[maybe_unused]] WithGenerator generate(
+    std::type_identity<WithGenerator> /*type*/, Source& /*source*/) {
   return {};
 }
 
@@ -33,14 +33,15 @@ struct WithWrongResult {};
 }
 
 enum class Color : std::uint8_t { RED };
-Color generate(std::type_identity<Color> /*type*/, Source& /*source*/) {
+[[maybe_unused]] Color generate(std::type_identity<Color> /*type*/,
+                                Source& /*source*/) {
   return Color::RED;
 }
 
 class Hidden {
  private:
-  friend Hidden generate(std::type_identity<Hidden> /*type*/,
-                         Source& /*source*/) {
+  [[maybe_unused]] friend Hidden generate(std::type_identity<Hidden> /*type*/,
+                                          Source& /*source*/) {
     return {};
   }
   Hidden() = default;
@@ -52,14 +53,16 @@ class Pinned {
   Pinned(const Pinned&) = delete;
   Pinned& operator=(const Pinned&) = delete;
 };
-Pinned generate(std::type_identity<Pinned> /*type*/, Source& /*source*/) {
+[[maybe_unused]] Pinned generate(std::type_identity<Pinned> /*type*/,
+                                 Source& /*source*/) {
   return {};
 }
 
 struct MoveOnly {
   std::unique_ptr<int> number;
 };
-MoveOnly generate(std::type_identity<MoveOnly> /*type*/, Source& /*source*/) {
+[[maybe_unused]] MoveOnly generate(std::type_identity<MoveOnly> /*type*/,
+                                   Source& /*source*/) {
   return {};
 }
 
@@ -122,7 +125,8 @@ static_assert(IN_EACH_MOVING_CONTAINER<std::vector<std::vector<int>>>);
 struct Tree {
   std::vector<Tree> children;
 };
-Tree generate(std::type_identity<Tree> /*type*/, Source& /*source*/) {
+[[maybe_unused]] Tree generate(std::type_identity<Tree> /*type*/,
+                               Source& /*source*/) {
   return {};
 }
 

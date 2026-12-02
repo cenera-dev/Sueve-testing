@@ -88,8 +88,16 @@ void skip_and_count() {
 Run run_on(MemoryHost& host, const RunConfig& config,
            RunPlace place = RunPlace::OUTERMOST) {
   const sueve_test::EmptyRegistry registry;
-  sueve::register_test({.suite = "A", .name = "Skips", .run = skip_and_count});
-  sueve::register_test({.suite = "A", .name = "Passes", .run = check});
+  sueve::register_test({.suite = "A",
+                        .name = "Skips",
+                        .location = {},
+                        .run = skip_and_count,
+                        .suite_hooks = {}});
+  sueve::register_test({.suite = "A",
+                        .name = "Passes",
+                        .location = {},
+                        .run = check,
+                        .suite_hooks = {}});
   sueve_test::EventRecorder recorder;
   const std::vector<sueve::Reporter*> reporters{&recorder};
   calls_of_the_first_test = 0;

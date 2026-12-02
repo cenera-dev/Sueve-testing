@@ -28,8 +28,13 @@ SUEVE_BENCHMARK(BenchNdebug, One) {
   }
 }
 
+std::optional<bool> recorded(std::string_view suite, std::string_view name) {
+  return sueve::detail::recorded_ndebug(
+      {.suite = suite, .name = name, .location = {}, .suite_hooks = {}});
+}
+
 std::optional<bool> recorded(std::string_view name) {
-  return sueve::detail::recorded_ndebug({.suite = "BenchNdebug", .name = name});
+  return recorded("BenchNdebug", name);
 }
 
 TEST(BenchNdebugTest, ABenchmarkRecordsNdebugWhereItIsWritten) {
@@ -40,9 +45,7 @@ TEST(BenchNdebugTest, ABenchmarkRecordsNdebugWhereItIsWritten) {
 
 TEST(BenchNdebugTest, AnotherNameHasNoRecord) {
   EXPECT_EQ(recorded("Other"), std::nullopt);
-  EXPECT_EQ(
-      sueve::detail::recorded_ndebug({.suite = "Other", .name = "Undefined"}),
-      std::nullopt);
+  EXPECT_EQ(recorded("Other", "Undefined"), std::nullopt);
 }
 
 }  // namespace

@@ -141,8 +141,11 @@ void skip_before_call() {
 
 TestCase make_test(std::string_view suite, std::string_view name,
                    sueve::RunFn body = pass, SuiteHooks hooks = {}) {
-  return TestCase{
-      .suite = suite, .name = name, .run = body, .suite_hooks = hooks};
+  return TestCase{.suite = suite,
+                  .name = name,
+                  .location = {},
+                  .run = body,
+                  .suite_hooks = hooks};
 }
 
 Run run_with_failure_in(std::string_view event) {

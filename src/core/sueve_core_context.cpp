@@ -337,8 +337,10 @@ void set_repeat_index(int index) {
 
 void begin_test_case(const TestCase& test_case,
                      std::span<Reporter* const> reporters) {
+  TestResult result;
+  result.test_case = &test_case;
   context_state().active =
-      ActiveTest{.reporters = reporters, .result = {.test_case = &test_case}};
+      ActiveTest{.reporters = reporters, .result = std::move(result)};
 }
 
 std::size_t waiting_run_level_failures() {
@@ -440,7 +442,8 @@ bool attach_property_result(PropertyResult result) {
 }
 
 void begin_suite_scope(std::span<Reporter* const> reporters) {
-  context_state().suite = SuiteScope{.active = true, .reporters = reporters};
+  context_state().suite =
+      SuiteScope{.active = true, .reporters = reporters, .failures = {}};
 }
 
 std::vector<Failure> end_suite_scope() {

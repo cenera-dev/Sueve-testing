@@ -17,7 +17,11 @@ using sueve::TestCase;
 using sueve::detail::falsified_message;
 using sueve::detail::Filter;
 
-constexpr TestCase CASE{.suite = "Suite_1", .name = "Name_2"};
+constexpr TestCase case_of(std::string_view suite, std::string_view name) {
+  return {.suite = suite, .name = name, .location = {}, .suite_hooks = {}};
+}
+
+constexpr TestCase CASE = case_of("Suite_1", "Name_2");
 
 TEST(PropertyMessageTest, HasALineForEachArgument) {
   const PropertyResult result{
@@ -34,7 +38,8 @@ TEST(PropertyMessageTest, HasALineForEachArgument) {
 }
 
 TEST(PropertyMessageTest, OneCaseAndOneShrinkAreNotPlural) {
-  const PropertyResult result{.cases = 1, .shrinks = 1, .seed = 7};
+  const PropertyResult result{
+      .cases = 1, .shrinks = 1, .seed = 7, .counterexample = {}};
   EXPECT_EQ(falsified_message(CASE, {}, result, 100),
             "Property falsified after 1 case and 1 shrink:\n"
             "Reproduce: --filter=Suite_1.Name_2 --seed=7");
@@ -57,7 +62,8 @@ TEST(PropertyMessageTest, TheLinesOfAValueAfterTheFirstAreIndented) {
 }
 
 TEST(PropertyMessageTest, HasTheNumberOfCasesWhenItIsNotTheDefault) {
-  const PropertyResult result{.cases = 2, .seed = 18446744073709551615U};
+  const PropertyResult result{
+      .cases = 2, .seed = 18446744073709551615U, .counterexample = {}};
   EXPECT_EQ(falsified_message(CASE, {}, result, 101),
             "Property falsified after 2 cases and 0 shrinks:\n"
             "Reproduce: --filter=Suite_1.Name_2 --seed=18446744073709551615 "
@@ -79,23 +85,21 @@ std::string filter_of(const TestCase& property,
 }
 
 TEST(PropertyMessageTest, TheFilterHasNoCharacterWithAnotherMeaning) {
-  EXPECT_EQ(filter_of({.suite = "azAZ09_", .name = "-*:?. $"}),
-            "azAZ09_.???????");
-  EXPECT_EQ(filter_of({.suite = "\xc3\xb6", .name = "a"}), "??.a");
+  EXPECT_EQ(filter_of(case_of("azAZ09_", "-*:?. $")), "azAZ09_.???????");
+  EXPECT_EQ(filter_of(case_of("\xc3\xb6", "a")), "??.a");
 }
 
 TEST(PropertyMessageTest, DoubleQuotesKeepTheQuestionMarksFromTheShell) {
-  EXPECT_EQ(reproduce_line({.suite = "Caf\xc3\xa9", .name = "Moves"}),
+  EXPECT_EQ(reproduce_line(case_of("Caf\xc3\xa9", "Moves")),
             "Reproduce: \"--filter=Caf??.Moves\" --seed=0");
 }
 
-constexpr TestCase CAFE{.suite = "Caf\xc3\xa9", .name = "Moves"};
+constexpr TestCase CAFE = case_of("Caf\xc3\xa9", "Moves");
 
 TEST(PropertyMessageTest, TheFilterExcludesTheOtherTestCasesThatItSelects) {
-  const std::array<TestCase, 4> tests{
-      CAFE, TestCase{.suite = "CafXY", .name = "Moves"},
-      TestCase{.suite = "Caf", .name = "Moves"},
-      TestCase{.suite = "CafAB", .name = "Moves$"}};
+  const std::array<TestCase, 4> tests{CAFE, case_of("CafXY", "Moves"),
+                                      case_of("Caf", "Moves"),
+                                      case_of("CafAB", "Moves$")};
   const std::string text = filter_of(CAFE, tests);
   EXPECT_EQ(text, "Caf??.Moves-CafXY.Moves");
   EXPECT_TRUE(Filter(text).selects(CAFE.suite, CAFE.name));
@@ -103,25 +107,22 @@ TEST(PropertyMessageTest, TheFilterExcludesTheOtherTestCasesThatItSelects) {
 }
 
 TEST(PropertyMessageTest, ThePatternOfSeveralOtherTestCasesComesOnce) {
-  const std::array<TestCase, 4> tests{
-      CAFE, TestCase{.suite = "Caf-Y", .name = "Moves"},
-      TestCase{.suite = "Caf Y", .name = "Moves"},
-      TestCase{.suite = "CafXY", .name = "Moves"}};
+  const std::array<TestCase, 4> tests{CAFE, case_of("Caf-Y", "Moves"),
+                                      case_of("Caf Y", "Moves"),
+                                      case_of("CafXY", "Moves")};
   EXPECT_EQ(filter_of(CAFE, tests), "Caf??.Moves-Caf?Y.Moves:CafXY.Moves");
 }
 
 TEST(PropertyMessageTest, AnotherNameWithTheSamePatternCannotBeExcluded) {
-  const std::array<TestCase, 2> tests{
-      CAFE, TestCase{.suite = "Caf\xc3\xa8", .name = "Moves"}};
+  const std::array<TestCase, 2> tests{CAFE, case_of("Caf\xc3\xa8", "Moves")};
   EXPECT_EQ(filter_of(CAFE, tests), "Caf??.Moves");
 }
 
 TEST(PropertyMessageTest, TheFilterSelectsTheProperty) {
   for (const std::string_view name :
        {"Plain", "With-Dash", "With*Star:Colon", "\xc3\xb6$", "a.b"}) {
-    const std::array<TestCase, 3> tests{TestCase{.suite = name, .name = name},
-                                        TestCase{.suite = "XX", .name = "XX"},
-                                        TestCase{.suite = "Plai", .name = "n"}};
+    const std::array<TestCase, 3> tests{
+        case_of(name, name), case_of("XX", "XX"), case_of("Plai", "n")};
     const std::string text = filter_of(tests.front(), tests);
     EXPECT_TRUE(sueve::detail::is_valid_filter(text)) << text;
     EXPECT_TRUE(Filter(text).selects(name, name)) << text;

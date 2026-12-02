@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "core/sueve_core_console_reporter.hpp"
@@ -36,9 +37,25 @@ static_assert(
     std::is_same_v<std::underlying_type_t<sueve::detail::ConsoleColor>,
                    std::uint8_t>);
 
-constexpr TestCase ADD{.suite = "Math", .name = "Add"};
-constexpr TestCase NORMALIZE{.suite = "Math", .name = "Normalize"};
-constexpr TestCase PBR{.suite = "Render", .name = "Pbr"};
+constexpr TestCase test_case_of(std::string_view suite, std::string_view name) {
+  return {.suite = suite, .name = name, .location = {}, .suite_hooks = {}};
+}
+
+constexpr TestCase ADD = test_case_of("Math", "Add");
+constexpr TestCase NORMALIZE = test_case_of("Math", "Normalize");
+constexpr TestCase PBR = test_case_of("Render", "Pbr");
+
+TestResult result_of(const TestCase& test_case,
+                     TestStatus status = TestStatus::PASSED) {
+  TestResult result;
+  result.test_case = &test_case;
+  result.status = status;
+  return result;
+}
+
+Failure failure_without_file(std::string message) {
+  return {.file = {}, .message = std::move(message)};
+}
 
 constexpr std::int64_t MAX_DURATION = std::numeric_limits<std::int64_t>::max();
 constexpr std::uint_least32_t MAX_LINE = 4294967295U;
@@ -87,6 +104,10 @@ std::string run_start_text(const RunInfo& info) {
   return console.text();
 }
 
+RunInfo counts(std::size_t test_count, std::size_t suite_count) {
+  return {.test_count = test_count, .suite_count = suite_count, .filter = {}};
+}
+
 std::string iteration_start_text(int iteration, const RunInfo& info) {
   Console console(false);
   console.reporter().on_iteration_start(iteration, info);
@@ -112,10 +133,19 @@ std::string iteration_end_text(const RunSummary& summary) {
   return console.text();
 }
 
+RunSummary passed_summary(std::size_t test_count, std::size_t suite_count) {
+  return {.test_count = test_count,
+          .suite_count = suite_count,
+          .passed = test_count,
+          .failed = {},
+          .skipped = {}};
+}
+
 RunSummary summary_with_failures(std::size_t count) {
   return {.test_count = count,
           .suite_count = 1,
-          .failed = std::vector<const TestCase*>(count, &ADD)};
+          .failed = std::vector<const TestCase*>(count, &ADD),
+          .skipped = {}};
 }
 
 std::string text_after_last_blank_line(std::size_t failure_count) {
@@ -138,12 +168,12 @@ Failure sample_failure() {
 }
 
 TestResult sample_skip() {
-  return {.test_case = &PBR,
-          .status = TestStatus::SKIPPED,
-          .skip_reason = "no GPU",
-          .skip_file = "src/render_test.cpp",
-          .skip_line = 10,
-          .duration_ms = 5};
+  TestResult result = result_of(PBR, TestStatus::SKIPPED);
+  result.skip_reason = "no GPU";
+  result.skip_file = "src/render_test.cpp";
+  result.skip_line = 10;
+  result.duration_ms = 5;
+  return result;
 }
 
 RunSummary sample_summary() {
@@ -159,13 +189,13 @@ RunSummary sample_summary() {
 void send_math_suite(ConsoleReporter& reporter) {
   reporter.on_suite_start({.name = "Math", .test_count = 2});
   reporter.on_test_start(ADD);
-  reporter.on_test_end({.test_case = &ADD});
+  reporter.on_test_end(result_of(ADD));
   reporter.on_test_start(NORMALIZE);
   reporter.on_assertion_failed(NORMALIZE, sample_failure());
-  reporter.on_test_end({.test_case = &NORMALIZE,
-                        .status = TestStatus::FAILED,
-                        .failures = {sample_failure()},
-                        .duration_ms = 1});
+  TestResult failed = result_of(NORMALIZE, TestStatus::FAILED);
+  failed.failures = {sample_failure()};
+  failed.duration_ms = 1;
+  reporter.on_test_end(failed);
   reporter.on_suite_end({.name = "Math", .test_count = 2, .duration_ms = 3});
 }
 
@@ -373,13 +403,13 @@ TEST(ConsoleNoteTest, ARepeatedRunKeepsBothNotes) {
 }
 
 TEST(ConsoleRunHeaderTest, CountsAreSingularOnlyForOne) {
-  EXPECT_EQ(iteration_start_text(1, {.test_count = 0, .suite_count = 0}),
+  EXPECT_EQ(iteration_start_text(1, counts(0, 0)),
             "[==========] Running 0 tests from 0 test suites.\n");
-  EXPECT_EQ(iteration_start_text(1, {.test_count = 1, .suite_count = 1}),
+  EXPECT_EQ(iteration_start_text(1, counts(1, 1)),
             "[==========] Running 1 test from 1 test suite.\n");
-  EXPECT_EQ(iteration_start_text(1, {.test_count = 2, .suite_count = 1}),
+  EXPECT_EQ(iteration_start_text(1, counts(2, 1)),
             "[==========] Running 2 tests from 1 test suite.\n");
-  EXPECT_EQ(iteration_start_text(1, {.test_count = 11, .suite_count = 2}),
+  EXPECT_EQ(iteration_start_text(1, counts(11, 2)),
             "[==========] Running 11 tests from 2 test suites.\n");
 }
 
@@ -423,7 +453,7 @@ TEST(ConsoleFailureTest, LocationStyles) {
 }
 
 TEST(ConsoleFailureTest, WithoutAFilePrintsUnknownFile) {
-  const Failure failure{.line = 3, .message = "text"};
+  const Failure failure{.file = {}, .line = 3, .message = "text"};
   EXPECT_EQ(failure_text(LocationStyle::MSVC, failure),
             "unknown file: error: text\n");
   EXPECT_EQ(failure_text(LocationStyle::GCC, failure),
@@ -439,7 +469,8 @@ TEST(ConsoleFailureTest, ALineOfZeroKeepsTheFile) {
 }
 
 TEST(ConsoleFailureTest, AnEmptyMessageKeepsTheLine) {
-  EXPECT_EQ(failure_text(LocationStyle::GCC, {.file = "a.cpp", .line = 3}),
+  EXPECT_EQ(failure_text(LocationStyle::GCC,
+                         {.file = "a.cpp", .line = 3, .message = {}}),
             "a.cpp:3: error: \n");
 }
 
@@ -471,8 +502,9 @@ TEST(ConsoleFailureTest, ARunLevelFailurePrintsAFailureLine) {
             "a.cpp(3): error: text\n");
   EXPECT_EQ(run_level_failure_text(LocationStyle::GCC, failure),
             "a.cpp:3: error: text\n");
-  EXPECT_EQ(run_level_failure_text(LocationStyle::GCC, {.message = "text"}),
-            "unknown file: error: text\n");
+  EXPECT_EQ(
+      run_level_failure_text(LocationStyle::GCC, failure_without_file("text")),
+      "unknown file: error: text\n");
   const Failure fatal{
       .file = "a.cpp", .line = 3, .fatal = true, .message = "text"};
   EXPECT_EQ(run_level_failure_text(LocationStyle::GCC, fatal),
@@ -486,15 +518,16 @@ TEST(ConsoleTestLineTest, StartPrintsTheRunLine) {
 }
 
 TEST(ConsoleTestLineTest, APassedTestPrintsOk) {
-  EXPECT_EQ(test_end_text(LocationStyle::GCC,
-                          {.test_case = &ADD, .duration_ms = MAX_DURATION}),
+  TestResult result = result_of(ADD);
+  result.duration_ms = MAX_DURATION;
+  EXPECT_EQ(test_end_text(LocationStyle::GCC, result),
             "[       OK ] Math.Add (9223372036854775807 ms)\n");
 }
 
 TEST(ConsoleTestLineTest, AFailedTestDoesNotRepeatTheFailures) {
-  EXPECT_EQ(test_end_text(LocationStyle::GCC, {.test_case = &ADD,
-                                               .status = TestStatus::FAILED,
-                                               .failures = {sample_failure()}}),
+  TestResult result = result_of(ADD, TestStatus::FAILED);
+  result.failures = {sample_failure()};
+  EXPECT_EQ(test_end_text(LocationStyle::GCC, result),
             "[  FAILED  ] Math.Add (0 ms)\n");
 }
 
@@ -515,9 +548,8 @@ TEST(ConsoleTestLineTest, ASkippedTestPrintsTheSkipFirst) {
 }
 
 TEST(ConsoleTestLineTest, ASkipWithoutALocationPrintsUnknownFile) {
-  const TestResult result{.test_case = &PBR,
-                          .status = TestStatus::SKIPPED,
-                          .skip_reason = "fail-fast"};
+  TestResult result = result_of(PBR, TestStatus::SKIPPED);
+  result.skip_reason = "fail-fast";
   EXPECT_EQ(test_end_text(LocationStyle::MSVC, result),
             "unknown file: Skipped\nfail-fast\n"
             "[  SKIPPED ] Render.Pbr (0 ms)\n");
@@ -549,9 +581,9 @@ TEST(ConsoleTestLineTest, ASkipReasonCanHaveSeveralLines) {
 }
 
 TEST(ConsoleTestLineTest, AnEmptySkipReasonKeepsItsLine) {
-  EXPECT_EQ(test_end_text(LocationStyle::GCC,
-                          {.test_case = &PBR, .status = TestStatus::SKIPPED}),
-            "unknown file: Skipped\n\n[  SKIPPED ] Render.Pbr (0 ms)\n");
+  EXPECT_EQ(
+      test_end_text(LocationStyle::GCC, result_of(PBR, TestStatus::SKIPPED)),
+      "unknown file: Skipped\n\n[  SKIPPED ] Render.Pbr (0 ms)\n");
 }
 
 std::string bench_text(const sueve::BenchResult& result) {
@@ -584,7 +616,8 @@ TEST(ConsoleBenchTest, EachTimeHasItsUnit) {
 
 std::string median_text(double median_ns) {
   const std::string start = "[    BENCH ] Math.Add: median ";
-  const std::string text = bench_text({.median_ns = median_ns});
+  const std::string text =
+      bench_text({.samples_ns = {}, .median_ns = median_ns});
   const std::size_t end = text.find(" [0 ns, ");
   return text.starts_with(start) && end != std::string::npos
              ? text.substr(start.size(), end - start.size())
@@ -620,7 +653,8 @@ TEST(ConsoleBenchTest, AVeryLongTimeAndAVeryShortTimeHaveAnExponent) {
 }
 
 sueve::BenchResult regression(double change) {
-  return {.median_ns = 12'400,
+  return {.samples_ns = {},
+          .median_ns = 12'400,
           .baseline_median_ns = 11'000,
           .change = change,
           .verdict = sueve::BenchVerdict::REGRESSION};
@@ -715,33 +749,33 @@ TEST(ConsoleSummaryTest, EachRepeatCountsItsOwnRegressions) {
 }
 
 TEST(ConsoleSummaryTest, WithOnlyPassedTestsHasNoOtherBlock) {
-  EXPECT_EQ(iteration_end_text({.test_count = 0, .suite_count = 0}),
+  EXPECT_EQ(iteration_end_text(passed_summary(0, 0)),
             "[==========] 0 tests from 0 test suites ran. (0 ms total)\n"
             "[  PASSED  ] 0 tests.\n");
-  EXPECT_EQ(
-      iteration_end_text({.test_count = 1, .suite_count = 1, .passed = 1}),
-      "[==========] 1 test from 1 test suite ran. (0 ms total)\n"
-      "[  PASSED  ] 1 test.\n");
-  EXPECT_EQ(iteration_end_text({.test_count = 2,
-                                .suite_count = 2,
-                                .passed = 2,
-                                .duration_ms = MAX_DURATION}),
+  EXPECT_EQ(iteration_end_text(passed_summary(1, 1)),
+            "[==========] 1 test from 1 test suite ran. (0 ms total)\n"
+            "[  PASSED  ] 1 test.\n");
+  RunSummary long_summary = passed_summary(2, 2);
+  long_summary.duration_ms = MAX_DURATION;
+  EXPECT_EQ(iteration_end_text(long_summary),
             "[==========] 2 tests from 2 test suites ran. "
             "(9223372036854775807 ms total)\n"
             "[  PASSED  ] 2 tests.\n");
 }
 
 TEST(ConsoleSummaryTest, AnExitCodeWithoutAFailedTestAddsNoBlock) {
-  EXPECT_EQ(
-      iteration_end_text(
-          {.test_count = 1, .suite_count = 1, .passed = 1, .exit_code = 1}),
-      "[==========] 1 test from 1 test suite ran. (0 ms total)\n"
-      "[  PASSED  ] 1 test.\n");
+  RunSummary summary = passed_summary(1, 1);
+  summary.exit_code = 1;
+  EXPECT_EQ(iteration_end_text(summary),
+            "[==========] 1 test from 1 test suite ran. (0 ms total)\n"
+            "[  PASSED  ] 1 test.\n");
 }
 
 TEST(ConsoleSummaryTest, ListsSkippedTests) {
-  EXPECT_EQ(iteration_end_text(
-                {.test_count = 2, .suite_count = 2, .skipped = {&PBR, &ADD}}),
+  EXPECT_EQ(iteration_end_text({.test_count = 2,
+                                .suite_count = 2,
+                                .failed = {},
+                                .skipped = {&PBR, &ADD}}),
             "[==========] 2 tests from 2 test suites ran. (0 ms total)\n"
             "[  PASSED  ] 0 tests.\n"
             "[  SKIPPED ] 2 tests, listed below:\n"
@@ -750,8 +784,10 @@ TEST(ConsoleSummaryTest, ListsSkippedTests) {
 }
 
 TEST(ConsoleSummaryTest, ListsFailedTests) {
-  EXPECT_EQ(iteration_end_text(
-                {.test_count = 2, .suite_count = 2, .failed = {&PBR, &ADD}}),
+  EXPECT_EQ(iteration_end_text({.test_count = 2,
+                                .suite_count = 2,
+                                .failed = {&PBR, &ADD},
+                                .skipped = {}}),
             "[==========] 2 tests from 2 test suites ran. (0 ms total)\n"
             "[  PASSED  ] 0 tests.\n"
             "[  FAILED  ] 2 tests, listed below:\n"
@@ -787,8 +823,7 @@ TEST(ConsoleSummaryTest, FailedCountHasAMinimumWidthOfTwo) {
 TEST(ConsoleSummaryTest, EachIterationPrintsItsOwn) {
   Console console(false);
   console.reporter().on_iteration_end(1, summary_with_failures(1));
-  console.reporter().on_iteration_end(
-      2, {.test_count = 1, .suite_count = 1, .passed = 1});
+  console.reporter().on_iteration_end(2, passed_summary(1, 1));
   EXPECT_EQ(console.text(),
             "[==========] 1 test from 1 test suite ran. (0 ms total)\n"
             "[  PASSED  ] 0 tests.\n"
@@ -852,11 +887,11 @@ TEST(ConsoleColorTest, RunLevelFailureHasNoColor) {
 
 TEST(ConsoleColorTest, UnknownFileHasNoColor) {
   Console console(true);
-  console.reporter().on_assertion_failed(ADD, {.message = "failure"});
-  console.reporter().on_run_level_failure({.message = "run level"});
-  console.reporter().on_test_end({.test_case = &PBR,
-                                  .status = TestStatus::SKIPPED,
-                                  .skip_reason = "fail-fast"});
+  console.reporter().on_assertion_failed(ADD, failure_without_file("failure"));
+  console.reporter().on_run_level_failure(failure_without_file("run level"));
+  TestResult skipped = result_of(PBR, TestStatus::SKIPPED);
+  skipped.skip_reason = "fail-fast";
+  console.reporter().on_test_end(skipped);
   EXPECT_EQ(console.text(),
             "unknown file: error: failure\n"
             "unknown file: error: run level\n"
@@ -867,7 +902,7 @@ TEST(ConsoleColorTest, UnknownFileHasNoColor) {
 
 TEST(ConsoleColorTest, OnlyTheTagHasColorAfterTheBanner) {
   Console console(true);
-  console.reporter().on_iteration_start(2, {.test_count = 1, .suite_count = 1});
+  console.reporter().on_iteration_start(2, counts(1, 1));
   EXPECT_EQ(console.text(),
             "\nRepeating all tests (iteration 2) . . .\n\n"
             "\x1b[32m[==========]\x1b[0m Running 1 test from 1 test suite.\n");
@@ -895,10 +930,9 @@ TEST(ConsoleFlushTest, AfterEachFailureLine) {
 
 TEST(ConsoleFlushTest, AfterEachResultLine) {
   Console console(false);
-  console.reporter().on_test_end({.test_case = &ADD});
+  console.reporter().on_test_end(result_of(ADD));
   EXPECT_TRUE(console.has_flushed_text());
-  console.reporter().on_test_end(
-      {.test_case = &ADD, .status = TestStatus::FAILED});
+  console.reporter().on_test_end(result_of(ADD, TestStatus::FAILED));
   EXPECT_TRUE(console.has_flushed_text());
   console.reporter().on_test_end(sample_skip());
   EXPECT_TRUE(console.has_flushed_text());
@@ -935,7 +969,7 @@ std::string gate_text(const GateResult& gate, bool color = false) {
 }
 
 TEST(ConsoleGateTest, AGateThatPassedGivesNoText) {
-  EXPECT_EQ(gate_text({.passed = true}, true), "");
+  EXPECT_EQ(gate_text({.passed = true, .reasons = {}}, true), "");
 }
 
 TEST(ConsoleGateTest, EachReasonHasALine) {
@@ -945,7 +979,7 @@ TEST(ConsoleGateTest, EachReasonHasALine) {
           {.kind = GateReasonKind::SKIP_NOT_ALLOWED,
            .suite = "Other",
            .name = "Test"},
-          {.kind = GateReasonKind::NO_TESTS_RAN}}};
+          {.kind = GateReasonKind::NO_TESTS_RAN, .suite = {}, .name = {}}}};
   EXPECT_EQ(gate_text(gate),
             "\n"
             "gate: no_checks: S.N\n"

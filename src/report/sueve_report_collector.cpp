@@ -34,7 +34,7 @@ void ResultsCollector::on_run_start(const RunInfo& info) {
 
 void ResultsCollector::on_iteration_start(int iteration,
                                           const RunInfo& /*info*/) {
-  _results.iterations.push_back({.number = iteration});
+  _results.iterations.push_back({.number = iteration, .results = {}});
 }
 
 void ResultsCollector::on_run_level_failure(const Failure& failure) {

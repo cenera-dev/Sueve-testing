@@ -62,16 +62,20 @@ void advance_timer_of_run() {
 }
 
 void attach_bench() {
-  sueve::detail::attach_bench_result({.iterations = CASES});
+  sueve::detail::attach_bench_result({.iterations = CASES, .samples_ns = {}});
 }
 
 void attach_property() {
-  sueve::detail::attach_property_result({.cases = CASES});
+  sueve::detail::attach_property_result({.cases = CASES, .counterexample = {}});
 }
 
 TestCase make_test(std::string_view suite, std::string_view name,
                    sueve::RunFn body) {
-  return {.suite = suite, .name = name, .run = body};
+  return {.suite = suite,
+          .name = name,
+          .location = {},
+          .run = body,
+          .suite_hooks = {}};
 }
 
 Tests one_test(sueve::RunFn body, Kind kind = Kind::UNIT) {
@@ -187,7 +191,10 @@ TEST(ResultsCollectorTest, TheDurationOfARepeatIsTheOneOfTheSummary) {
   constexpr std::int64_t duration_ns = 7;
   ResultsCollector collector(RunConfig{});
   collector.on_iteration_start(1, {});
-  collector.on_iteration_end(1, {.duration_ms = 9, .duration_ns = duration_ns});
+  collector.on_iteration_end(1, {.failed = {},
+                                 .skipped = {},
+                                 .duration_ms = 9,
+                                 .duration_ns = duration_ns});
   EXPECT_EQ(at(collector.take().iterations, 0).duration_ns, duration_ns);
 }
 
@@ -229,8 +236,10 @@ TEST(ResultsCollectorTest, TheArtifactsStay) {
   const TestCase test_case = make_test("A", "1", pass);
   ResultsCollector collector(RunConfig{});
   collector.on_iteration_start(1, {});
-  collector.on_test_end({.test_case = &test_case,
-                         .artifacts = {{.path = "a.png", .label = "A"}}});
+  sueve::TestResult with_artifact;
+  with_artifact.test_case = &test_case;
+  with_artifact.artifacts = {{.path = "a.png", .label = "A"}};
+  collector.on_test_end(with_artifact);
   const RunResults results = collector.take();
   const sueve::detail::StoredResult& result =
       at(at(results.iterations, 0).results, 0);

@@ -46,7 +46,12 @@ Run run(const std::vector<TestCase>& tests, const RunConfig& config,
 
 TestCase make_test(Kind kind, std::string_view suite, std::string_view name,
                    sueve::RunFn body) {
-  return {.kind = kind, .suite = suite, .name = name, .run = body};
+  return {.kind = kind,
+          .suite = suite,
+          .name = name,
+          .location = {},
+          .run = body,
+          .suite_hooks = {}};
 }
 
 void pass() {}

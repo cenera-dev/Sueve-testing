@@ -19,6 +19,7 @@ For the other variants, use one build folder for each variant:
 ```sh
 cmake -S . -B build/vs2026-shared -G "Visual Studio 18 2026" -A x64 -DSUEVE_BUILD_SHARED=ON
 cmake -S . -B build/vs2026-noexc -G "Visual Studio 18 2026" -A x64 -DSUEVE_EXCEPTIONS=OFF
+cmake -S . -B build/vs2026-clangcl -G "Visual Studio 18 2026" -A x64 -T ClangCL
 ```
 
 ### Check the tools with asturtool

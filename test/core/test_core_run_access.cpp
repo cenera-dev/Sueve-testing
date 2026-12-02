@@ -38,6 +38,15 @@ using sueve_test::keep_early_failures;
 
 using Lines = std::vector<std::string>;
 
+constexpr TestCase case_of(Kind kind, sueve::RunFn run = nullptr) {
+  return {.kind = kind,
+          .suite = "A",
+          .name = "1",
+          .location = {},
+          .run = run,
+          .suite_hooks = {}};
+}
+
 struct Seen {
   std::string event;
   bool in_run = false;
@@ -55,7 +64,7 @@ RunConfig* caller_config = nullptr;
 Seen look(std::string event) {
   const CurrentRun* run = current_run();
   if (run == nullptr) {
-    return Seen{.event = std::move(event)};
+    return Seen{.event = std::move(event), .filter = {}};
   }
   return Seen{.event = std::move(event),
               .in_run = true,
@@ -135,8 +144,7 @@ class SeeingOutputHost final : public sueve::Host {
 
 void run_kind(Kind kind, sueve::RunFn body, const RunConfig& config,
               sueve::Host& host, Reporter& reporter) {
-  const std::array tests{
-      TestCase{.kind = kind, .suite = "A", .name = "1", .run = body}};
+  const std::array tests{case_of(kind, body)};
   const std::array<Reporter*, 1> reporters{&reporter};
   sueve::detail::run_tests(tests, config, host, reporters);
 }
@@ -287,14 +295,11 @@ Lines seed_lines_of_stop(std::span<const TestCase> tests,
   return lines;
 }
 
-constexpr std::array ONE_TEST{
-    TestCase{.suite = "A", .name = "1", .run = see_body}};
-constexpr std::array ONE_TEST_WITHOUT_RUN{TestCase{.suite = "A", .name = "1"}};
+constexpr std::array ONE_TEST{case_of(Kind::UNIT, see_body)};
+constexpr std::array ONE_TEST_WITHOUT_RUN{case_of(Kind::UNIT)};
 
-constexpr std::array ONE_PROPERTY{TestCase{
-    .kind = Kind::PROPERTY, .suite = "A", .name = "1", .run = see_body}};
-constexpr std::array ONE_PROPERTY_WITHOUT_RUN{
-    TestCase{.kind = Kind::PROPERTY, .suite = "A", .name = "1"}};
+constexpr std::array ONE_PROPERTY{case_of(Kind::PROPERTY, see_body)};
+constexpr std::array ONE_PROPERTY_WITHOUT_RUN{case_of(Kind::PROPERTY)};
 
 constexpr std::string_view NO_MATCH =
     "warning: No tests matched the filter 'None.*'.";

@@ -20,8 +20,10 @@ namespace {
 constexpr std::uint32_t MAX_ULPS = 4;
 
 struct TextWithOperator : std::atomic<const char*> {
-  friend std::ostream& operator<<(std::ostream& os,
-                                  const TextWithOperator& text);
+  [[maybe_unused]] friend std::ostream& operator<<(
+      std::ostream& os, const TextWithOperator& /*text*/) {
+    return os;
+  }
 };
 
 static_assert(message_prints_standard_text<std::atomic<char*>>);

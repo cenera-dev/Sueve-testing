@@ -58,7 +58,11 @@ void do_nothing() {}
 void check() { EXPECT_EQ(1, 1); }
 
 TestCase make_test(std::string_view name, sueve::RunFn body) {
-  return {.suite = "A", .name = name, .run = body};
+  return {.suite = "A",
+          .name = name,
+          .location = {},
+          .run = body,
+          .suite_hooks = {}};
 }
 
 Tests one_test(sueve::RunFn body) { return {make_test("1", body)}; }

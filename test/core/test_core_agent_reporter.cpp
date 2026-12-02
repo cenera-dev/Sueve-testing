@@ -27,9 +27,13 @@ using sueve::detail::GateReason;
 using sueve::detail::GateReasonKind;
 using sueve::detail::GateResult;
 
-constexpr TestCase ADD{.suite = "Math", .name = "Add"};
-constexpr TestCase CHECKED{
-    .kind = Kind::PROPERTY, .suite = "Math", .name = "Checked"};
+constexpr TestCase ADD{
+    .suite = "Math", .name = "Add", .location = {}, .suite_hooks = {}};
+constexpr TestCase CHECKED{.kind = Kind::PROPERTY,
+                           .suite = "Math",
+                           .name = "Checked",
+                           .location = {},
+                           .suite_hooks = {}};
 
 class Agent {
  public:
@@ -54,16 +58,24 @@ Failure failure_at(std::uint_least32_t line, std::string message) {
       .file = "src/math_test.cpp", .line = line, .message = std::move(message)};
 }
 
+TestResult result_of(const TestCase& test_case,
+                     TestStatus status = TestStatus::PASSED) {
+  TestResult result;
+  result.test_case = &test_case;
+  result.status = status;
+  return result;
+}
+
 TestResult failed(const TestCase& test_case, std::vector<Failure> failures) {
-  return {.test_case = &test_case,
-          .status = TestStatus::FAILED,
-          .failures = std::move(failures)};
+  TestResult result = result_of(test_case, TestStatus::FAILED);
+  result.failures = std::move(failures);
+  return result;
 }
 
 std::string block_text(const TestResult& result, std::uint64_t seed = 0,
                        LocationStyle style = LocationStyle::GCC) {
   Agent agent(style);
-  agent.reporter().on_run_start({.seed = seed});
+  agent.reporter().on_run_start({.seed = seed, .filter = {}});
   agent.reporter().on_test_end(result);
   return agent.text();
 }
@@ -87,10 +99,11 @@ std::string summary_of(int exit_code, const std::optional<GateResult>& gate) {
 
 TEST(AgentReporterTest, ATestCaseThatPassedOrIsSkippedPrintsNothing) {
   Agent agent;
-  agent.reporter().on_run_start({.seed = 7});
-  agent.reporter().on_test_end({.test_case = &ADD});
-  agent.reporter().on_test_end(
-      {.test_case = &ADD, .status = TestStatus::SKIPPED, .skip_reason = "x"});
+  agent.reporter().on_run_start({.seed = 7, .filter = {}});
+  agent.reporter().on_test_end(result_of(ADD));
+  TestResult skipped = result_of(ADD, TestStatus::SKIPPED);
+  skipped.skip_reason = "x";
+  agent.reporter().on_test_end(skipped);
   EXPECT_EQ(agent.text(), "");
 }
 
@@ -122,8 +135,9 @@ TEST(AgentReporterTest, TheLocationHasTheStyleOfTheReporter) {
   EXPECT_EQ(lines_of(block_text(failed(ADD, {failure_at(4, "x")}), 0,
                                 LocationStyle::MSVC))[1],
             "src/math_test.cpp(4): error: x");
-  EXPECT_EQ(lines_of(block_text(failed(ADD, {{.message = "x"}})))[1],
-            "unknown file: error: x");
+  EXPECT_EQ(
+      lines_of(block_text(failed(ADD, {{.file = {}, .message = "x"}})))[1],
+      "unknown file: error: x");
 }
 
 TEST(AgentReporterTest, ABlockHasFiveFailuresAtMost) {
@@ -165,7 +179,8 @@ TEST(AgentReporterTest, ABlockHasTwentyLinesAtMostAndKeepsItsLastLine) {
 }
 
 std::string failure_line_of(const std::string& message) {
-  return lines_of(block_text(failed(ADD, {{.message = message}})))[1];
+  return lines_of(
+      block_text(failed(ADD, {{.file = {}, .message = message}})))[1];
 }
 
 constexpr std::string_view PREFIX = "unknown file: error: ";
@@ -222,8 +237,8 @@ TEST(AgentReporterTest, ALineHasNoCarriageReturn) {
 
 TEST(AgentReporterTest, TheMarkOfAFullLineKeepsTheLimit) {
   const std::string fits(300 - PREFIX.size(), 'a');
-  const std::vector<std::string> lines = lines_of(block_text(
-      failed(ADD, std::vector<Failure>(6, Failure{.message = fits}))));
+  const std::vector<std::string> lines = lines_of(block_text(failed(
+      ADD, std::vector<Failure>(6, Failure{.file = {}, .message = fits}))));
   ASSERT_EQ(lines.size(), 7U);
   EXPECT_EQ(lines[5],
             prefixed(fits).substr(0, BYTES_BEFORE_THE_MARK) + " [cut]");
@@ -264,7 +279,7 @@ TEST(AgentReporterTest, TenBlocksHaveNoCountOfOthers) {
 
 TEST(AgentReporterTest, ARunLevelFailureIsOneBlockWithoutAReproduceLine) {
   Agent agent;
-  agent.reporter().on_run_start({.seed = 5});
+  agent.reporter().on_run_start({.seed = 5, .filter = {}});
   agent.reporter().on_run_level_failure(failure_at(8, "late\nfailure"));
   EXPECT_EQ(agent.text(),
             "FAIL (run level)\nsrc/math_test.cpp:8: error: late\nfailure\n");
@@ -329,10 +344,9 @@ TEST(AgentReporterTest, AWarningAndAnErrorHaveAPrefix) {
 
 TEST(AgentReporterTest, TheSummaryCountsEachResult) {
   Agent agent;
-  agent.reporter().on_test_end({.test_case = &ADD});
-  agent.reporter().on_test_end({.test_case = &ADD});
-  agent.reporter().on_test_end(
-      {.test_case = &ADD, .status = TestStatus::SKIPPED});
+  agent.reporter().on_test_end(result_of(ADD));
+  agent.reporter().on_test_end(result_of(ADD));
+  agent.reporter().on_test_end(result_of(ADD, TestStatus::SKIPPED));
   fail_times(agent.reporter(), 1);
   agent.reporter().write_summary(1, std::nullopt, false);
   EXPECT_TRUE(agent.text().ends_with(
@@ -346,7 +360,7 @@ TEST(AgentReporterTest, TheSummaryOfAStopHasZeros) {
 }
 
 TEST(AgentReporterTest, TheSummaryHasTheGateOfAStrictRun) {
-  EXPECT_EQ(summary_of(0, GateResult{.passed = true}),
+  EXPECT_EQ(summary_of(0, GateResult{.passed = true, .reasons = {}}),
             "sueve: 0 passed, 0 failed, 0 skipped, exit 0, gate PASSED\n");
   EXPECT_EQ(summary_of(2, GateResult{}),
             "sueve: 0 passed, 0 failed, 0 skipped, exit 2, gate FAILED\n");

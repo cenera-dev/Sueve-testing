@@ -40,7 +40,11 @@ void fail() { ADD_FAILURE() << "planned"; }
 Tests tests_of(sueve::RunFn body, std::size_t count = 1) {
   Tests tests;
   for (std::size_t index = 0; index < count; ++index) {
-    tests.push_back({.suite = "A", .name = NAMES[index], .run = body});
+    tests.push_back({.suite = "A",
+                     .name = NAMES[index],
+                     .location = {},
+                     .run = body,
+                     .suite_hooks = {}});
   }
   return tests;
 }

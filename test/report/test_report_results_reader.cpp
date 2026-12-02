@@ -154,8 +154,17 @@ StoredResult bench_result(std::string name, TestStatus status,
           .line = 7,
           .duration_ns = std::numeric_limits<std::int64_t>::max(),
           .failures = {{.file = "f", .message = "m\n"}},
+          .skip = {},
           .artifacts = {{.path = "p", .label = "l"}},
-          .bench = std::move(bench)};
+          .bench = std::move(bench),
+          .property = {}};
+}
+
+StoredResult unit_result(std::string name) {
+  StoredResult result;
+  result.suite = "Suite";
+  result.name = std::move(name);
+  return result;
 }
 
 BenchResult measured(double median) {
@@ -181,8 +190,9 @@ void expect_measured(const RecordedBench& bench, double median) {
 }
 
 RecordedResults read_again(std::vector<StoredResult> results) {
-  return recorded_bytes(
-      results_text({.iterations = {{.results = std::move(results)}}}));
+  RunResults written;
+  written.iterations.push_back({.results = std::move(results)});
+  return recorded_bytes(results_text(written));
 }
 
 TEST(ResultsReaderTest, TextOfTheWriterIsReadAgain) {
@@ -194,7 +204,7 @@ TEST(ResultsReaderTest, TextOfTheWriterIsReadAgain) {
                       .exceptions = true},
       .run = {.filter = "*", .bench = true},
       .messages = {{.text = "w"}},
-      .run_level_failures = {{.message = "r"}},
+      .run_level_failures = {{.file = {}, .message = "r"}},
       .gate = GateResult{.reasons = {{.suite = "S", .name = "N"}}},
       .iterations = {
           {.number = 1,
@@ -204,7 +214,7 @@ TEST(ResultsReaderTest, TextOfTheWriterIsReadAgain) {
                bench_result("A", TestStatus::PASSED, measured(2.25)),
                bench_result("Failed", TestStatus::FAILED, measured(3)),
                bench_result("OnePass", TestStatus::PASSED, std::nullopt),
-               {.suite = "Suite", .name = "Unit"},
+               unit_result("Unit"),
                bench_result("\xC3\xA9 \"\x01", TestStatus::PASSED,
                             measured(12345.678901234567))}}}};
   const RecordedResults results = recorded_bytes(results_text(written));
@@ -289,15 +299,13 @@ TEST(ResultsReaderTest, EachVerdictIsReadAgain) {
 }
 
 TEST(ResultsReaderTest, PropertiesAndSkipsAreReadAgain) {
-  const StoredResult property{
-      .kind = Kind::PROPERTY,
-      .suite = "Suite",
-      .name = "Property",
-      .status = TestStatus::FAILED,
-      .property =
-          PropertyResult{.cases = 100,
-                         .seed = std::numeric_limits<std::uint64_t>::max(),
-                         .counterexample = {{.name = "a", .text = "\"1\""}}}};
+  StoredResult property = unit_result("Property");
+  property.kind = Kind::PROPERTY;
+  property.status = TestStatus::FAILED;
+  property.property =
+      PropertyResult{.cases = 100,
+                     .seed = std::numeric_limits<std::uint64_t>::max(),
+                     .counterexample = {{.name = "a", .text = "\"1\""}}};
   StoredResult skipped =
       bench_result("Skipped", TestStatus::SKIPPED, measured(1));
   skipped.skip = StoredSkip{.reason = "why\n", .file = "f", .line = 3};

@@ -60,7 +60,9 @@ std::vector<std::string> gate_reason_lines(
 Gate::Gate(AllowedSkips allowed_skips)
     : _allowed_skips(std::move(allowed_skips)) {}
 
-void Gate::add(GateReasonKind kind) { add_reason({.kind = kind}); }
+void Gate::add(GateReasonKind kind) {
+  add_reason({.kind = kind, .suite = {}, .name = {}});
+}
 
 void Gate::add(GateReasonKind kind, const TestCase& test_case) {
   add_reason({.kind = kind,

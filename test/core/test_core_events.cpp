@@ -2,6 +2,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "core/test_core_event_recorder.hpp"
@@ -16,17 +17,28 @@ using Events = std::vector<std::string>;
 
 static_assert(std::has_virtual_destructor_v<Reporter>);
 
-constexpr sueve::TestCase TEST_CASE{.suite = "Suite", .name = "Name"};
+constexpr sueve::TestCase TEST_CASE{
+    .suite = "Suite", .name = "Name", .location = {}, .suite_hooks = {}};
+
+sueve::Failure failure_with(std::string message) {
+  return {.file = {}, .message = std::move(message)};
+}
+
+sueve::TestResult passed_result() {
+  sueve::TestResult result;
+  result.test_case = &TEST_CASE;
+  return result;
+}
 
 void send_all_events(Reporter& reporter) {
   reporter.on_run_start({});
   reporter.on_iteration_start(1, {});
   reporter.on_suite_start({.name = "Suite"});
   reporter.on_test_start(TEST_CASE);
-  reporter.on_assertion_failed(TEST_CASE, {.message = "failed"});
-  reporter.on_run_level_failure({.message = "outside"});
-  reporter.on_bench_result(TEST_CASE, {.iterations = 3});
-  reporter.on_test_end({.test_case = &TEST_CASE});
+  reporter.on_assertion_failed(TEST_CASE, failure_with("failed"));
+  reporter.on_run_level_failure(failure_with("outside"));
+  reporter.on_bench_result(TEST_CASE, {.iterations = 3, .samples_ns = {}});
+  reporter.on_test_end(passed_result());
   reporter.on_suite_end({.name = "Suite"});
   reporter.on_iteration_end(1, {});
   reporter.on_run_end({});
@@ -40,10 +52,11 @@ void call_all_base_functions(sueve_test::EventRecorder& recorder) {
   recorder.Reporter::on_iteration_start(1, {});
   recorder.Reporter::on_suite_start({.name = "Suite"});
   recorder.Reporter::on_test_start(TEST_CASE);
-  recorder.Reporter::on_assertion_failed(TEST_CASE, {.message = "failed"});
-  recorder.Reporter::on_run_level_failure({.message = "outside"});
-  recorder.Reporter::on_bench_result(TEST_CASE, {.iterations = 3});
-  recorder.Reporter::on_test_end({.test_case = &TEST_CASE});
+  recorder.Reporter::on_assertion_failed(TEST_CASE, failure_with("failed"));
+  recorder.Reporter::on_run_level_failure(failure_with("outside"));
+  recorder.Reporter::on_bench_result(TEST_CASE,
+                                     {.iterations = 3, .samples_ns = {}});
+  recorder.Reporter::on_test_end(passed_result());
   recorder.Reporter::on_suite_end({.name = "Suite"});
   recorder.Reporter::on_iteration_end(1, {});
   recorder.Reporter::on_run_end({});
@@ -87,8 +100,11 @@ TEST(ReporterTest, OneOverrideLeavesTheOtherEventsEmpty) {
 TEST(RunSummaryTest, TheDurationInNanosecondsIsTheLastMember) {
   const sueve::RunSummary empty;
   EXPECT_EQ(empty.duration_ns, 0);
-  const sueve::RunSummary summary{
-      .duration_ms = 1, .exit_code = 2, .duration_ns = 3};
+  const sueve::RunSummary summary{.failed = {},
+                                  .skipped = {},
+                                  .duration_ms = 1,
+                                  .exit_code = 2,
+                                  .duration_ns = 3};
   const auto& [test_count, suite_count, passed, failed, skipped, sixth, seventh,
                eighth] = summary;
   EXPECT_EQ(sixth, 1);
@@ -108,10 +124,13 @@ TEST(TestResultTest, TheNewMembersAreEmptyByDefault) {
 
 TEST(TestResultTest, TheNewMembersFollowTheOldOnesInOrder) {
   const sueve::TestResult result{
+      .failures = {},
+      .skip_reason = {},
+      .skip_file = {},
       .duration_ms = 1,
       .duration_ns = 2,
-      .bench = sueve::BenchResult{.iterations = 3},
-      .property = sueve::PropertyResult{.cases = 4},
+      .bench = sueve::BenchResult{.iterations = 3, .samples_ns = {}},
+      .property = sueve::PropertyResult{.cases = 4, .counterexample = {}},
       .artifacts = {{.path = "path", .label = "label"}},
       .checks = 5,
       .succeeds = 6};

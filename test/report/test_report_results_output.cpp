@@ -81,7 +81,12 @@ void must_not_run() { report("a test ran"); }
 
 TestCase make_test(std::string_view suite, std::string_view name,
                    sueve::RunFn body, Kind kind = Kind::UNIT) {
-  return {.kind = kind, .suite = suite, .name = name, .run = body};
+  return {.kind = kind,
+          .suite = suite,
+          .name = name,
+          .location = {},
+          .run = body,
+          .suite_hooks = {}};
 }
 
 Tests one_test(sueve::RunFn body = pass) { return {make_test("A", "1", body)}; }

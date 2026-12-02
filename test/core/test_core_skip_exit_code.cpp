@@ -84,7 +84,11 @@ void skip() { SKIP("no GPU"); }
 void fail() { ADD_FAILURE() << "planned"; }
 
 TestCase make_test(std::string_view name, sueve::RunFn body) {
-  return {.suite = "A", .name = name, .run = body};
+  return {.suite = "A",
+          .name = name,
+          .location = {},
+          .run = body,
+          .suite_hooks = {}};
 }
 
 Tests check_and_skip() {

@@ -39,11 +39,21 @@ RecordedBench recorded_bench(const std::string& suite, const std::string& name,
 }
 
 BenchResult result_of(double time_ns) {
-  return {.median_ns = time_ns,
+  return {.samples_ns = {},
+          .median_ns = time_ns,
           .low_ns = time_ns,
           .high_ns = time_ns,
           .min_ns = time_ns,
           .max_ns = time_ns};
+}
+
+constexpr sueve::TestCase case_of(sueve::Kind kind, std::string_view suite,
+                                  std::string_view name) {
+  return {.kind = kind,
+          .suite = suite,
+          .name = name,
+          .location = {},
+          .suite_hooks = {}};
 }
 
 struct FullName {
@@ -54,7 +64,8 @@ struct FullName {
 BenchResult compared(const Baseline& baseline, const FullName& full_name,
                      double time_ns = 20) {
   BenchResult result = result_of(time_ns);
-  baseline.compare({.suite = full_name.suite, .name = full_name.name}, result);
+  baseline.compare(case_of(sueve::Kind::UNIT, full_name.suite, full_name.name),
+                   result);
   return result;
 }
 
@@ -159,13 +170,10 @@ BenchVerdict verdict_with_registered(
 }
 
 TEST(BenchBaselineTest, TwoRegisteredBenchmarksWithOneReplacedNameAreNone) {
-  const sueve::TestCase first{
-      .kind = sueve::Kind::BENCH, .suite = "S", .name = "\xFE"};
-  const sueve::TestCase second{
-      .kind = sueve::Kind::BENCH, .suite = "S", .name = "\xFF"};
-  const sueve::TestCase unit{.suite = "S", .name = "\xFF"};
-  const sueve::TestCase other{
-      .kind = sueve::Kind::BENCH, .suite = "T", .name = "\xFF"};
+  const sueve::TestCase first = case_of(sueve::Kind::BENCH, "S", "\xFE");
+  const sueve::TestCase second = case_of(sueve::Kind::BENCH, "S", "\xFF");
+  const sueve::TestCase unit = case_of(sueve::Kind::UNIT, "S", "\xFF");
+  const sueve::TestCase other = case_of(sueve::Kind::BENCH, "T", "\xFF");
   EXPECT_EQ(verdict_with_registered({first, second}), BenchVerdict::NONE);
   EXPECT_EQ(verdict_with_registered({first}), BenchVerdict::REGRESSION);
   EXPECT_EQ(verdict_with_registered({first, unit, other}),

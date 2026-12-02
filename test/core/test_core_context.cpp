@@ -72,8 +72,17 @@ class TestedRun {
   RunScope _scope{EarlierFailures::KEEP};
 };
 
-constexpr TestCase OUTER_CASE{.suite = "Outer", .name = "Case"};
-constexpr TestCase OTHER_CASE{.suite = "Outer", .name = "Other"};
+constexpr TestCase case_of(std::string_view suite, std::string_view name,
+                           sueve::RunFn run = nullptr) {
+  return {.suite = suite,
+          .name = name,
+          .location = {},
+          .run = run,
+          .suite_hooks = {}};
+}
+
+constexpr TestCase OUTER_CASE = case_of("Outer", "Case");
+constexpr TestCase OTHER_CASE = case_of("Outer", "Other");
 
 void fail(std::string message) {
   report_failure(std::source_location{}, false, std::move(message));
@@ -177,8 +186,7 @@ void react_two_times() {
 
 int run_inner(sueve::RunFn run, const sueve::RunConfig& config,
               sueve::Host& host, std::span<Reporter* const> reporters) {
-  const std::array tests{
-      TestCase{.suite = "Inner", .name = "Case", .run = run}};
+  const std::array tests{case_of("Inner", "Case", run)};
   return sueve::detail::run_tests(tests, config, host, reporters);
 }
 
@@ -363,7 +371,8 @@ NewRun look_into_new_run() {
   const std::array<Reporter*, 1> reporters{&recorder};
   const RunScope inner(EarlierFailures::TAKE);
   NewRun seen{.view = current_view(),
-              .suppressed = lines_of(take_suppressed_failures())};
+              .suppressed = lines_of(take_suppressed_failures()),
+              .events = {}};
   fail("inner");
   send_run_level_failures(reporters);
   seen.events = recorder.events();
@@ -1281,7 +1290,7 @@ TEST(ContextSuppressedTest, RecordedFailuresKeepTheirData) {
                                             .line = here.line(),
                                             .fatal = true,
                                             .message = "first"},
-                                    Failure{.message = "second"}};
+                                    Failure{.file = {}, .message = "second"}};
   TestResult result;
   {
     const TestedRun run;

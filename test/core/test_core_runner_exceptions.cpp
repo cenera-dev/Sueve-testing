@@ -70,8 +70,11 @@ void throw_unknown() { throw 1; }
 
 TestCase make_test(std::string_view name, sueve::RunFn body,
                    SuiteHooks hooks = {}) {
-  return TestCase{
-      .suite = "A", .name = name, .run = body, .suite_hooks = hooks};
+  return TestCase{.suite = "A",
+                  .name = name,
+                  .location = {},
+                  .run = body,
+                  .suite_hooks = hooks};
 }
 
 Run run_body(sueve::RunFn body) {

@@ -3,6 +3,7 @@
 #include <ostream>
 #include <source_location>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -44,6 +45,15 @@ class CountRecorder final : public sueve::Reporter {
   std::vector<Count> _counts;
 };
 
+TestCase case_of(std::string_view suite, std::string_view name,
+                 sueve::RunFn run, sueve::SuiteHooks hooks = {}) {
+  return {.suite = suite,
+          .name = name,
+          .location = {},
+          .run = run,
+          .suite_hooks = hooks};
+}
+
 std::vector<Count> counts_of_tests(const std::vector<TestCase>& tests,
                                    sueve::Reporter* extra = nullptr) {
   sueve_test::FakeHost host;
@@ -57,7 +67,7 @@ std::vector<Count> counts_of_tests(const std::vector<TestCase>& tests,
 
 Count count_of(sueve::RunFn body, sueve::Reporter* extra = nullptr) {
   const std::vector<Count> counts =
-      counts_of_tests({{.suite = "A", .name = "1", .run = body}}, extra);
+      counts_of_tests({case_of("A", "1", body)}, extra);
   return counts.size() == 1 ? counts.front() : Count{.checks = 999};
 }
 
@@ -185,19 +195,15 @@ TEST(CheckCountTest, EachStepOfTheTestCaseCounts) {
 }
 
 TEST(CheckCountTest, SuiteHooksDoNotCount) {
-  const std::vector<Count> counts = counts_of_tests(
-      {{.suite = "A",
-        .name = "1",
-        .run = check_one,
-        .suite_hooks = {.set_up = check_one, .tear_down = check_one}}});
+  const std::vector<Count> counts = counts_of_tests({case_of(
+      "A", "1", check_one, {.set_up = check_one, .tear_down = check_one})});
   EXPECT_EQ(counts, std::vector<Count>{{.checks = 1}});
 }
 
 TEST(CheckCountTest, EachTestCaseHasItsOwnCount) {
-  const std::vector<Count> counts =
-      counts_of_tests({{.suite = "A", .name = "1", .run = check_one},
-                       {.suite = "A", .name = "2", .run = do_nothing},
-                       {.suite = "A", .name = "3", .run = [] { SUCCEED(); }}});
+  const std::vector<Count> counts = counts_of_tests(
+      {case_of("A", "1", check_one), case_of("A", "2", do_nothing),
+       case_of("A", "3", [] { SUCCEED(); })});
   EXPECT_EQ(counts, (std::vector<Count>{
                         {.checks = 1}, {}, {.checks = 1, .succeeds = 1}}));
 }
@@ -207,8 +213,7 @@ std::vector<Count> nested_counts;
 TEST(CheckCountTest, ANestedRunDoesNotCountForTheOuterTestCase) {
   const Count outer = count_of([] {
     check_one();
-    nested_counts =
-        counts_of_tests({{.suite = "B", .name = "1", .run = check_one}});
+    nested_counts = counts_of_tests({case_of("B", "1", check_one)});
   });
   EXPECT_EQ(outer, Count{.checks = 1});
   EXPECT_EQ(nested_counts, std::vector<Count>{{.checks = 1}});
@@ -266,7 +271,7 @@ TEST(CheckCountTest, TheChecksOfAnotherThreadDoNotCount) {
 
 TEST(CheckCountTest, TheThreadOfTheRunCountsAgainAfterANestedRun) {
   EXPECT_EQ(count_of([] {
-              counts_of_tests({{.suite = "B", .name = "1", .run = check_one}});
+              counts_of_tests({case_of("B", "1", check_one)});
               check_one();
               check_in_another_thread();
             }),

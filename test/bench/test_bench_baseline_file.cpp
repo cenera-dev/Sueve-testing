@@ -45,15 +45,17 @@ std::string invalid_json(const std::string& reason) {
 TEST(BenchBaselineFileTest, GivesTheBenchmarksOfTheFile) {
   sueve::detail::RunResults results;
   results.environment.compiler = "X 1";
-  results.iterations.push_back(
-      {.results = {{.kind = sueve::Kind::BENCH,
-                    .suite = "S",
-                    .name = "N",
-                    .bench = sueve::BenchResult{.median_ns = 3,
-                                                .low_ns = 2,
-                                                .high_ns = 4,
-                                                .min_ns = 1,
-                                                .max_ns = 5}}}});
+  sueve::detail::StoredResult benchmark;
+  benchmark.kind = sueve::Kind::BENCH;
+  benchmark.suite = "S";
+  benchmark.name = "N";
+  benchmark.bench = sueve::BenchResult{.samples_ns = {},
+                                       .median_ns = 3,
+                                       .low_ns = 2,
+                                       .high_ns = 4,
+                                       .min_ns = 1,
+                                       .max_ns = 5};
+  results.iterations.push_back({.results = {benchmark}});
   const BaselineReading reading =
       reading_of(sueve::detail::results_text(results));
   const auto* const recorded = std::get_if<RecordedResults>(&reading);

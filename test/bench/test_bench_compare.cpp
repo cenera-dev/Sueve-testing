@@ -27,7 +27,8 @@ constexpr BenchTimes FASTER{
 BenchResult compared(const BenchTimes& times,
                      const BenchTimes& baseline = BASELINE,
                      double threshold = 10) {
-  BenchResult result{.median_ns = times.median_ns,
+  BenchResult result{.samples_ns = {},
+                     .median_ns = times.median_ns,
                      .low_ns = times.low_ns,
                      .high_ns = times.high_ns,
                      .min_ns = times.min_ns};

@@ -57,7 +57,8 @@ void call_current_body(std::uint64_t value) {
 constexpr TestCase PROPERTY_CASE{.kind = sueve::Kind::PROPERTY,
                                  .suite = "Property",
                                  .name = "Case",
-                                 .location = std::source_location::current()};
+                                 .location = std::source_location::current(),
+                                 .suite_hooks = {}};
 
 void run_current_body() {
   sueve::detail::run_property(&call_current_body, PROPERTY_CASE,
@@ -110,7 +111,8 @@ TestResult result_of(Body body, const RunConfig& config = {.seed = 7}) {
 }
 
 PropertyResult property_of(const TestResult& result) {
-  return result.property.value_or(PropertyResult{.cases = 9999});
+  return result.property.value_or(
+      PropertyResult{.cases = 9999, .counterexample = {}});
 }
 
 void pass(std::uint64_t /*value*/) {}
@@ -503,7 +505,9 @@ TEST(PropertyRunTest, TheReproduceLineGivesTheCounterexampleAgain) {
 
 constexpr TestCase SPECIAL{.kind = sueve::Kind::PROPERTY,
                            .suite = "Outer-Suite:1",
-                           .name = "a*b $\xc3\xb6"};
+                           .name = "a*b $\xc3\xb6",
+                           .location = {},
+                           .suite_hooks = {}};
 
 void run_special() {
   sueve::detail::run_property(&fail_for_large, SPECIAL, "std::uint64_t value");

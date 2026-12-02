@@ -75,8 +75,11 @@ class BenchRun {
     BenchHost host;
     ResultRecorder recorder;
     const std::array<sueve::Reporter*, 1> reporters{&recorder};
-    const std::array tests{
-        sueve::TestCase{.suite = "Bench", .name = "Case", .run = &run_case}};
+    const std::array tests{sueve::TestCase{.suite = "Bench",
+                                           .name = "Case",
+                                           .location = {},
+                                           .run = &run_case,
+                                           .suite_hooks = {}}};
     _host = &host;
     _body = body;
     _setup = setup;

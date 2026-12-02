@@ -198,7 +198,7 @@ class Measurement {
   const Timer& _timer;
   int _sample_count;
   BenchScale _scale;
-  BenchResult _result{.iterations = 1};
+  BenchResult _result{.iterations = 1, .samples_ns = {}};
   std::int64_t _last_ns = std::numeric_limits<std::int64_t>::min();
 };
 
