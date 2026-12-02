@@ -15,13 +15,22 @@
 
 namespace sueve::detail {
 
+// Outside the unnamed namespace: Clang reports an internal hidden friend that
+// is only declared as not needed.
+namespace unit_compare_probe {
+
+struct TextWithOperator : std::atomic<const char*> {
+  friend std::ostream& operator<<(std::ostream& os,
+                                  const TextWithOperator& text);
+};
+
+}  // namespace unit_compare_probe
+
 namespace {
 
-constexpr std::uint32_t MAX_ULPS = 4;
+using unit_compare_probe::TextWithOperator;
 
-struct TextWithOperator : std::atomic<const char*> {};
-[[maybe_unused]] std::ostream& operator<<(std::ostream& os,
-                                          const TextWithOperator& text);
+constexpr std::uint32_t MAX_ULPS = 4;
 
 static_assert(message_prints_standard_text<std::atomic<char*>>);
 static_assert(message_prints_standard_text<std::atomic<const char*>>);

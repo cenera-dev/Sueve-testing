@@ -80,11 +80,23 @@ static_assert(!RunConfig{}.allowed_skips_path.has_value());
 static_assert(RunConfig{}.reporter == ReporterKind::CONSOLE);
 static_assert(RunConfig{}.skip_exit_code == 0);
 
+// Outside the unnamed namespace: Clang reports an internal hidden friend that
+// is only declared as not needed.
+namespace static_check_probe {
+
+struct TextWithOperator : std::atomic<const char*> {
+  friend std::ostream& operator<<(std::ostream& os,
+                                  const TextWithOperator& text);
+};
+
+}  // namespace static_check_probe
+
 namespace {
 
 using detail::PRINT_RULE;
 using detail::PrintRule;
 using detail::prints_standard_text;
+using static_check_probe::TextWithOperator;
 
 struct CustomOnly {};
 [[maybe_unused]] void print_to(const CustomOnly& value, std::ostream& os);
@@ -100,10 +112,6 @@ enum class CustomEnum : std::uint8_t { VALUE };
 struct StreamOnly {};
 [[maybe_unused]] std::ostream& operator<<(std::ostream& os,
                                           const StreamOnly& value);
-
-struct TextWithOperator : std::atomic<const char*> {};
-[[maybe_unused]] std::ostream& operator<<(std::ostream& os,
-                                          const TextWithOperator& text);
 
 enum class StreamEnum : std::uint8_t { VALUE };
 [[maybe_unused]] std::ostream& operator<<(std::ostream& os, StreamEnum value);
