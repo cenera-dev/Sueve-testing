@@ -76,7 +76,7 @@ The fast gate has `-DMODE=fast` before `-P`. Section 6 says when. Only `sueve ga
 
 The build uses Visual Studio 2026 (MSVC) through the CMake Visual Studio generator.
 
-Requirements: CMake 3.24 or later (CMake 4.2 or later for the presets), Visual Studio 2026 18.0 or later, `/std:c++20`. Build output goes to `build/<preset>/`. Project version: `0.1.0`.
+Requirements: CMake 3.24 or later (CMake 4.2 or later for the presets), Visual Studio 2026 18.0 or later, `/std:c++20`. The gate also needs git 2.31 or later, the Clang tools of Visual Studio 2026 (clang-format and clang-tidy 22), Pierzu, and Python 3.11 or later as `python` for the Claude guard. `asturtool check` checks them all (`asturtool.toml`). Build output goes to `build/<preset>/`. Project version: `0.1.0`.
 
 ```
 cmake --preset vs2026            # configure (Visual Studio 18 2026, x64)
