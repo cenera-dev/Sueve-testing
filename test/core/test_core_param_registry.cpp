@@ -35,7 +35,9 @@ const int SECOND_VALUE = 8;
 constexpr std::array<const void*, 2> INSTANCES{&FIRST_VALUE, &SECOND_VALUE};
 
 std::vector<const void*> two_instances() {
-  return {INSTANCES.begin(), INSTANCES.end()};
+  // Not {INSTANCES.begin(), INSTANCES.end()}: where the iterators are pointers
+  // (libstdc++), that is a list of the two iterators.
+  return {INSTANCES.front(), INSTANCES.back()};
 }
 
 std::vector<const void*> no_instances() { return {}; }
