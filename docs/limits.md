@@ -12,7 +12,8 @@ This page lists all known limits of this version. Most limits have a simple solu
 - Built-in matchers.
 - Chaos tests, fuzz tests and image tests.
 - Parameterized benchmarks and benchmarks with a fixture.
-- HTML reports and files attached to results.
+- Files attached to results.
+- HTML reports. They are not planned. Other tools can read the [results file](results.md).
 - Parallel runs. All test cases run on one thread. Do not use checks in other threads.
 - Install rules. See [Build and use](build.md).
 - Sharding, a JUnit XML file, timeouts and a run of only the failed test cases. CTest gives them. See [Coming from GoogleTest](coming_from_gtest.md#what-sueve-leaves-to-ctest).

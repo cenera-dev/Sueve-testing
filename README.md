@@ -8,7 +8,7 @@ sueve is a C++20 testing library for a game engine. It also works in other C++ p
 
 - Its macros and its console output are like those of GoogleTest: `TEST`, `TEST_F`, `TEST_P`, `TYPED_TEST`, `EXPECT_*` and `ASSERT_*`.
 - It has benchmarks with a baseline, and property tests that shrink a failed case.
-- It writes coloured output in a Windows console, and a JSON results file. HTML reports are not in this version.
+- It writes coloured output in a Windows console, and a JSON results file. It makes no HTML reports.
 - `sueve_discover_tests()` makes one CTest test for each test case.
 - It needs only CMake, a C++20 compiler and the C++ standard library.
 - It works with exceptions and RTTI turned off. An `ASSERT_*` check uses `return`, not `throw`.

@@ -1,6 +1,6 @@
 # CLAUDE.md — sueve
 
-sueve is a C++20 testing library for a game engine. It has a GTest-like API, benchmarks, coloured console output and HTML reports.
+sueve is a C++20 testing library for a game engine. It has a GTest-like API, benchmarks, coloured console output and a JSON results file.
 
 ## 1. Start here
 
