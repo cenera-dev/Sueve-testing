@@ -39,6 +39,11 @@ clean_gate_environment()
 if(NOT DEFINED MODE)
   set(MODE full)
 endif()
+pierzu_argument_error("${MODE}" "${PIERZU}" pierzu_error)
+if(NOT pierzu_error STREQUAL "")
+  message("sueve gate: FAILED (arguments)")
+  cmake_language(EXIT 1)
+endif()
 mode_of_the_run("${MODE}" "${PIERZU}" run_mode)
 commit_of(HEAD commit)
 remove_record("${run_mode}" "${CONFIG}" "${commit}")
@@ -89,7 +94,7 @@ END
 
 install_hooks() { (cd "$main" && sh tools/hooks/sueve_hooks.sh install) >/dev/null || exit 2; }
 
-run_gate() { (cd "$1" && cmake -DBUILD_DIR=build/vs2026 -DCONFIG="${3:-Debug}" ${2:+-DMODE=$2} ${4:+-DPIERZU=$4} -P tools/sueve_gate.cmake 2>&1); }
+run_gate() { (cd "$1" && CI=$5 cmake -DBUILD_DIR=build/vs2026 -DCONFIG="${3:-Debug}" ${2:+-DMODE=$2} ${4:+-DPIERZU=$4} -P tools/sueve_gate.cmake 2>&1); }
 
 refs() { git -C "$wt" for-each-ref; git -C "$wt" rev-parse HEAD; }
 
@@ -380,7 +385,9 @@ github_forms() {
   github_form 'pull of a protected change' moved 'push_to_github tools/n.txt; push_to_github .github/a.yml' 'g pull -q --ff-only origin main'
   github_form 'merge --ff-only of origin/main after a fetch' moved 'push_to_github f.txt; g fetch -q origin' 'g merge -q --ff-only origin/main'
   github_form 'forged origin/main' blocked : 'g -C "$wt" commit -q --no-verify --allow-empty -m n; g update-ref refs/remotes/origin/main work/a; g merge -q --ff-only origin/main'
-  github_form 'fetch from a fork into origin/main' blocked 'g clone -q --bare . ../fork.git; g -C ../fork.git update-ref refs/heads/main "$(g commit-tree -p HEAD -m n "HEAD^{tree}")"' 'g fetch -q ../fork.git +main:refs/remotes/origin/main; g merge -q --ff-only origin/main'
+  github_form 'fetch from a fork into origin/main' blocked 'g clone -q --bare . ../fork.git; g -C ../fork.git update-ref refs/heads/main "$(g -C ../fork.git commit-tree -p main -m n "main^{tree}")"' 'g fetch -q ../fork.git +main:refs/remotes/origin/main; g merge -q --ff-only origin/main'
+  github_form 'a branch that ends in refs/heads/main' blocked 'push_to_github f.txt a/refs/heads/main; g fetch -q origin' 'g update-ref refs/remotes/origin/main origin/a/refs/heads/main; g merge -q --ff-only origin/main'
+  github_form 'insteadOf to a fork' blocked 'g clone -q --bare . ../fork.git; g -C ../fork.git update-ref refs/heads/main "$(g -C ../fork.git commit-tree -p main -m n "main^{tree}")"; g config "url.$(cygpath -m "$base/fork.git").insteadOf" "$(cygpath -m "$github")"' 'g fetch -q ../fork.git +main:refs/remotes/origin/main; g merge -q --ff-only origin/main'
   github_form 'merge of a pushed work branch' blocked 'push_to_github f.txt work/x; g fetch -q origin' 'g merge -q --ff-only origin/work/x'
   github_form 'GitHub cannot be read' blocked 'push_to_github f.txt; g fetch -q origin; mv ../github.git ../gone.git' 'g merge -q --ff-only origin/main'
   github_form 'main of GitHub moved after the fetch' blocked 'push_to_github f.txt; g fetch -q origin; push_to_github g.txt' 'g merge -q --ff-only origin/main'
@@ -499,13 +506,13 @@ needs_the_user_forms() {
 }
 
 # The gate writes a record only for a clean tree of the commit that it checked.
-record_form() { # name, expected, prepare, arguments of the gate
+record_form() { # name, expected, prepare, arguments of the gate (mode, configuration, pierzu, CI)
   wanted "record: $1" || return 0
   make_repository
   install_hooks
   touch "$base/gate_passes"
   (cd "$wt" && eval "$3") >/dev/null 2>&1
-  run_gate "$wt" "$4" "$5" "$6" >"$base/out"
+  run_gate "$wt" "$4" "$5" "$6" "$7" >"$base/out"
   result=none
   [ -z "$(ls "$main/.git/sueve-gate" 2>/dev/null)" ] || result=written
   report "record: $1" "$2" "$result"
@@ -516,8 +523,8 @@ record_forms() {
   record_form 'clean, review branch' written 'g switch -q -c review/x'
   record_form 'fast' none : fast
   record_form 'Release' none : '' Release
-  record_form 'full without pierzu (CI)' none : '' Debug OFF
-  record_form 'full without pierzu after a pass keeps the record' written 'run_gate "$wt"' '' Debug OFF
+  record_form 'full without pierzu (CI)' none : '' Debug OFF true
+  record_form 'full without pierzu after a pass keeps the record' written 'run_gate "$wt"' '' Debug OFF true
   record_form 'gate failed' none 'rm ../gate_passes'
   record_form 'changed file' none 'echo 1 >>f.txt'
   record_form 'staged file' none stage
@@ -531,6 +538,17 @@ record_forms() {
   record_form 'a fast run that fails after a pass' written 'run_gate "$wt"; rm ../gate_passes' fast
   record_form 'a Release run after a pass' written 'run_gate "$wt"' '' Release
   record_form 'a run with a changed file after a pass' written 'run_gate "$wt"; echo 1 >>f.txt'
+  if wanted 'record: kept results'; then
+    make_repository
+    echo build/ >>"$main/.git/info/exclude"
+    install_hooks
+    touch "$base/gate_passes"
+    mkdir -p "$wt/build/vs2026/sueve_gate/logs/inventory" && echo '{}' >"$wt/build/vs2026/sueve_gate/logs/inventory/t.json"
+    run_gate "$wt" >/dev/null
+    rm "$base/gate_passes"
+    run_gate "$wt" >/dev/null
+    report 'record: kept results stay after a failed run' 1 "$(ls "$main/.git/sueve-gate/results" 2>/dev/null | grep -c '^tree-')"
+  fi
   wanted 'record: pass of a commit' || return 0
   make_repository
   install_hooks
@@ -539,6 +557,23 @@ record_forms() {
   report 'record: commit in main does not start the gate' '' "$(cat "$base/runs" 2>/dev/null)"
   (cd "$wt" && stage && g commit -q -m n) 2>/dev/null
   report 'record: pass of a commit hook writes none' '' "$(ls "$main/.git/sueve-gate" 2>/dev/null)"
+}
+
+# Only CI skips Pierzu, and only in the full mode.
+pierzu_form() { # name, expected last line, mode, pierzu, CI
+  wanted "pierzu argument: $1" || return 0
+  make_repository
+  touch "$base/gate_passes"
+  report "pierzu argument: $1" "$2" "$(run_gate "$wt" "$3" Debug "$4" "$5" | tail -n 1)"
+}
+
+pierzu_forms() {
+  pierzu_form 'OFF in CI' 'sueve gate: PASSED' '' OFF true
+  pierzu_form 'OFF outside CI' 'sueve gate: FAILED (arguments)' '' OFF ''
+  pierzu_form 'OFF with CI=1' 'sueve gate: FAILED (arguments)' '' OFF 1
+  pierzu_form 'OFF in the fast mode in CI' 'sueve gate: FAILED (arguments)' fast OFF true
+  pierzu_form 'ON in CI' 'sueve gate: FAILED (arguments)' '' ON true
+  pierzu_form 'none in CI' 'sueve gate: PASSED' '' '' true
 }
 
 # One working day: section 8 of CLAUDE.md. Each step must pass.
@@ -664,6 +699,7 @@ single_cases
 accept_forms
 needs_the_user_forms
 record_forms
+pierzu_forms
 working_day
 installer
 printf 'hook tests: %d, failed: %d\n' $tests $failures

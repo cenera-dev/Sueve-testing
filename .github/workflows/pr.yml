@@ -41,6 +41,19 @@ jobs:
           git branch -f main "$base"
           git log -1 --format='base: %H %s' main
 
+      # The local hook of main refuses these changes without the user. On
+      # GitHub, the user decides with the merge, so the job shows them.
+      - name: Changes that need the user
+        shell: bash
+        run: |
+          . tools/hooks/sueve_gate_rules.sh
+          reasons=$(changes_for_the_user main HEAD)
+          if [ -n "$reasons" ]; then
+            printf '%s\n' "$reasons"
+            printf '::warning title=The change needs the user::%s\n' "${reasons%%$'\n'*}"
+            { echo '### The change needs the user'; echo '```'; printf '%s\n' "$reasons"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Show the tools
         shell: bash
         run: |
