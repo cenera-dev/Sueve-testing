@@ -39,8 +39,14 @@ clean_gate_environment()
 if(NOT DEFINED MODE)
   set(MODE full)
 endif()
+pierzu_argument_error("${MODE}" "${PIERZU}" pierzu_error)
+if(NOT pierzu_error STREQUAL "")
+  message("sueve gate: FAILED (arguments)")
+  cmake_language(EXIT 1)
+endif()
+mode_of_the_run("${MODE}" "${PIERZU}" run_mode)
 commit_of(HEAD commit)
-remove_record("${MODE}" "${CONFIG}" "${commit}")
+remove_record("${run_mode}" "${CONFIG}" "${commit}")
 file(REMOVE "${GATE_NEEDS_USER_FILE}")
 if(EXISTS "${GATE_ROOT}/../gate_needs_the_user")
   file(WRITE "${GATE_NEEDS_USER_FILE}" "pierzu: kind=removed_test file=t.cpp\npierzu: kind=pierzu_ignore file=f.cpp\n")
@@ -63,7 +69,7 @@ if(NOT EXISTS "${GATE_ROOT}/../gate_passes")
   message("sueve gate: FAILED (fake)")
   cmake_language(EXIT 1)
 endif()
-record_pass("${MODE}" "${CONFIG}" "${commit}")
+record_pass("${run_mode}" "${CONFIG}" "${commit}")
 set(passed "PASSED")
 if(MODE STREQUAL "fast")
   set(passed "PASSED (fast)")
@@ -88,7 +94,7 @@ END
 
 install_hooks() { (cd "$main" && sh tools/hooks/sueve_hooks.sh install) >/dev/null || exit 2; }
 
-run_gate() { (cd "$1" && cmake -DBUILD_DIR=build/vs2026 -DCONFIG="${3:-Debug}" ${2:+-DMODE=$2} -P tools/sueve_gate.cmake 2>&1); }
+run_gate() { (cd "$1" && CI=$5 cmake -DBUILD_DIR=build/vs2026 -DCONFIG="${3:-Debug}" ${2:+-DMODE=$2} ${4:+-DPIERZU=$4} -P tools/sueve_gate.cmake 2>&1); }
 
 refs() { git -C "$wt" for-each-ref; git -C "$wt" rev-parse HEAD; }
 
@@ -226,7 +232,8 @@ line_rule() { for branch in work/a review/a; do
 done; }
 
 rules() {
-  for file in tools/new.txt TOOLS/new.txt cmake/a.cmake .claude/settings.json .clang-tidy test/.clang-tidy \
+  for file in tools/new.txt TOOLS/new.txt cmake/a.cmake .claude/settings.json .github/workflows/pr.yml \
+    .GitHub/pull_request_template.md .clang-tidy test/.clang-tidy \
     .clang-format src/.gitattributes test/bootstrap/expected_smoke_output.txt; do
     for branch in work/a review/a; do
       expected=passed
@@ -340,6 +347,56 @@ main_forms() {
   main_form 'OPEN: the hook is gone' moved moved 'rm .git/hooks/reference-transaction; g merge -q --ff-only work/a'
 }
 
+# A bare repository of the test is main of GitHub. A clone without hooks pushes to it.
+make_github() {
+  make_repository
+  github="$base/github.git"
+  sed -i "s|^GITHUB_REPOSITORY_URL=.*|GITHUB_REPOSITORY_URL='$github'|" "$main/tools/hooks/sueve_gate_rules.sh"
+  (cd "$main" && g commit -q -am github && g clone -q --bare . "$github" && g remote add origin "$github" &&
+    g clone -q "$github" "$base/pusher" && g -C "$base/pusher" config user.name p &&
+    g -C "$base/pusher" config user.email p@example.invalid && g -C "$wt" reset -q --hard main) >/dev/null 2>&1 || exit 2
+}
+
+push_to_github() { # file, branch
+  (cd "$base/pusher" && mkdir -p "$(dirname "$1")" && echo "$RANDOM" >>"$1" && g add . &&
+    g commit -q -m "$1" && g push -q origin "HEAD:${2:-main}") >/dev/null 2>&1
+}
+
+# name, expected, prepare, run in main
+github_form() {
+  wanted "github: $1" || return 0
+  make_github
+  install_hooks
+  touch "$base/gate_passes"
+  cd "$main"
+  (eval "$3") >/dev/null 2>&1
+  old=$(git rev-parse main)
+  output=$(eval "$4" 2>&1)
+  result=moved
+  [ "$(git rev-parse -q --verify refs/heads/main)" != "$old" ] || result=blocked
+  [ -z "$(git status --porcelain)" ] || result="$result, changed"
+  report "github: $1" "$2" "$result"
+  [ "$result" = "$2" ] || printf '%s\n' "$output" | head -n 6
+}
+
+github_forms() {
+  github_form 'pull of a merged pull request' moved 'push_to_github f.txt' 'g pull -q --ff-only origin main'
+  github_form 'pull of two commits' moved 'push_to_github f.txt; push_to_github g.txt' 'g pull -q --ff-only origin main'
+  github_form 'pull of a protected change' moved 'push_to_github tools/n.txt; push_to_github .github/a.yml' 'g pull -q --ff-only origin main'
+  github_form 'merge --ff-only of origin/main after a fetch' moved 'push_to_github f.txt; g fetch -q origin' 'g merge -q --ff-only origin/main'
+  github_form 'forged origin/main' blocked : 'g -C "$wt" commit -q --no-verify --allow-empty -m n; g update-ref refs/remotes/origin/main work/a; g merge -q --ff-only origin/main'
+  github_form 'fetch from a fork into origin/main' blocked 'g clone -q --bare . ../fork.git; g -C ../fork.git update-ref refs/heads/main "$(g -C ../fork.git commit-tree -p main -m n "main^{tree}")"' 'g fetch -q ../fork.git +main:refs/remotes/origin/main; g merge -q --ff-only origin/main'
+  github_form 'a branch that ends in refs/heads/main' blocked 'push_to_github f.txt a/refs/heads/main; g fetch -q origin' 'g update-ref refs/remotes/origin/main origin/a/refs/heads/main; g merge -q --ff-only origin/main'
+  github_form 'insteadOf to a fork' blocked 'g clone -q --bare . ../fork.git; g -C ../fork.git update-ref refs/heads/main "$(g -C ../fork.git commit-tree -p main -m n "main^{tree}")"; g config "url.$(cygpath -m "$base/fork.git").insteadOf" "$(cygpath -m "$github")"' 'g fetch -q ../fork.git +main:refs/remotes/origin/main; g merge -q --ff-only origin/main'
+  github_form 'merge of a pushed work branch' blocked 'push_to_github f.txt work/x; g fetch -q origin' 'g merge -q --ff-only origin/work/x'
+  github_form 'GitHub cannot be read' blocked 'push_to_github f.txt; g fetch -q origin; mv ../github.git ../gone.git' 'g merge -q --ff-only origin/main'
+  github_form 'main of GitHub moved after the fetch' blocked 'push_to_github f.txt; g fetch -q origin; push_to_github g.txt' 'g merge -q --ff-only origin/main'
+  github_form 'main of GitHub went back' blocked 'push_to_github f.txt; g fetch -q origin; g -C ../pusher push -q -f origin HEAD~1:main' 'g merge -q --ff-only origin/main'
+  github_form 'a GitHub commit that is not a fast-forward' blocked 'push_to_github f.txt; g fetch -q origin; g -c core.hooksPath=/dev/null commit -q --allow-empty -m local' 'g update-ref refs/heads/main origin/main'
+  github_form 'local merge with a record' moved 'push_to_github f.txt; g fetch -q origin; cd "$wt"; stage; g commit -q --no-verify -m n; run_gate "$wt"' 'g merge -q --ff-only work/a'
+  github_form 'local merge without a record' blocked 'cd "$wt"; stage; g commit -q --no-verify -m n' 'g merge -q --ff-only work/a'
+}
+
 # name, expected checks, prepare in the worktree, command
 documentation_form() {
   wanted "documentation: $1" || return 0
@@ -449,13 +506,13 @@ needs_the_user_forms() {
 }
 
 # The gate writes a record only for a clean tree of the commit that it checked.
-record_form() { # name, expected, prepare, arguments of the gate
+record_form() { # name, expected, prepare, arguments of the gate (mode, configuration, pierzu, CI)
   wanted "record: $1" || return 0
   make_repository
   install_hooks
   touch "$base/gate_passes"
   (cd "$wt" && eval "$3") >/dev/null 2>&1
-  run_gate "$wt" "$4" "$5" >"$base/out"
+  run_gate "$wt" "$4" "$5" "$6" "$7" >"$base/out"
   result=none
   [ -z "$(ls "$main/.git/sueve-gate" 2>/dev/null)" ] || result=written
   report "record: $1" "$2" "$result"
@@ -466,6 +523,8 @@ record_forms() {
   record_form 'clean, review branch' written 'g switch -q -c review/x'
   record_form 'fast' none : fast
   record_form 'Release' none : '' Release
+  record_form 'full without pierzu (CI)' none : '' Debug OFF true
+  record_form 'full without pierzu after a pass keeps the record' written 'run_gate "$wt"' '' Debug OFF true
   record_form 'gate failed' none 'rm ../gate_passes'
   record_form 'changed file' none 'echo 1 >>f.txt'
   record_form 'staged file' none stage
@@ -479,6 +538,17 @@ record_forms() {
   record_form 'a fast run that fails after a pass' written 'run_gate "$wt"; rm ../gate_passes' fast
   record_form 'a Release run after a pass' written 'run_gate "$wt"' '' Release
   record_form 'a run with a changed file after a pass' written 'run_gate "$wt"; echo 1 >>f.txt'
+  if wanted 'record: kept results'; then
+    make_repository
+    echo build/ >>"$main/.git/info/exclude"
+    install_hooks
+    touch "$base/gate_passes"
+    mkdir -p "$wt/build/vs2026/sueve_gate/logs/inventory" && echo '{}' >"$wt/build/vs2026/sueve_gate/logs/inventory/t.json"
+    run_gate "$wt" >/dev/null
+    rm "$base/gate_passes"
+    run_gate "$wt" >/dev/null
+    report 'record: kept results stay after a failed run' 1 "$(ls "$main/.git/sueve-gate/results" 2>/dev/null | grep -c '^tree-')"
+  fi
   wanted 'record: pass of a commit' || return 0
   make_repository
   install_hooks
@@ -487,6 +557,23 @@ record_forms() {
   report 'record: commit in main does not start the gate' '' "$(cat "$base/runs" 2>/dev/null)"
   (cd "$wt" && stage && g commit -q -m n) 2>/dev/null
   report 'record: pass of a commit hook writes none' '' "$(ls "$main/.git/sueve-gate" 2>/dev/null)"
+}
+
+# Only CI skips Pierzu, and only in the full mode.
+pierzu_form() { # name, expected last line, mode, pierzu, CI
+  wanted "pierzu argument: $1" || return 0
+  make_repository
+  touch "$base/gate_passes"
+  report "pierzu argument: $1" "$2" "$(run_gate "$wt" "$3" Debug "$4" "$5" | tail -n 1)"
+}
+
+pierzu_forms() {
+  pierzu_form 'OFF in CI' 'sueve gate: PASSED' '' OFF true
+  pierzu_form 'OFF outside CI' 'sueve gate: FAILED (arguments)' '' OFF ''
+  pierzu_form 'OFF with CI=1' 'sueve gate: FAILED (arguments)' '' OFF 1
+  pierzu_form 'OFF in the fast mode in CI' 'sueve gate: FAILED (arguments)' fast OFF true
+  pierzu_form 'ON in CI' 'sueve gate: FAILED (arguments)' '' ON true
+  pierzu_form 'none in CI' 'sueve gate: PASSED' '' '' true
 }
 
 # One working day: section 8 of CLAUDE.md. Each step must pass.
@@ -606,11 +693,13 @@ uncovered_forms
 kill_forms
 rules
 main_forms
+github_forms
 documentation_forms
 single_cases
 accept_forms
 needs_the_user_forms
 record_forms
+pierzu_forms
 working_day
 installer
 printf 'hook tests: %d, failed: %d\n' $tests $failures
