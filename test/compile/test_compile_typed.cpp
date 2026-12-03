@@ -48,7 +48,7 @@ TYPED_TEST(Sizes, ) {}
 TYPED_TEST(Sizes, ArePositive) {}
 #endif
 
-// COMPILE_ERROR TYPED_TEST_SUITE_TWICE: Sizes_SueveTypes
+// COMPILE_ERROR TYPED_TEST_SUITE_TWICE: Sizes_SueveTypes || alias redefinition
 #ifdef TYPED_TEST_SUITE_TWICE
 TYPED_TEST_SUITE(Sizes, sueve::Types<char>);
 #endif

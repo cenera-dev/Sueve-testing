@@ -17,7 +17,9 @@ function(inventory_text filter out_text)
   set(${out_text} "{\"schema\":\"sueve-results/1\",\"state\":\"complete\",\"run\":{\"filter\":\"${filter}\"},\"iterations\":[{\"results\":[${results}]}]}" PARENT_SCOPE)
 endfunction()
 
-# check_inventory(<name> <base text> <changed text> EXIT <code> OUTPUT <exact output>)
+# check_inventory(<name> <base text> <changed text> EXIT <code> [OUTPUT <exact output>])
+# Without OUTPUT, the output must be empty. An empty OUTPUT value gives a
+# policy warning (CMP0174) in CMake 3.31 and later.
 function(check_inventory name base change)
   cmake_parse_arguments(PARSE_ARGV 3 arg "" "EXIT;OUTPUT" "")
   if(DEFINED arg_UNPARSED_ARGUMENTS OR NOT DEFINED arg_EXIT)
@@ -49,10 +51,10 @@ endfunction()
 
 results_of_the_passing_probe(real_results)
 check_inventory(inventory_of_a_real_run_is_equal "${real_results}" "${real_results}"
-  EXIT 0 OUTPUT "")
+  EXIT 0)
 
 inventory_text("" base "A passed 2 0" "B passed 1 0" "C passed 1 0" "D skipped 0 0")
-check_inventory(inventory_without_a_change "${base}" "${base}" EXIT 0 OUTPUT "")
+check_inventory(inventory_without_a_change "${base}" "${base}" EXIT 0)
 
 inventory_text("" change "New passed 1 0" "D skipped 0 0" "C skipped 1 0" "A passed 2 1")
 check_inventory(inventory_with_changes "${base}" "${change}" EXIT 1 OUTPUT
