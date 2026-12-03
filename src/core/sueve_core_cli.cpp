@@ -42,6 +42,8 @@ constexpr std::string_view USAGE =
     "  --reporter=KIND          Set the reporter: console or agent.\n"
     "  --fail-fast              Stop after the first failed test case.\n"
     "  --list-tests             Print the test case names and run nothing.\n"
+    "  --list-format=FORMAT     Set the form of the list: text or machine.\n"
+    "                           Needs --list-tests.\n"
     "  --property-cases=N       Run N cases of each property (N >= 1).\n"
     "  --bench                  Measure the benchmarks and run no other test "
     "cases.\n"
@@ -187,6 +189,15 @@ constexpr std::array REPORTER_CHOICES{
     Choice<ReporterKind>{.name = "agent", .value = ReporterKind::AGENT},
 };
 
+constexpr std::array LIST_FORMAT_CHOICES{
+    Choice<ListFormat>{.name = "text", .value = ListFormat::TEXT},
+    Choice<ListFormat>{.name = "machine", .value = ListFormat::MACHINE},
+};
+
+bool parse_list_format(std::string_view value, RunConfig& config) {
+  return parse_choice(value, LIST_FORMAT_CHOICES, config.list_format);
+}
+
 bool parse_reporter(std::string_view value, RunConfig& config) {
   return parse_choice(value, REPORTER_CHOICES, config.reporter);
 }
@@ -265,6 +276,10 @@ constexpr std::array VALUE_FLAGS{
               .placeholder = "N",
               .expected = "0 or an integer of 4 to 255",
               .parse = parse_skip_exit_code},
+    ValueFlag{.name = "--list-format",
+              .placeholder = "FORMAT",
+              .expected = "text or machine",
+              .parse = parse_list_format},
 };
 
 constexpr std::array SWITCH_FLAGS{
@@ -297,6 +312,7 @@ constexpr std::array REQUIREMENTS{
     Requirement{.flag = "--fail-on-regression", .needed = "--bench"},
     Requirement{.flag = "--fail-on-regression", .needed = "--baseline"},
     Requirement{.flag = "--allowed-skips", .needed = "--strict"},
+    Requirement{.flag = "--list-format", .needed = "--list-tests"},
 };
 
 constexpr bool is_flag(std::string_view name) {

@@ -196,7 +196,10 @@ bool Filter::selects(std::string_view suite, std::string_view name) const {
 // them whose pattern does not also select the test case, once.
 std::string exact_filter(const TestCase& test,
                          std::span<const TestCase> tests) {
-  const std::string positive = pattern_of(test);
+  std::string positive = pattern_of(test);
+  if (positive.find('?') == std::string::npos) {
+    return positive;
+  }
   const Filter selection(positive);
   std::vector<std::string> excluded;
   for (const TestCase& other : tests) {

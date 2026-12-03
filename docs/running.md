@@ -29,6 +29,7 @@ TEST(Window, Closes) { EXPECT_EQ(3, 4); }
 | `--reporter=KIND` | `console` (the default) or `agent`. See [Agent reporter](#agent-reporter) |
 | `--fail-fast` | Skip the remaining test cases after the first failed test case |
 | `--list-tests` | Print the full names and run nothing |
+| `--list-format=FORMAT` | `text` (the default) or `machine`. It needs `--list-tests`. See [Machine form of the list](#machine-form-of-the-list) |
 | `--strict` | Fail a run that proves too little. See [Strict mode](#strict-mode) |
 | `--allowed-skips=FILE` | Allow the skips of the test cases in `FILE`. It needs `--strict` |
 | `--skip-exit-code=N` | Return `N` in place of 0 when a test case is skipped. `N` is 4 to 255, or 0 for off. See [Skip exit code](#skip-exit-code) |
@@ -456,6 +457,195 @@ The following tests did not run:
 - The [results file](results.md) has the exit code `N`.
 - A nested run uses the skip exit code of its own `RunConfig`. Its skips do not change the exit code of the outer run.
 - CTest shows the complete executable as skipped, also when other test cases passed.
+  To get one CTest test for each test case, use [`sueve_discover_tests()`](#one-ctest-test-for-each-test-case).
+
+## One CTest test for each test case
+
+`sueve_discover_tests()` makes one CTest test for each test case of a test executable.
+CTest then runs each test case in its own process. This gives you:
+
+- A timeout for each test case, with the CTest property `TIMEOUT`.
+- A crash that stops only one test case.
+- Parallel runs with `ctest -j N`, and a list of test cases in the IDE.
+- `ctest --rerun-failed`, `ctest --repeat` and `ctest --output-junit` for each test case.
+
+```mermaid
+flowchart LR
+  build["Build of engine_tests"] --> list["engine_tests --list-tests<br>--list-format=machine"]
+  list --> file["CTest file:<br>one test for each test case"]
+  file --> ctest["ctest"]
+  ctest --> run["engine_tests --skip-exit-code=77<br>--filter=Door.Opens"]
+```
+
+Add sueve with `add_subdirectory()` or `FetchContent` (see [Build and use](build.md)). Then call the function after `enable_testing()`:
+
+```cmake
+cmake_minimum_required(VERSION 3.24)
+project(engine LANGUAGES CXX)
+
+add_subdirectory(external/sueve)
+
+enable_testing()
+
+add_executable(engine_tests engine_tests.cpp)
+target_link_libraries(engine_tests PRIVATE sueve::sueve sueve_main)
+
+sueve_discover_tests(engine_tests PROPERTIES TIMEOUT 10)
+```
+
+After each build of `engine_tests`, the function lists its test cases. `ctest` then shows one line for each test case:
+
+```console
+> ctest -C Debug
+Test project C:/engine/build
+    Start 1: Door.Opens
+1/4 Test #1: Door.Opens .......................   Passed    0.01 sec
+    Start 2: Door.Closes
+2/4 Test #2: Door.Closes ......................   Passed    0.01 sec
+    Start 3: Window.Opens
+3/4 Test #3: Window.Opens .....................***Skipped   0.01 sec
+    Start 4: Window.Closes
+4/4 Test #4: Window.Closes ....................***Failed    0.01 sec
+
+75% tests passed, 1 tests failed out of 4
+
+Total Test time (real) =   0.05 sec
+
+The following tests did not run:
+	  3 - Window.Opens (Skipped)
+
+The following tests FAILED:
+	  4 - Window.Closes (Failed)
+Errors while running CTest
+```
+
+`ctest -C Debug -j 2` runs two test cases at the same time.
+
+`--rerun-failed` runs only the test cases that failed in the last run:
+
+```console
+> ctest -C Debug --rerun-failed --output-on-failure
+Test project C:/engine/build
+    Start 4: Window.Closes
+1/1 Test #4: Window.Closes ....................***Failed    0.01 sec
+Note: filter = Window.Closes
+[==========] Running 1 test from 1 test suite.
+[----------] 1 test from Window
+[ RUN      ] Window.Closes
+engine_tests.cpp(9): error: Expected equality of these values:
+  3
+  4
+[  FAILED  ] Window.Closes (0 ms)
+[----------] 1 test from Window (0 ms total)
+
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] Window.Closes
+
+ 1 FAILED TEST
+
+
+0% tests passed, 1 tests failed out of 1
+```
+
+`--repeat until-pass:3` runs a failed test case again, at most three times in total.
+This test case always fails:
+
+```console
+> ctest -C Debug -R Window.Closes --repeat until-pass:3
+Test project C:/engine/build
+    Start 4: Window.Closes
+1/1 Test #4: Window.Closes ....................***Failed    0.01 sec
+    Start 4: Window.Closes
+    Test #4: Window.Closes ....................***Failed    0.01 sec
+    Start 4: Window.Closes
+    Test #4: Window.Closes ....................***Failed    0.01 sec
+
+0% tests passed, 1 tests failed out of 1
+```
+
+`--output-junit FILE` writes a JUnit XML file. A skipped test case has a `skipped` element:
+
+```xml
+<testcase name="Window.Opens" classname="Window.Opens" time="0.0089182" status="notrun">
+    <skipped message="SKIP_RETURN_CODE=77"/>
+```
+
+### Options
+
+```cmake
+sueve_discover_tests(<target>
+    [TEST_PREFIX <text>] [TEST_SUFFIX <text>]
+    [EXTRA_ARGS <argument>...] [DISCOVERY_EXTRA_ARGS <argument>...]
+    [WORKING_DIRECTORY <folder>] [PROPERTIES <name> <value>...]
+    [DISCOVERY_TIMEOUT <seconds>] [DISCOVERY_MODE POST_BUILD|PRE_TEST]
+    [TEST_LIST <variable>] [SKIP_EXIT_CODE <code>])
+```
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `TEST_PREFIX`, `TEST_SUFFIX` | Empty | Text before and after the full name in the name of the CTest test. Use them when two executables have equal full names |
+| `EXTRA_ARGS` | None | Arguments for each test case, for example `--strict` or `--seed=7` |
+| `DISCOVERY_EXTRA_ARGS` | None | Arguments for the list, for example `--filter=Door.*` |
+| `WORKING_DIRECTORY` | The current binary folder | The folder of the list and of each test case |
+| `PROPERTIES` | None | CTest properties for each test case, for example `TIMEOUT 10` or `LABELS fast` |
+| `DISCOVERY_TIMEOUT` | `5` | The time in seconds that the list can take |
+| `DISCOVERY_MODE` | `POST_BUILD` | `POST_BUILD` lists the test cases after each build of the executable, so a failed list stops the build. `PRE_TEST` lists them only when CTest starts. In both modes, CTest lists them again when the list is older than the executable or than the options of the function |
+| `TEST_LIST` | `<target>_TESTS` | The name of a CTest variable that gets the names of the CTest tests |
+| `SKIP_EXIT_CODE` | `77` | Each test case gets `--skip-exit-code=N` and the property `SKIP_RETURN_CODE N`. `0` turns it off. Other values are 4 to 255 |
+
+Each CTest test runs this command:
+
+```text
+<executable> --skip-exit-code=<SKIP_EXIT_CODE> <EXTRA_ARGS> --filter=<filter of the test case>
+```
+
+- The filter selects only its test case. A name with a byte other than A to Z, a to z, 0 to 9 or `_` gets `?` for that byte, and a negative part. See [Limits](limits.md#ctest-discovery).
+- Each CTest test also gets `WORKING_DIRECTORY` and `DEF_SOURCE_LINE`, the file and the line of the test case.
+- When the executable was not built, CTest shows one test `<target>_NOT_BUILT`, and it fails.
+- With a multi-configuration generator, for example Visual Studio, each configuration has its own list.
+- Call the function more than one time for one target to get more sets of CTest tests, for example with other `EXTRA_ARGS` and another `TEST_PREFIX`.
+
+### Discovery errors
+
+The build fails when the executable cannot list its test cases, for example after a crash, a timeout or an exit code that is not 0.
+This error comes from an unknown argument in `DISCOVERY_EXTRA_ARGS`:
+
+```text
+CMake Error at external/sueve/cmake/sueve_discover_tests.cmake:184 (message):
+  sueve_discover_tests: the executable cannot list its test cases.
+
+    Target: engine_tests
+    Executable: C:/engine/build/Debug/engine_tests.exe
+    Result: 2
+    Output:
+sueve: error: unexpected argument '--bad-flag'
+```
+
+- `Result` is the exit code, or the text of CMake, for example `Process terminated due to timeout`.
+- With `PRE_TEST`, `ctest` shows the same error and runs no test.
+- A list without the line `sueve-list 1`, or with a line in an unknown form, is also an error.
+
+### Machine form of the list
+
+`--list-tests --list-format=machine` prints the list for a program:
+
+```console
+> engine_tests --list-tests --list-format=machine
+sueve-list 1
+Door Opens Door.Opens C:%5Cengine%5Cengine_tests.cpp 3
+Door Closes Door.Closes C:%5Cengine%5Cengine_tests.cpp 5
+Window Opens Window.Opens C:%5Cengine%5Cengine_tests.cpp 7
+Window Closes Window.Closes C:%5Cengine%5Cengine_tests.cpp 9
+```
+
+- The first line is `sueve-list 1`. The number changes when the form changes.
+- Each other line is one test case, with five fields and one blank between them: the suite, the name, the filter that selects only this test case, the file and the line.
+- The fields keep letters, digits and `_ . - / : ? *`. Each other byte becomes `%` and two upper-case hexadecimal digits. A blank becomes `%20`, and `é` becomes `%C3%A9`.
+- The line is a decimal number. It is `0` for a test case without a location.
+- The list has the test cases that `--filter` and `--shuffle` select, in the order of the run.
+- On Windows, output to a file or a pipe has CRLF line ends.
 
 ## Run from code
 
@@ -496,6 +686,7 @@ int main() {
 | `bench_threshold` | `10.0` | `--bench-threshold` |
 | `fail_on_regression` | `false` | `--fail-on-regression` |
 | `skip_exit_code` | `0` | `--skip-exit-code` |
+| `list_format` | `ListFormat::TEXT` | `--list-format` |
 
 Here, sueve does not remove blanks from the filter. A filter with more than one `-` prints an error, and the exit code is 2.
 A `repeat` below 1 runs the test cases one time. A `property_cases`, `bench_samples` or `bench_time_ms` below its minimum also gets the minimum.

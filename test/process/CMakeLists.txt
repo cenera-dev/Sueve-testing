@@ -25,9 +25,11 @@ sueve_add_library_test_executable(sueve_process_gate_sink
 sueve_add_library_test_executable(sueve_process_crash test_process_crash.cpp)
 sueve_add_library_test_executable(sueve_process_own_file_system
     test_process_own_file_system.cpp test_process_own_file_system_main.cpp)
+sueve_add_library_test_executable(sueve_process_discovery test_process_discovery.cpp)
 
 sueve_add_process_cases(
     test_process_baseline.cmake
+    test_process_discovery.cmake
     test_process_exit_codes.cmake
     test_process_property.cmake
     test_process_results.cmake

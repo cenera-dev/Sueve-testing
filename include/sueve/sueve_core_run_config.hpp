@@ -10,6 +10,7 @@ namespace sueve {
 enum class ColorMode : std::uint8_t { AUTO, ALWAYS, NEVER };
 enum class LocationStyle : std::uint8_t { AUTO, MSVC, GCC };
 enum class ReporterKind : std::uint8_t { CONSOLE, AGENT };
+enum class ListFormat : std::uint8_t { TEXT, MACHINE };
 
 struct RunConfig {
   std::string filter = "*";
@@ -32,6 +33,7 @@ struct RunConfig {
   std::optional<std::string> allowed_skips_path = std::nullopt;
   ReporterKind reporter = ReporterKind::CONSOLE;
   int skip_exit_code = 0;
+  ListFormat list_format = ListFormat::TEXT;
 };
 
 }  // namespace sueve

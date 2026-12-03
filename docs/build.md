@@ -59,6 +59,9 @@ target_link_libraries(engine_tests PRIVATE sueve::sueve sueve_main)
 
 sueve has no install rules, so `find_package()` cannot find it.
 
+Both forms also give the CMake function `sueve_discover_tests()`. It makes one CTest test for each test case.
+See [One CTest test for each test case](running.md#one-ctest-test-for-each-test-case).
+
 ## The first test executable
 
 Write `first_test.cpp`:

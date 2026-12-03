@@ -12,7 +12,6 @@ This page lists all known limits of this version. Most limits have a simple solu
 - Chaos tests, fuzz tests and image tests.
 - Parameterized benchmarks and benchmarks with a fixture.
 - HTML reports and files attached to results.
-- CTest discovery. Add the complete executable as one CTest test.
 - Parallel runs. All test cases run on one thread. Do not use checks in other threads.
 - Install rules. See [Build and use](build.md).
 
@@ -525,6 +524,20 @@ sueve finds the names of the parameters in their source text. Some texts give an
 - The `repro:` line has no `--bench` and no `--repeat`. Add them when the failure needs them.
 - With more than ten blocks and more than ten gate reasons, two lines start with `... and`. The first counts blocks, the second counts gate reasons.
 - A failure message line that ends with ` [cut]` gets no second mark when sueve cuts after it.
+
+### CTest discovery
+
+These limits apply to [`sueve_discover_tests()`](running.md#one-ctest-test-for-each-test-case):
+
+- The filter of a CTest test has `?` for each byte of a name that is not A to Z, a to z, 0 to 9 or `_`, as the `Reproduce:` line has.
+  A test case whose name gives the same pattern also runs in that CTest test. For example, the CTest test of `Special.Dash-colon` also runs `Special.Dash:colon`.
+- Two test cases with one full name, for example `A.B` with the name `C` and `A` with the name `B.C`, give two CTest tests with one name.
+- A name with `[` or `]` can break the CMake list in the `TEST_LIST` variable.
+- An executable without test cases returns 3 for the list, so the discovery fails.
+- Each CTest test starts the executable again. Static objects and suite hooks run one time for each test case, and each test case prints its own `Note: filter =` line.
+- Flags in `EXTRA_ARGS` apply to one test case at a time. `--fail-fast` and `--shuffle` have no effect on the other CTest tests.
+  With `--results=FILE`, each test case writes the same file, and the last one stays.
+- With `--reporter=agent` in `DISCOVERY_EXTRA_ARGS`, the list ends with a summary line, and the discovery fails.
 
 ### Crashes
 

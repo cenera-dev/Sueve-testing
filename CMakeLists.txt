@@ -21,6 +21,7 @@ sueve_default_output_directory(LIBRARY lib)
 sueve_default_output_directory(ARCHIVE lib)
 
 include("${PROJECT_SOURCE_DIR}/cmake/sueve_module.cmake")
+include("${PROJECT_SOURCE_DIR}/cmake/sueve_discover_tests.cmake")
 sueve_remove_inherited_exception_flags()
 
 set(SUEVE_PUBLIC_INCLUDE_DIR  "${PROJECT_SOURCE_DIR}/include")

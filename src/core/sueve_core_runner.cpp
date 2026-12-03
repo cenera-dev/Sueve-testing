@@ -23,6 +23,7 @@
 #include "core/sueve_core_ndebug.hpp"
 #include "core/sueve_core_registration_errors.hpp"
 #include "core/sueve_core_run_minimums.hpp"
+#include "core/sueve_core_test_list.hpp"
 #include "sueve/sueve_core_context.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_run_config.hpp"
@@ -184,15 +185,6 @@ std::uint64_t effective_seed(const Plan& plan, const RunConfig& config) {
 Plan first_plan(const Plan& plan, const RunConfig& config) {
   return config.shuffle ? shuffled_plan(plan, effective_seed(plan, config))
                         : plan;
-}
-
-void list_tests(const Plan& plan, OutputSink& output) {
-  for (const Suite& suite : plan) {
-    for (const TestCase* test_case : suite.tests) {
-      output.write(concat(test_case->suite, ".", test_case->name, "\n"));
-    }
-  }
-  output.flush();
 }
 
 struct Tally {
@@ -530,7 +522,11 @@ int run_in_current_context(std::span<const TestCase> tests,
   }
   const Plan plan = plan_suites(tests, config);
   if (config.list_tests) {
-    list_tests(first_plan(plan, config), tools.host.output());
+    std::vector<const TestCase*> listed;
+    for (const Suite& suite : first_plan(plan, config)) {
+      listed.insert(listed.end(), suite.tests.begin(), suite.tests.end());
+    }
+    write_test_list(listed, tests, config.list_format, tools.host.output());
     return EXIT_CODE_PASSED;
   }
   if (plan.empty()) {

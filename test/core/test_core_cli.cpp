@@ -16,6 +16,7 @@ namespace {
 using sueve::ColorMode;
 using sueve::ExtraArgs;
 using sueve::InitStatus;
+using sueve::ListFormat;
 using sueve::LocationStyle;
 using sueve::ReporterKind;
 using sueve::RunConfig;
@@ -141,6 +142,7 @@ void expect_config(const RunConfig& config, const RunConfig& expected) {
   EXPECT_EQ(config.fail_fast, expected.fail_fast);
   EXPECT_EQ(config.list_tests, expected.list_tests);
   EXPECT_EQ(config.skip_exit_code, expected.skip_exit_code);
+  EXPECT_EQ(config.list_format, expected.list_format);
   expect_measurement_options(config, expected);
 }
 
@@ -933,6 +935,35 @@ TEST(CliTest, UsageListsTheSkipExitCode) {
   EXPECT_TRUE(usage_lists("--skip-exit-code=N"));
   EXPECT_TRUE(usage_says("--skip-exit-code=N", "Return N (4 to 255)"));
   EXPECT_TRUE(usage_says("--skip-exit-code=N", "(0 = off)."));
+}
+
+TEST(CliTest, ListFormatAcceptsItsTwoForms) {
+  expect_config(accepted_config({"--list-tests", "--list-format=machine"}),
+                {.list_tests = true, .list_format = ListFormat::MACHINE});
+  expect_config(accepted_config({"--list-tests", "--list-format=machine",
+                                 "--list-format=text"}),
+                {.list_tests = true, .list_format = ListFormat::TEXT});
+}
+
+TEST(CliTest, ListFormatRefusesOtherValues) {
+  EXPECT_TRUE(is_usage_error(parse({"--list-tests", "--list-format="})));
+  EXPECT_TRUE(is_usage_error(parse({"--list-tests", "--list-format=Machine"})));
+  EXPECT_TRUE(is_usage_error(parse({"--list-tests", "--list-format=json"})));
+  EXPECT_TRUE(is_usage_error(parse({"--list-tests", "--list-format"})));
+  EXPECT_EQ(usage_error({"--list-tests", "--list-format=json"}),
+            "invalid value 'json' for --list-format: expected text or machine");
+}
+
+TEST(CliTest, ListFormatNeedsListTests) {
+  EXPECT_EQ(usage_error({"--list-format=machine"}),
+            "--list-format needs --list-tests");
+  EXPECT_EQ(usage_error({"--list-format=text"}),
+            "--list-format needs --list-tests");
+}
+
+TEST(CliTest, UsageListsTheListFormat) {
+  EXPECT_TRUE(usage_lists("--list-format=FORMAT"));
+  EXPECT_TRUE(usage_says("--list-format=FORMAT", "text or machine"));
 }
 
 TEST(CliTest, TheDescriptionsOfTheUsageStartInOneColumn) {

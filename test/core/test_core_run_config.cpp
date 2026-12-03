@@ -20,11 +20,14 @@ TEST(RunConfigTest, TheNewMembersFollowTheOldOnesInOrder) {
                                 .strict = true,
                                 .allowed_skips_path = "skips",
                                 .reporter = sueve::ReporterKind::AGENT,
-                                .skip_exit_code = 77};
+                                .skip_exit_code = 77,
+                                .list_format = sueve::ListFormat::MACHINE};
   const auto& [filter, repeat, shuffle, seed, color, location_style, fail_fast,
                eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth,
                fifteenth, sixteenth, seventeenth, eighteenth, nineteenth,
-               twentieth] = config;
+               twentieth, twenty_first] = config;
+  static_assert(
+      std::is_same_v<decltype(twenty_first), const sueve::ListFormat>);
   static_assert(std::is_same_v<decltype(twentieth), const int>);
   EXPECT_EQ(nineteenth, sueve::ReporterKind::AGENT);
   static_assert(
@@ -48,14 +51,16 @@ TEST(RunConfigTest, TheNewMembersFollowTheOldOnesInOrder) {
       std::is_same_v<decltype(sixteenth), const std::optional<std::string>>);
 }
 
-TEST(RunConfigTest, TheSkipExitCodeIsTheLastMember) {
-  const sueve::RunConfig config{.reporter = sueve::ReporterKind::AGENT,
-                                .skip_exit_code = 77};
+TEST(RunConfigTest, TheListFormatIsTheLastMember) {
+  const sueve::RunConfig config{.skip_exit_code = 77,
+                                .list_format = sueve::ListFormat::MACHINE};
   const auto& [filter, repeat, shuffle, seed, color, location_style, fail_fast,
                list_tests, bench, bench_samples, bench_time_ms, bench_threshold,
                fail_on_regression, property_cases, results_path, baseline_path,
-               strict, allowed_skips_path, reporter, skip_exit_code] = config;
+               strict, allowed_skips_path, reporter, skip_exit_code,
+               list_format] = config;
   EXPECT_EQ(skip_exit_code, 77);
+  EXPECT_EQ(list_format, sueve::ListFormat::MACHINE);
 }
 
 }  // namespace

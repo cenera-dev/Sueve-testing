@@ -24,6 +24,7 @@ static_assert(
     std::is_same_v<std::underlying_type_t<LocationStyle>, std::uint8_t>);
 static_assert(
     std::is_same_v<std::underlying_type_t<ReporterKind>, std::uint8_t>);
+static_assert(std::is_same_v<std::underlying_type_t<ListFormat>, std::uint8_t>);
 static_assert(std::is_same_v<std::underlying_type_t<TestStatus>, std::uint8_t>);
 
 static_assert(static_cast<int>(TestStatus::PASSED) == 0);
@@ -79,6 +80,7 @@ static_assert(!RunConfig{}.strict);
 static_assert(!RunConfig{}.allowed_skips_path.has_value());
 static_assert(RunConfig{}.reporter == ReporterKind::CONSOLE);
 static_assert(RunConfig{}.skip_exit_code == 0);
+static_assert(RunConfig{}.list_format == ListFormat::TEXT);
 
 // Outside the unnamed namespace: Clang reports an internal hidden friend that
 // is only declared as not needed.
