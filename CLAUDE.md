@@ -141,9 +141,12 @@ Several agents can work at the same time. Each agent uses its own git worktree.
 2. Create your worktree from the main checkout:
    `git worktree add ../Sueve-testing-<module>-<topic> -b work/<module>-<topic> main`
 3. Work, build and commit in your worktree. Keep build output in the worktree.
-4. When the step is ready: rebase onto `main`, run the checks of section 6 step 6, then go to the main checkout and run `git merge --ff-only work/<module>-<topic>`. If `main` moved, rebase and try again.
-5. If a rebase conflict is outside your step, stop. Write a Human review question.
-6. Update `spec/progress.md` after each commit to `main`. Then remove the worktree and delete the `work/` branch.
+4. When the step is ready: run `git pull --ff-only` in the main checkout, rebase onto `main` and run the checks of section 6 step 6 (the full gate with Pierzu).
+5. Ask the user to push the branch. Give the exact command: `git push -u origin <branch>`.
+6. After the push, open a pull request with `gh pr create --base main`, or the user opens it. Title: the commit line. Body: the fields of `.github/pull_request_template.md` (level, gate line, faults, review result). See `docs/development.md`.
+7. The user merges on GitHub after CI passes. Never merge a pull request. If `main` moved, go to step 4 again.
+8. If a rebase conflict is outside your step, stop. Write a Human review question.
+9. After the merge: run `git pull --ff-only` in the main checkout and update `spec/progress.md`. Then remove the worktree and delete the branch.
 
 Never run `git push`. The human pushes.
 

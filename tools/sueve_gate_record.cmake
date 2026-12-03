@@ -16,10 +16,16 @@ function(record_file commit out)
 endfunction()
 
 # The results files of the strict runs of a recorded commit. The gate of a
-# later change compares its own results with them.
+# later change compares its own results with them. The name is the tree and not
+# the commit: GitHub merges a pull request with a new commit of the same tree.
 function(recorded_results_folder commit out)
   record_folder(folder)
-  set(${out} "${folder}/results/${commit}" PARENT_SCOPE)
+  find_tool(git git)
+  run_tool(exit_code tree "${git}" rev-parse --verify --quiet "${commit}^{tree}")
+  if(NOT exit_code STREQUAL "0" OR NOT tree MATCHES "^[0-9a-f]+$")
+    message(FATAL_ERROR "git found no tree of ${commit}\n${tree}")
+  endif()
+  set(${out} "${folder}/results/tree-${tree}" PARENT_SCOPE)
 endfunction()
 
 function(record_results commit)
@@ -30,11 +36,21 @@ function(record_results commit)
   endif()
 endfunction()
 
+# The gate of CI runs without Pierzu. Its mode is never the mode of a record, so
+# such a run cannot let main move.
+function(mode_of_the_run mode pierzu out)
+  if(pierzu STREQUAL "OFF")
+    set(${out} "${mode} without pierzu" PARENT_SCOPE)
+  else()
+    set(${out} "${mode}" PARENT_SCOPE)
+  endif()
+endfunction()
+
 function(reason_for_no_record mode config commit out)
   set(${out} "" PARENT_SCOPE)
   find_tool(git git)
   if(NOT mode STREQUAL "full" OR NOT config STREQUAL "Debug")
-    set(${out} "only a full pass of Debug is recorded" PARENT_SCOPE)
+    set(${out} "only a full pass of Debug with pierzu is recorded" PARENT_SCOPE)
     return()
   endif()
   commit_of(HEAD head)
