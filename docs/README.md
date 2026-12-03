@@ -82,6 +82,7 @@ The real output shows the file path that the compiler gives. This guide shows on
 | [Configuration](configuration.md) | CMake options, short and long macro names, and supported compilers |
 | [Limits](limits.md) | All known limits. Read this page before you depend on sueve |
 | [Work on sueve](development.md) | Build sueve alone, run its own tests, the gate with its inventory check, and the hooks |
+| [How sueve is made](how_sueve_is_made.md) | How AI agents and one maintainer made sueve, the gate that controls each change, the numbers and the limits of the method |
 
 ## Terms
 
