@@ -158,4 +158,19 @@ TEST(ParamRunTest, ATestCaseWithoutItsInstanceFails) {
   EXPECT_EQ(run.steps, (Lines{"set_up", "tear_down"}));
 }
 
+class SameCodeAsParamRun : public ParamRun {};
+
+TEST(ParamRunTest, ATestCaseWithTheFixtureIdOfAnotherFixtureFails) {
+  std::vector<sueve::TestCase> cases = param_run_cases();
+  ASSERT_FALSE(cases.empty());
+  cases.resize(1);
+  cases.front().fixture_id = sueve::detail::fixture_id_of<SameCodeAsParamRun>();
+  const NestedRun run = run_cases(cases, {});
+  EXPECT_EQ(run.exit_code, 1);
+  EXPECT_EQ(events_starting_with(run.events, "fatal_failure"),
+            (Lines{"fatal_failure A parameterized test runs only as a test "
+                   "case of its instantiation."}));
+  EXPECT_EQ(run.steps, (Lines{"set_up", "tear_down"}));
+}
+
 }  // namespace

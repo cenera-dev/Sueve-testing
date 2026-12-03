@@ -22,12 +22,38 @@ void do_nothing() {}
 const int NOT_READ = 0;
 const void* read_instance = &NOT_READ;
 
+// Writable, as the fixture IDs of the library are: a linker does not fold
+// writable data.
+char own_fixture = 0;
+char other_fixture = 0;
+int reads_of_another_run = 0;
+
 void read_own_instance() {
-  read_instance = sueve::detail::active_instance(&read_own_instance);
+  read_instance =
+      sueve::detail::active_instance(&own_fixture, &read_own_instance);
 }
 
+// The count makes its code differ from read_own_instance(), so that a Release
+// link cannot fold the two.
 void read_instance_of_another_run() {
-  read_instance = sueve::detail::active_instance(&read_own_instance);
+  ++reads_of_another_run;
+  read_instance =
+      sueve::detail::active_instance(&own_fixture, &read_own_instance);
+}
+
+void read_twin_instance();
+
+// The same code as read_twin_instance(): a Release link can fold the two, and
+// then only the fixture tells them apart. So a test with it can fail only in a
+// build that folds them (MSVC Release).
+void read_instance_of_the_twin() {
+  read_instance =
+      sueve::detail::active_instance(&other_fixture, &read_twin_instance);
+}
+
+void read_twin_instance() {
+  read_instance =
+      sueve::detail::active_instance(&other_fixture, &read_twin_instance);
 }
 
 const void* instance_read_in_a_run(const TestCase& test_case) {
@@ -93,46 +119,55 @@ TEST(KeptNamesTest, AStoredNameStaysWhenTheRegistryGrows) {
   EXPECT_EQ(sueve::registered_tests().front().name.data(), first.data());
 }
 
+TestCase instance_test(sueve::RunFn run, const void* fixture_id,
+                       const void* instance) {
+  return {.suite = "Instance",
+          .name = "Read",
+          .location = {},
+          .run = run,
+          .suite_hooks = {},
+          .fixture_id = fixture_id,
+          .instance = instance};
+}
+
 TEST(ActiveInstanceTest, IsTheInstanceOfTheTestCaseThatRuns) {
   const int instance = 0;
-  EXPECT_EQ(instance_read_in_a_run({.suite = "Instance",
-                                    .name = "Own",
-                                    .location = {},
-                                    .run = read_own_instance,
-                                    .suite_hooks = {},
-                                    .instance = &instance}),
+  EXPECT_EQ(instance_read_in_a_run(
+                instance_test(read_own_instance, &own_fixture, &instance)),
             &instance);
+}
+
+TEST(ActiveInstanceTest, IsNullWhenTheFixtureIsAnotherOne) {
+  const int instance = 0;
+  EXPECT_EQ(instance_read_in_a_run(
+                instance_test(read_own_instance, &other_fixture, &instance)),
+            nullptr);
 }
 
 TEST(ActiveInstanceTest, IsNullWhenTheRunFunctionIsAnotherOne) {
   const int instance = 0;
-  EXPECT_EQ(instance_read_in_a_run({.suite = "Instance",
-                                    .name = "Other",
-                                    .location = {},
-                                    .run = read_instance_of_another_run,
-                                    .suite_hooks = {},
-                                    .instance = &instance}),
+  EXPECT_EQ(instance_read_in_a_run(instance_test(read_instance_of_another_run,
+                                                 &own_fixture, &instance)),
+            nullptr);
+}
+
+TEST(ActiveInstanceTest, IsNullForAnotherFixtureAlsoWhenTheLinkFoldsTheRuns) {
+  const int instance = 0;
+  EXPECT_EQ(instance_read_in_a_run(instance_test(read_instance_of_the_twin,
+                                                 &own_fixture, &instance)),
             nullptr);
 }
 
 TEST(ActiveInstanceTest, IsNullWithoutAnActiveTestCase) {
   const int instance = 0;
-  EXPECT_EQ(instance_read_in_a_run({.suite = "Instance",
-                                    .name = "Hook",
-                                    .location = {},
-                                    .run = do_nothing,
-                                    .suite_hooks = {.set_up = read_own_instance,
-                                                    .tear_down = nullptr},
-                                    .instance = &instance}),
-            nullptr);
+  TestCase test_case = instance_test(do_nothing, &own_fixture, &instance);
+  test_case.suite_hooks.set_up = read_own_instance;
+  EXPECT_EQ(instance_read_in_a_run(test_case), nullptr);
 }
 
 TEST(ActiveInstanceTest, IsNullForATestCaseWithoutAnInstance) {
-  EXPECT_EQ(instance_read_in_a_run({.suite = "Instance",
-                                    .name = "None",
-                                    .location = {},
-                                    .run = read_own_instance,
-                                    .suite_hooks = {}}),
+  EXPECT_EQ(instance_read_in_a_run(
+                instance_test(read_own_instance, &own_fixture, nullptr)),
             nullptr);
 }
 

@@ -213,6 +213,10 @@ A floating-point step adds rounding errors, for example `sueve::range(0.0, 1.0, 
 `get_param()` works only in a fixture that `TEST_P` makes. A fixture object that you make yourself has no value.
 Its `get_param()` writes an error to the standard error stream and ends the process with the exit code 3. No summary follows.
 A test case that a program runs without its instantiation, for example a copy of the `TestCase` without its `instance`, fails.
+A copy of the `TestCase` with the `fixture_id` of another fixture also fails.
+A copy with the `run` function of another `TEST_P` of the same fixture usually fails.
+When a Release link folds the two run functions into one (MSVC `/OPT:ICF`), the copy runs the body of the other `TEST_P` with the `instance` of the copy.
+The link folds them only when their code is the same.
 
 ## Typed tests
 

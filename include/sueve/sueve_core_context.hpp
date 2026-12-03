@@ -33,8 +33,10 @@ SUEVE_API void record_check(CheckKind kind);
 SUEVE_API std::size_t recorded_fatal_failures();
 
 // The instance of the active test case, or null when no test case is active or
-// its run function is another one.
-SUEVE_API const void* active_instance(RunFn run);
+// its fixture or run function is another one. A Release link can fold two run
+// functions with the same code into one (MSVC /OPT:ICF), but not two writable
+// fixture IDs: the fixture check holds also where the run check cannot.
+SUEVE_API const void* active_instance(const void* fixture_id, RunFn run);
 
 // Until the matching pop, each failure of the current context gets a trace line
 // with this location and message. The innermost line comes first. In a thread

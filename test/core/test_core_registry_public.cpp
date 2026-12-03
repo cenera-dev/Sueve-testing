@@ -50,8 +50,10 @@ constexpr int KEPT_INSTANCE = 7;
 constexpr std::string_view KEPT_SUITE = "RegistryPublic/Kept";
 
 void check_kept_instance() {
-  EXPECT_EQ(sueve::detail::active_instance(&check_kept_instance),
-            &KEPT_INSTANCE);
+  EXPECT_EQ(
+      sueve::detail::active_instance(
+          sueve::detail::fixture_id_of<sueve::Test>(), &check_kept_instance),
+      &KEPT_INSTANCE);
 }
 
 // The suite has a '/', as the names of a parameterized test have.
@@ -64,6 +66,7 @@ bool register_with_a_suite_that_changes() noexcept {
        .location = std::source_location::current(),
        .run = &check_kept_instance,
        .suite_hooks = {},
+       .fixture_id = sueve::detail::fixture_id_of<sueve::Test>(),
        .instance = &KEPT_INSTANCE});
   suite.fill('x');
   return registered;

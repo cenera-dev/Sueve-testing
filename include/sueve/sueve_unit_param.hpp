@@ -135,15 +135,16 @@ class ParamScope {
   const T* _outer;
 };
 
-template <std::derived_from<Test> TestClass>
+template <std::derived_from<Test> Fixture, std::derived_from<Fixture> TestClass>
 void run_param_test_object() {
   static_assert(param_fixture<TestClass>,
                 "TEST_P needs a fixture that derives from "
                 "sueve::TestWithParam<T>");
   if constexpr (param_fixture<TestClass>) {
     using Param = TestClass::ParamType;
-    const void* const instance =
-        ::sueve::detail::active_instance(&TestClass::sueve_detail_run_case);
+    const void* const instance = ::sueve::detail::active_instance(
+        ::sueve::detail::fixture_id_of<Fixture>(),
+        &TestClass::sueve_detail_run_case);
     if (instance == nullptr) {
       ::sueve::report_failure(
           std::source_location{}, true,
@@ -156,12 +157,13 @@ void run_param_test_object() {
   }
 }
 
-// How TEST_P runs and registers a test case.
+// How TEST_P runs and registers a test case of the fixture.
+template <std::derived_from<Test> Fixture>
 class ParamTestCase {
  public:
-  template <std::derived_from<Test> TestClass>
+  template <std::derived_from<Fixture> TestClass>
   static void run_test_case() {
-    ::sueve::detail::run_param_test_object<TestClass>();
+    ::sueve::detail::run_param_test_object<Fixture, TestClass>();
   }
   static bool register_test_case(const TestCase& test_case) {
     return ::sueve::detail::register_param_test(test_case);
@@ -304,7 +306,7 @@ detail::Combination<Lists...> combine(Lists... lists) {
 
 #define SUEVE_TEST_P(fixture, test_name)                                     \
   SUEVE_DETAIL_TEST(fixture##_##test_name##_SueveTest, #fixture, #test_name, \
-                    fixture, ::sueve::detail::ParamTestCase)
+                    fixture, ::sueve::detail::ParamTestCase<fixture>)
 #define SUEVE_INSTANTIATE_TEST_SUITE_P(prefix, fixture, ...)              \
   SUEVE_DETAIL_INSTANTIATE(prefix##_##fixture##_SueveInstantiation,       \
                            prefix##_##fixture##_SueveRegistered, #prefix, \
@@ -333,7 +335,7 @@ detail::Combination<Lists...> combine(Lists... lists) {
 #ifndef SUEVE_NO_SHORT_MACROS
 #define TEST_P(fixture, test_name)                                           \
   SUEVE_DETAIL_TEST(fixture##_##test_name##_SueveTest, #fixture, #test_name, \
-                    fixture, ::sueve::detail::ParamTestCase)
+                    fixture, ::sueve::detail::ParamTestCase<fixture>)
 #define INSTANTIATE_TEST_SUITE_P(prefix, fixture, ...)                    \
   SUEVE_DETAIL_INSTANTIATE(prefix##_##fixture##_SueveInstantiation,       \
                            prefix##_##fixture##_SueveRegistered, #prefix, \

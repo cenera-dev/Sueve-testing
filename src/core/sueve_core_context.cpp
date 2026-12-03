@@ -370,10 +370,12 @@ std::size_t recorded_fatal_failures() {
   return context_state().recorded_fatal_failures;
 }
 
-const void* active_instance(RunFn run) {
+const void* active_instance(const void* fixture_id, RunFn run) {
   const TestCase* const test_case = context_state().active.result.test_case;
-  return test_case != nullptr && test_case->run == run ? test_case->instance
-                                                       : nullptr;
+  return test_case != nullptr && test_case->fixture_id == fixture_id &&
+                 test_case->run == run
+             ? test_case->instance
+             : nullptr;
 }
 
 void push_trace(std::string_view file, std::uint_least32_t line,
