@@ -110,14 +110,16 @@ run_check(build sueve_gate_build)
 run_check(names sueve_check_names)
 run_check(clang-format sueve_gate_format)
 # clang-tidy only reads, so it runs beside the test scripts. The scripts use one
-# build folder, so they run one after the other.
-set(scripts sueve_check_test_count+sueve_check_smoke+sueve_check_process)
+# build folder, so they run one after the other. The inventory reads the results
+# of the test count script.
+set(scripts sueve_check_test_count+sueve_gate_inventory+sueve_check_smoke+sueve_check_process)
 if(NOT MODE STREQUAL "fast")
   string(APPEND scripts +sueve_check_compile)
 endif()
 run_scripts(sueve_gate_tidy ${scripts})
 require_passed(clang-tidy sueve_gate_tidy)
 require_passed(test_count sueve_check_test_count)
+require_passed(inventory sueve_gate_inventory)
 require_passed(smoke sueve_check_smoke)
 require_passed(process sueve_check_process)
 set(passed "PASSED (fast)")

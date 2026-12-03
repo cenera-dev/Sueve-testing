@@ -65,6 +65,7 @@ The executables are in the folder `bin` of the build folder. Visual Studio adds 
 | `sueve_public_tests` | The tests that use only public headers. It links the real library |
 | `sueve_smoke` | Test cases that pass, fail and skip. A script compares the output |
 | `sueve_process_*` | Small programs. A script checks their exit codes and their output. `sueve_process_failing_objects` uses the object files |
+| `sueve_inventory_diff` | The tool of the gate that compares the test cases of two results files. See [Inventory](#inventory) |
 
 ## Gate
 
@@ -98,7 +99,7 @@ flowchart LR
   tree["arguments, tree, main"] --> build["build"]
   build --> names["names, clang-format"]
   names --> tidy["clang-tidy"]
-  names --> scripts["test_count, smoke, process, compile"]
+  names --> scripts["test_count, inventory, smoke, process, compile"]
   tidy --> pierzu["pierzu"]
   scripts --> pierzu
   pierzu --> last["tree"]
@@ -112,8 +113,9 @@ flowchart LR
 | `build` | A fresh configuration and a clean build, with no warning |
 | `names` | File names and header guards |
 | `clang-format` | The format of each C++ file that differs from the base, without `clang-format off` |
-| `clang-tidy` | No warning in these files. A header needs a `.cpp` file that includes it. This check runs beside the next four checks |
+| `clang-tidy` | No warning in these files. A header needs a `.cpp` file that includes it. This check runs beside the next five checks |
 | `test_count`, `smoke`, `process`, `compile` | The check scripts below |
+| `inventory` | Compares the test cases with the base: a removed test case, a new skip and fewer checks need the user. See [Inventory](#inventory) |
 | `pierzu` | A score of 90 or more, and no finding that the change makes new or worse (`pierzu check --changed-since`). No `.pierzu`, and a `pierzu.toml` with only the `SUEVE_API` line. An Info finding, such as unreadable code, is only a note |
 
 The base is the newest commit of `main` that your branch has. Rebase before you merge, and run the gate again.
@@ -127,7 +129,8 @@ A note in this line is a limit of the result. Tell it to the reviewer:
 
 - Pierzu cannot read all code of a changed file, so it did not measure that code.
   One old finding of a file can hide new code of the same file.
-- The change needs the user. The record of the gate gives the reasons of Pierzu. See [Changes that need the user](#changes-that-need-the-user).
+- The change needs the user. The record of the gate gives the reasons of Pierzu and of the inventory. See [Changes that need the user](#changes-that-need-the-user).
+- The base has no recorded results, so the inventory did not compare the test cases. See [Inventory](#inventory).
 - clang-tidy does not see the code that belongs to an option of `cl`.
 - clang-tidy found warnings in files that did not change. They are not a failure, but a changed file can be their cause.
 - Some files are not committed. The gate checks the files on disk, and a merge takes the commits.
@@ -169,6 +172,49 @@ When there is not sufficient memory, the machine can reset.
 - The environment variable `CMAKE_BUILD_PARALLEL_LEVEL` does not change the value.
 - Environment variables of the compiler or of MSBuild can start more compilers, for example `CL=/MP` or `UseMultiToolTask`. The gate removes only `CL` and `_CL_`.
 - With 2 jobs the gate needs more time. The limit of 30 minutes for each check script applies.
+
+### Inventory
+
+A change can make a failure go away without a fix: it removes, skips or weakens the test.
+The check `inventory` finds this. It compares the results of the change with the results of the base.
+
+```mermaid
+flowchart LR
+  count["test_count: strict runs with --results"] --> files["results of the change"]
+  files --> diff["sueve_inventory_diff"]
+  base[".git/sueve-gate/results/BASE"] --> diff
+  diff --> needs["record: the change needs the user"]
+  files --> keep[".git/sueve-gate/results/HEAD"]
+```
+
+1. The script `test_count` runs `sueve_tests` and `sueve_public_tests` with `--strict` and `--results`.
+2. A full pass of Debug keeps these results files beside its record, in `.git/sueve-gate/results/<commit>/`.
+3. The check `inventory` compares the results of the change with the kept results of the base.
+
+The tool `sueve_inventory_diff` compares two results files. The build makes it with the tests:
+
+```sh
+build/vs2026/bin/Debug/sueve_inventory_diff base.json change.json
+```
+
+| Line | Meaning |
+| --- | --- |
+| `removed: Suite.Name` | The base has the test case. The change does not have it. A renamed test case is also removed |
+| `new skip: Suite.Name` | The test case was skipped in the change. It was not skipped in the base |
+| `fewer checks: Suite.Name: 14 before, 12 now` | The test case passed in both runs, with fewer checks in the change. `SUCCEED()` is not a check here |
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | No change |
+| 1 | One or more changes. Each change is one line on the standard output |
+| 2 | Usage error, a file that the tool cannot read, a results file that is damaged or incomplete, or two runs with different filters |
+
+A change that the tool finds does not fail the gate. The gate passes and writes each line in its record, after `inventory sueve_tests:` or `inventory sueve_public_tests:`.
+The hook of `main` then refuses the merge without the user. See [Changes that need the user](#changes-that-need-the-user).
+A deliberate removal is thus possible: the user reads the list and accepts the commit.
+
+When the base has no kept results, the gate passes with a note and does not compare. The next full pass of Debug keeps its results.
+For the limits, see [Inventory of the gate](limits.md#inventory-of-the-gate).
 
 ## Hooks
 
@@ -261,6 +307,8 @@ The hook of `main` refuses these changes, also with a record:
 - A new line with `NOLINT`, a disabled warning or `SKIP(`. A moved line is also a new line. Markdown files are free.
 - A change that Pierzu sends to a person: a new `pierzu-ignore`, a switched-off lint, a skipped or removed test, or a changed `pierzu.toml`.
   The gate passes and writes the reasons in the record, after the line of the commit. The hook shows them.
+- A change that removes a test case, skips a test case or gives a test case fewer checks. See [Inventory](#inventory).
+  The gate writes these reasons in the record in the same way.
 
 The branch `review/<name>` is for these changes. On other branches, `pre-commit` refuses them early.
 The hook of `main` does not use the branch name, because each agent can make a branch.
@@ -295,7 +343,7 @@ git -c core.hooksPath=/dev/null merge --ff-only origin/main
 - Only the last commit of a merge has a record. The commits before it can be broken.
 - The guard of Claude Code reads only the text of a command. It does not read scripts and other programs.
 - The guard blocks a command with more than about 490 levels of `$(...)` in quotes. The limit depends on the version of Python.
-- The rules find new lines. They do not find a removed test or a lower limit in other files.
+- The rules find new lines. They do not find a lower limit in other files. The [inventory](#inventory) finds a removed test case.
 - The hooks do not let you make or delete `main`. Use the command without the hooks.
 
 ## Check scripts
@@ -315,7 +363,7 @@ cmake -P tools/sueve_check_names.cmake
 | `sueve_check_smoke.cmake` | The console output, except line ends, folders and durations |
 | `sueve_check_process.cmake` | Exit codes, flags and environment variables |
 | `sueve_check_compile.cmake` | Code that must not compile or link |
-| `sueve_check_test_count.cmake` | Each test case of the two test executables runs and passes. Both executables also pass with `--reporter=agent --strict`. CMake lists each source file |
+| `sueve_check_test_count.cmake` | Each test case of the two test executables runs and passes. Both executables also pass with `--reporter=agent --strict`, and write their results to `sueve_inventory/<configuration>/` in the build folder. CMake lists each source file |
 | `sueve_check_names.cmake` | File names and header guards |
 
 ```mermaid

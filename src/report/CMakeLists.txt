@@ -2,6 +2,7 @@ sueve_add_module(sueve_report
     SOURCES
         sueve_report_collector.cpp
         sueve_report_environment.cpp
+        sueve_report_inventory.cpp
         sueve_report_json_reader.cpp
         sueve_report_json_text.cpp
         sueve_report_json_value.cpp
@@ -13,6 +14,7 @@ sueve_add_module(sueve_report
     HEADERS
         ${SUEVE_PRIVATE_INCLUDE_DIR}/report/sueve_report_collector.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/report/sueve_report_environment.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/report/sueve_report_inventory.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/report/sueve_report_json_reader.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/report/sueve_report_json_text.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/report/sueve_report_json_value.hpp

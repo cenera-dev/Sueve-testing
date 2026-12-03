@@ -700,6 +700,31 @@ See also [Benchmarks](benchmarks.md).
 | Two equal keys in one object | Not permitted |
 | An escaped surrogate without its pair, for example `"\ud800"` | Not permitted |
 
+## Inventory of the gate
+
+These limits apply to the check `inventory` of the gate and to `sueve_inventory_diff`. See [Inventory](development.md#inventory).
+
+- The gate compares only `sueve_tests` and `sueve_public_tests`, and only with `CONFIG=Debug`. The other executables and configurations are not compared.
+- Only a full pass of Debug keeps its results. A base without kept results gives a note, and the gate compares nothing.
+  This is true for each commit of `main` before the inventory.
+- The base is the newest commit of `main` that the branch has. A rebase changes the base.
+- The name of a test case is its suite and its name. A renamed test case, or a test case in another suite, is a removed test case.
+- The tool does not compare the kind. A `TEST` that becomes a `PROPERTY` with the same name is the same test case.
+- A new test case is not a change. A new test case does not make up for a removed test case.
+- Only a test case that passed in the base and in the change can have fewer checks.
+  A test case that fails in the change fails the gate.
+- The number of checks of each test case counts, not the sum. A check that moves to another test case is fewer checks.
+- A check that becomes weaker and keeps its number is not found, for example `EXPECT_TRUE(true)` in place of `EXPECT_EQ(a, b)`.
+- A number of checks that changes from run to run can give fewer checks without a change, for example a loop that depends on the seed or a time.
+  The test cases of sueve had the same numbers in three runs with different seeds.
+- The tool reads only the last iteration of each file.
+- Two test cases with the same name are matched in the order of the file.
+- The tool needs the fields `checks` and `succeeds`. A results file from before the strict mode is damaged for the tool.
+- Runs with different filters cannot be compared. The tool then gives the exit code 2.
+- The kept results files of each recorded commit stay in `.git/sueve-gate/results/`. Together they are about 0.6 MB for each commit. The gate does not remove old ones.
+- The kept results files have the absolute paths of the source files.
+- The JSON text of the files has the same limits as the [Baseline](#baseline).
+
 ## Files
 
 These limits apply to `StdFileSystem`.

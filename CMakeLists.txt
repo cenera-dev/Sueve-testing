@@ -66,4 +66,5 @@ file(REMOVE_RECURSE "${PROJECT_BINARY_DIR}/sueve_test_manifest")
 
 if(SUEVE_BUILD_TESTS)
     add_subdirectory(test)
+    add_subdirectory(tools/inventory)
 endif()

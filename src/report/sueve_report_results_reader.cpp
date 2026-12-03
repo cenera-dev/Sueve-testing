@@ -167,6 +167,37 @@ ResultsReading read_complete_results(const JsonValue& root) {
   return results;
 }
 
+bool read_test(const JsonValue& result, std::vector<RecordedTest>& tests) {
+  RecordedTest test;
+  std::string status;
+  if (!read_field(result, "suite", test.suite) ||
+      !read_field(result, "name", test.name) ||
+      !read_field(result, "status", status) ||
+      !read_field(result, "checks", test.checks) ||
+      !read_field(result, "succeeds", test.succeeds)) {
+    return false;
+  }
+  const std::optional<TestStatus> known_status = status_named(status);
+  if (!known_status.has_value() || test.succeeds > test.checks) {
+    return false;
+  }
+  test.status = *known_status;
+  tests.push_back(std::move(test));
+  return true;
+}
+
+InventoryReading read_complete_inventory(const JsonValue& root) {
+  RecordedInventory inventory;
+  const std::optional<JsonValue> run = root.member("run");
+  if (!run.has_value() || !read_field(*run, "filter", inventory.filter) ||
+      !read_last_iteration(root, [&inventory](const JsonValue& result) {
+        return read_test(result, inventory.tests);
+      })) {
+    return ResultsError{.kind = ResultsErrorKind::DAMAGED};
+  }
+  return inventory;
+}
+
 std::optional<ResultsError> header_error(const JsonValue& root) {
   if (!has_text(root, "schema", SCHEMA)) {
     return ResultsError{.kind = ResultsErrorKind::OTHER_SCHEMA};
@@ -200,6 +231,10 @@ Reading read_checked(std::string_view text,
 
 ResultsReading read_results(std::string_view text) {
   return read_checked(text, read_complete_results);
+}
+
+InventoryReading read_inventory(std::string_view text) {
+  return read_checked(text, read_complete_inventory);
 }
 
 }  // namespace sueve::detail

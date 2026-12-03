@@ -46,10 +46,8 @@ function(require_same_folder actual expected)
   endif()
 endfunction()
 
-# A check of an old executable proves nothing, so the build comes first. It
-# can also write the manifest again.
-# A macro, so that the manifest variables reach the script.
-macro(load_test_manifest)
+# Macros, so that the manifest variables reach the script.
+macro(include_test_manifest)
   if("${BUILD_DIR}" STREQUAL "" OR "${CONFIG}" STREQUAL "")
     message(FATAL_ERROR
       "pass -DBUILD_DIR=<build folder of sueve> and -DCONFIG=<configuration>")
@@ -61,6 +59,12 @@ macro(load_test_manifest)
   endif()
   include("${BUILD_DIR}/sueve_test_manifest/${CONFIG}.cmake")
   require_same_folder("${BUILD_DIR}" "${sueve_binary_dir}")
+endmacro()
+
+# A check of an old executable proves nothing, so the build comes first. It
+# can also write the manifest again.
+macro(load_test_manifest)
+  include_test_manifest()
   build_sueve(exit_code output)
   if(NOT exit_code STREQUAL "0")
     message(FATAL_ERROR "the build failed\n${output}")
@@ -70,6 +74,12 @@ macro(load_test_manifest)
     message(FATAL_ERROR "the checks cannot build an EXCLUDE_FROM_ALL sueve")
   endif()
 endmacro()
+
+# The results of the strict run of a test executable. The gate compares them
+# with the results of the base.
+function(inventory_results_file target out)
+  set(${out} "${sueve_binary_dir}/sueve_inventory/${CONFIG}/${target}.json" PARENT_SCOPE)
+endfunction()
 
 function(increment_property name)
   get_property(value GLOBAL PROPERTY ${name})

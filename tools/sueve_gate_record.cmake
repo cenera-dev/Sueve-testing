@@ -1,13 +1,33 @@
 # The record of a full pass, for the hook that protects main. The name of the
 # record is the commit that the gate checked.
 
-function(record_file commit out)
+function(record_folder out)
   find_tool(git git)
   run_tool(exit_code folder "${git}" rev-parse --path-format=absolute --git-common-dir)
   if(NOT exit_code STREQUAL "0")
     message(FATAL_ERROR "git found no repository\n${folder}")
   endif()
-  set(${out} "${folder}/sueve-gate/${commit}" PARENT_SCOPE)
+  set(${out} "${folder}/sueve-gate" PARENT_SCOPE)
+endfunction()
+
+function(record_file commit out)
+  record_folder(folder)
+  set(${out} "${folder}/${commit}" PARENT_SCOPE)
+endfunction()
+
+# The results files of the strict runs of a recorded commit. The gate of a
+# later change compares its own results with them.
+function(recorded_results_folder commit out)
+  record_folder(folder)
+  set(${out} "${folder}/results/${commit}" PARENT_SCOPE)
+endfunction()
+
+function(record_results commit)
+  recorded_results_folder(${commit} folder)
+  file(REMOVE_RECURSE "${folder}")
+  if(EXISTS "${GATE_INVENTORY_DIR}")
+    file(COPY "${GATE_INVENTORY_DIR}/" DESTINATION "${folder}")
+  endif()
 endfunction()
 
 function(reason_for_no_record mode config commit out)
@@ -41,6 +61,8 @@ function(remove_record mode config commit)
   if(reason STREQUAL "")
     record_file(${commit} file)
     file(REMOVE "${file}")
+    recorded_results_folder(${commit} folder)
+    file(REMOVE_RECURSE "${folder}")
   endif()
 endfunction()
 
@@ -59,6 +81,7 @@ function(record_pass mode config commit)
     if(NOT needs_the_user STREQUAL "")
       string(APPEND record_text "\n${needs_the_user}")
     endif()
+    record_results(${commit})
     # CONFIGURE ends the file with a newline, and it keeps the reasons as they are.
     file(CONFIGURE OUTPUT "${file}" CONTENT "@record_text@" @ONLY NEWLINE_STYLE UNIX)
     message("record: ${commit}")

@@ -79,11 +79,19 @@ set(PASSED_STRICT_SUMMARY
 
 function(check_strict_run_of target)
   count_check()
-  run_test_executable(${target} exit_code output --reporter=agent --strict)
+  inventory_results_file(${target} results)
+  cmake_path(GET results PARENT_PATH folder)
+  file(MAKE_DIRECTORY "${folder}")
+  file(REMOVE "${results}")
+  run_test_executable(${target} exit_code output --reporter=agent --strict
+    "--results=${results}")
   expect_exit_code(${target}_strict "${exit_code}" 0 "${output}")
   if(NOT "\n${output}" MATCHES "${PASSED_STRICT_SUMMARY}")
     report_check_failure(${target}_strict
       "the last line is not a passed strict run:\n${output}")
+  endif()
+  if(NOT EXISTS "${results}")
+    report_check_failure(${target}_strict "the run wrote no results file ${results}")
   endif()
 endfunction()
 

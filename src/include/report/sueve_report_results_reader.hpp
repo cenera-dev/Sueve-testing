@@ -1,6 +1,7 @@
 #ifndef SUEVE_REPORT_RESULTS_READER_HPP
 #define SUEVE_REPORT_RESULTS_READER_HPP
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -10,6 +11,7 @@
 
 #include "report/sueve_report_json_reader.hpp"
 #include "report/sueve_report_results.hpp"
+#include "sueve/sueve_core_events.hpp"
 
 namespace sueve::detail {
 
@@ -51,6 +53,25 @@ struct ResultsError {
 using ResultsReading = std::variant<RecordedResults, ResultsError>;
 
 [[nodiscard]] ResultsReading read_results(std::string_view text);
+
+struct RecordedTest {
+  std::string suite;
+  std::string name;
+  TestStatus status = TestStatus::PASSED;
+  std::size_t checks = 0;
+  std::size_t succeeds = 0;
+};
+
+// The test cases of the last iteration, in the order of the file. A succeeds
+// count above the checks count is damaged.
+struct RecordedInventory {
+  std::string filter;
+  std::vector<RecordedTest> tests;
+};
+
+using InventoryReading = std::variant<RecordedInventory, ResultsError>;
+
+[[nodiscard]] InventoryReading read_inventory(std::string_view text);
 
 }  // namespace sueve::detail
 
