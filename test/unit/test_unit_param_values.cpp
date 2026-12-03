@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <limits>
 #include <list>
 #include <string>
 #include <tuple>
@@ -60,6 +61,31 @@ TEST(ParamValueListTest, RangeWithAStepThatDoesNotGrowTheValueIsEmpty) {
       sueve::range(first_without_a_next, first_without_a_next + 4.0, 1.0)
           .values_as<double>()
           .empty());
+}
+
+TEST(ParamValueListTest, RangeWithANegativeStepOfAnUnsignedTypeIsEmpty) {
+  EXPECT_TRUE(sueve::range(0U, 10U, -1).values_as<unsigned>().empty());
+  EXPECT_TRUE(sueve::range(0U, 10U, -1.5).values_as<unsigned>().empty());
+  EXPECT_TRUE(sueve::range(0.0, 1.0, std::numeric_limits<double>::quiet_NaN())
+                  .values_as<double>()
+                  .empty());
+}
+
+TEST(ParamValueListTest, RangeStopsBeforeAValueThatDoesNotFitInTheType) {
+  using Bytes = std::vector<std::uint8_t>;
+  EXPECT_EQ(sueve::range<std::uint8_t>(250, 255, 10).values_as<std::uint8_t>(),
+            (Bytes{250}));
+  EXPECT_EQ(sueve::range<std::uint8_t>(250, 255, 2).values_as<std::uint8_t>(),
+            (Bytes{250, 252, 254}));
+  EXPECT_EQ(
+      sueve::range<std::uint8_t>(250, 255, 10.0).values_as<std::uint8_t>(),
+      (Bytes{250}));
+  constexpr int largest = std::numeric_limits<int>::max();
+  EXPECT_EQ(sueve::range(largest - 2, largest, 5).values_as<int>(),
+            (std::vector<int>{largest - 2}));
+  constexpr int smallest = std::numeric_limits<int>::min();
+  EXPECT_EQ(sueve::range(smallest, largest, largest).values_as<int>(),
+            (std::vector<int>{smallest, -1, largest - 1}));
 }
 
 TEST(ParamValueListTest, BooleansGivesFalseThenTrue) {

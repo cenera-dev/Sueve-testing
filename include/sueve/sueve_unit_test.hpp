@@ -46,6 +46,10 @@ const T*& next_param() {
   return param;
 }
 
+// Writes the reason to the standard error stream and ends the process with the
+// exit code 3, as abort() does with MSVC, but without a dialog.
+[[noreturn]] SUEVE_API void stop_without_param() noexcept;
+
 }  // namespace detail
 
 template <typename T>
@@ -57,7 +61,14 @@ class TestWithParam : public Test {
  public:
   using ParamType = T;
 
-  const T& get_param() const { return *_param; }
+  // Only a fixture that TEST_P makes has a value. Another fixture ends the
+  // process.
+  const T& get_param() const {
+    if (_param == nullptr) {
+      detail::stop_without_param();
+    }
+    return *_param;
+  }
 
  protected:
   TestWithParam() : _param(detail::next_param<T>()) {}

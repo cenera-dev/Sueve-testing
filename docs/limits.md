@@ -203,12 +203,14 @@ It gives two registration errors: a suite without an instantiation, and an insta
 ### Range
 
 `sueve::range()` adds the step to the last value until the value is not less than the end.
-The result of the addition must fit in the type: for an `int` near `INT_MAX`, the addition is undefined behaviour.
+For an integer type, sueve stops before a value that does not fit in the type. For example, `sueve::range<std::uint8_t>(250, 255, 10)` gives only 250.
+For a class type, the result of the addition must fit in the type.
 A floating-point step adds rounding errors, for example `sueve::range(0.0, 1.0, 0.1)` can give 11 values.
 
 ### get_param()
 
 `get_param()` works only in a fixture that `TEST_P` makes. A fixture object that you make yourself has no value.
+Its `get_param()` writes an error to the standard error stream and ends the process with the exit code 3. No summary follows.
 A test case that a program runs without its instantiation, for example a copy of the `TestCase` without its `instance`, fails.
 
 ## Typed tests
@@ -481,7 +483,7 @@ sueve finds the names of the parameters in their source text. Some texts give an
 | 0 | All passed, `--help` or `--list-tests`. Without `--strict`, also a filter that matches nothing. Without `--strict` and `--skip-exit-code`, also all skipped |
 | 1 | A failed test case, only a run-level failure, or only a regression with `--fail-on-regression`. Also only a failed gate with `--strict`, or only a results file that sueve cannot write after the run. A run without a failed test case can print no `FAILED` line |
 | 2 | An incorrect flag, variable or filter, a left argument, or a registration error. Also a results file that sueve cannot write before the run, or a baseline that sueve cannot use. Also a file of allowed skips that sueve cannot read, and an error in the `RunConfig` |
-| 3 | No test cases, no benchmarks with `--bench`, or with MSVC also `abort()` when the crash dialogs are off |
+| 3 | No test cases, no benchmarks with `--bench`, `get_param()` in a fixture without a value, or with MSVC also `abort()` when the crash dialogs are off |
 | `N` of `--skip-exit-code` | One or more skipped test cases and no failure, also when all are skipped. Also a test case that calls `exit(N)` |
 
 - `--help` and `--list-tests` can return 0 after a failure before `main()`.

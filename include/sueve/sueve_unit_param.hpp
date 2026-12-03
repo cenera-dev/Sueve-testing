@@ -5,6 +5,7 @@
 #include <array>
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <iterator>
 #include <list>
@@ -195,6 +196,37 @@ std::vector<const void*> kept_instances(const List& list) {
   }
 }
 
+template <typename Step>
+bool is_positive_step(const Step& step) {
+  if constexpr (std::is_arithmetic_v<Step>) {
+    return step > Step{};
+  } else {
+    return true;
+  }
+}
+
+template <typename T>
+concept range_integer = std::integral<T> && !std::same_as<T, bool>;
+
+// For integers, compares the step with the distance to the end, because
+// value + step can wrap or overflow. value is less than end.
+template <typename T, typename Step>
+bool is_last_value(const T& value, const T& end, const Step& step) {
+  if constexpr (range_integer<T> && std::is_arithmetic_v<Step>) {
+    using Distance = std::make_unsigned_t<T>;
+    const auto distance = static_cast<Distance>(static_cast<Distance>(end) -
+                                                static_cast<Distance>(value));
+    if constexpr (std::floating_point<Step>) {
+      return step >= static_cast<Step>(distance);
+    } else {
+      return static_cast<std::uintmax_t>(step) >=
+             static_cast<std::uintmax_t>(distance);
+    }
+  } else {
+    return false;
+  }
+}
+
 // Instantiation::sueve_detail_value_list() gives the value list.
 template <typename Fixture, typename Instantiation>
 std::vector<const void*> param_instances() {
@@ -236,9 +268,15 @@ detail::SameTypeValues<std::iter_value_t<Iterator>> values_in(Iterator first,
 // A step that does not make the value larger gives no values.
 template <std::totally_ordered T, typename Step>
 detail::SameTypeValues<T> range(T begin, T end, Step step) {
+  if (!detail::is_positive_step(step)) {
+    return detail::SameTypeValues<T>({});
+  }
   std::vector<T> list;
   for (T value = begin; value < end;) {
     list.push_back(value);
+    if (detail::is_last_value(value, end, step)) {
+      break;
+    }
     const T next = static_cast<T>(value + step);
     if (!(value < next)) {
       return detail::SameTypeValues<T>({});

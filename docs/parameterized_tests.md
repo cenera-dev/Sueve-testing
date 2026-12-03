@@ -135,7 +135,8 @@ INSTANTIATE_TEST_SUITE_P(AllModes, Filtering,
 `combine` changes the last value first, as nested loops do.
 In this example, the values of `AllModes` are `(16, false)`, `(16, true)`, `(32, false)` and `(32, true)`.
 
-A step that does not make the value larger gives no values, for example `sueve::range(0, 10, 0)`.
+A step that does not make the value larger gives no values, for example `sueve::range(0, 10, 0)` or `sueve::range(0U, 10U, -1)`.
+For an integer type, the values stop before a value that does not fit in the type.
 
 ## The fixture
 

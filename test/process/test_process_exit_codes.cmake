@@ -101,6 +101,11 @@ check_process(bench_time_without_bench PROBE sueve_process_benchmark EXIT 2
   ARGUMENTS --bench-time=1)
 check_process(no_benchmarks PROBE sueve_process_passing EXIT 3
   CONTAINS "No benchmarks registered." LACKS "[ RUN      ]" ARGUMENTS --bench)
+check_process(param_fixture_without_a_value PROBE sueve_process_missing_param EXIT 3
+  CONTAINS "sueve: error: get_param() needs a fixture that TEST_P makes. This fixture has no value.\n"
+  LACKS "[  PASSED  ]" ARGUMENTS --filter=ProcessTest.*)
+check_process(param_fixture_with_a_value PROBE sueve_process_missing_param EXIT 0
+  CONTAINS "[  PASSED  ] 1 test.\n" ARGUMENTS --filter=One/*)
 
 string(ASCII 27 escape)
 check_process(no_color_in_a_pipe PROBE sueve_process_passing EXIT 0
