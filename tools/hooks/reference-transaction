@@ -17,17 +17,27 @@ is_accepted_by_the_user() {
 
 note() { printf 'sueve hook: note: %s\n' "$@" >&2; }
 
+# Outside the repository and without its configuration or the global one: a
+# rule such as url.<base>.insteadOf must not send the question to another server.
+read_github_main() {
+  (cd / && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR -u GIT_OBJECT_DIRECTORY \
+    -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_CONFIG_PARAMETERS -u GIT_CONFIG_COUNT \
+    GIT_CONFIG_GLOBAL=/dev/null GIT_CEILING_DIRECTORIES=/ GIT_TERMINAL_PROMPT=0 \
+    timeout 60 git ls-remote "$GITHUB_REPOSITORY_URL" refs/heads/main) |
+    awk '$2 == "refs/heads/main" { print $1 }'
+}
+
 # A commit on main of GitHub passed CI there, and the user merged it. Only a
 # commit that the remote-tracking branch already has asks the network. Without
 # an answer, the local rules decide.
 is_on_github_main() {
   tracked=$(git rev-parse -q --verify refs/remotes/origin/main) &&
     git merge-base --is-ancestor "$1" "$tracked" || return 1
-  github_main=$(GIT_TERMINAL_PROMPT=0 timeout 60 git ls-remote "$GITHUB_REPOSITORY_URL" refs/heads/main) || {
+  github_main=$(read_github_main)
+  [ -n "$github_main" ] || {
     note "cannot read main of $GITHUB_REPOSITORY_URL"
     return 1
   }
-  github_main=${github_main%%[!0-9a-f]*}
   git merge-base --is-ancestor "$1" "$github_main" 2>/dev/null || {
     note "$1 is not on main of $GITHUB_REPOSITORY_URL, or main of GitHub moved: fetch again"
     return 1

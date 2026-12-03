@@ -101,6 +101,7 @@ cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -DPIERZU=OFF -P tools/sueve_gate.c
 - The gate accepts `PIERZU=OFF` only in the full mode, and only when the environment variable `CI` is `true`. GitHub Actions sets it.
 - The gate prints `pierzu: skipped (CI)`. A pass ends with `sueve gate: PASSED (CI, without pierzu)`.
 - This run writes no record, and it keeps no results. It does not remove the record of an earlier full pass.
+- The run prints the reasons why the change needs the user, also without a record.
 - Thus the hook of `main` never accepts a commit because of this run. Run the full gate with Pierzu before you push a branch.
 
 The full mode does these checks in this order. It stops at the first check that fails.
@@ -328,7 +329,8 @@ The hook accepts the commit when all these conditions are true:
 
 1. The commit contains the local `main`.
 2. The commit is in `origin/main`, the remote-tracking branch.
-3. `git ls-remote` reads `main` of `https://github.com/cenera-dev/Sueve-testing.git`, and that commit contains the new commit.
+3. `git ls-remote` reads the branch `refs/heads/main` of `https://github.com/cenera-dev/Sueve-testing.git`, and that commit contains the new commit.
+   `git ls-remote` runs outside the repository, without the configuration of the repository and the global configuration.
 
 The branch protection of `main` and CI on GitHub decided about this commit. The local rules do not apply to it, also not to protected files.
 The hook uses the network only for a commit that is in `origin/main`. For each other commit, the local rules apply.
@@ -389,10 +391,12 @@ git -c core.hooksPath=/dev/null merge --ff-only <commit>
 - The hook trusts `main` of GitHub. The branch protection and the required checks on GitHub decide what gets there. A person with the rights to bypass them can put any commit there.
 - CI does not run Pierzu. Only the local full gate of the branch runs it. The pull request shows the gate line of that run, but GitHub cannot check this line.
 - CI does not compare the test cases with the base, because CI has no kept results. Only the local full gate runs the [inventory](#inventory).
-- The URL of GitHub is in `sueve_gate_rules.sh`. A configuration of git, such as `url.<base>.insteadOf`, can send `git ls-remote` to another server.
+- The URL of GitHub is in `sueve_gate_rules.sh`. The system configuration of git and the environment still apply to `git ls-remote`. A change of them can send it to another server.
+- A proxy in the global configuration of git does not apply to `git ls-remote` of the hook. Without the network, the local rules decide.
 - A program can write `origin/main` and the objects of git. The hook asks GitHub for its `main`, so a changed `origin/main` alone does not move `main`.
 - `git fetch origin main:main` moves `main` before `origin/main`. Then the local rules apply. Use `git pull --ff-only`.
 - Without the network, `git pull` cannot get commits. A merge of `origin/main` then follows the local rules.
+- The hook waits up to 60 seconds for GitHub. During that time, git holds the lock of `main`, and other commands that change `main` fail.
 
 ## Pull requests
 
@@ -445,6 +449,7 @@ CI runs on runners of GitHub. The workflows are in `.github/workflows/`. They us
 - The Linux and macOS jobs build with Ninja, `-Wall -Wextra` and `CMAKE_COMPILE_WARNING_AS_ERROR`. Then they run the scripts `test_count`, `smoke`, `process` and `compile`.
 - The variants of Windows build with `-warnAsError` and run the same four scripts.
 - For a pull request, the gate compares the change with the first parent of the merge commit of GitHub. For a push, it compares with `main` before the push.
+- The step `Changes that need the user` shows the protected files and the lines that can weaken a check, with the rules of the hook. It gives a warning and does not fail the job. Read it before the merge.
 - After a failure of the gate, the job keeps the logs of the gate for 7 days.
 - macOS is in CI, but not yet verified. sueve was not built on macOS before.
 

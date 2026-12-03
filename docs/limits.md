@@ -771,7 +771,6 @@ These limits apply to the check `inventory` of the gate and to `sueve_inventory_
 - The kept results files of each recorded tree stay in `.git/sueve-gate/results/`. Together they are about 0.6 MB for each tree. The gate does not remove old ones.
 - The kept results files have the absolute paths of the source files.
 - GitHub merges a pull request with a new commit. The kept results apply to it only when it has the tree of the gated branch. When `main` of GitHub got other commits before the merge, the next gate compares nothing and gives a note.
-- A new full pass of a tree removes the kept results of that tree first. When the pass fails, a later gate with this tree as its base compares nothing.
 - The JSON text of the files has the same limits as the [Baseline](#baseline).
 
 ## Files
