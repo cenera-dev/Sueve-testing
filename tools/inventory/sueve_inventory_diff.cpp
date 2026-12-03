@@ -21,10 +21,13 @@ namespace {
 using sueve::detail::diff_inventories;
 using sueve::detail::InventoryChange;
 using sueve::detail::InventoryDiff;
+using sueve::detail::InventoryDiffError;
+using sueve::detail::InventoryDiffErrorKind;
 
 constexpr int EXIT_NO_CHANGE = 0;
 constexpr int EXIT_CHANGES = 1;
 constexpr int EXIT_ERROR = 2;
+constexpr int EXIT_UNUSABLE_BASE = 3;
 constexpr std::size_t ARGUMENT_COUNT = 3;
 
 std::optional<std::string> read_file(const char* path) {
@@ -40,8 +43,12 @@ std::optional<std::string> read_file(const char* path) {
   return text;
 }
 
+void print_error(const char* text) {
+  std::fprintf(stderr, "sueve_inventory_diff: %s\n", text);
+}
+
 int fail(const std::string& text) {
-  std::fprintf(stderr, "sueve_inventory_diff: %s\n", text.c_str());
+  print_error(text.c_str());
   return EXIT_ERROR;
 }
 
@@ -65,8 +72,11 @@ int run(std::span<char*> arguments) {
     return fail(std::string{"cannot read "} + arguments[2]);
   }
   const InventoryDiff diff = diff_inventories(*base, *change);
-  if (const auto* const error = std::get_if<std::string>(&diff)) {
-    return fail(*error);
+  if (const auto* const error = std::get_if<InventoryDiffError>(&diff)) {
+    print_error(error->text.c_str());
+    return error->kind == InventoryDiffErrorKind::UNUSABLE_BASE
+               ? EXIT_UNUSABLE_BASE
+               : EXIT_ERROR;
   }
   return report(*std::get_if<std::vector<InventoryChange>>(&diff));
 }
@@ -79,9 +89,9 @@ int main(int argc, char** argv) {
   try {
     return run(arguments);
   } catch (const std::exception& error) {
-    std::fprintf(stderr, "sueve_inventory_diff: %s\n", error.what());
+    print_error(error.what());
   } catch (...) {
-    std::fprintf(stderr, "sueve_inventory_diff: unknown exception\n");
+    print_error("unknown exception");
   }
   return EXIT_ERROR;
 #else

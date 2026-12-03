@@ -12,31 +12,34 @@ include("${CMAKE_CURRENT_LIST_DIR}/sueve_gate_record.cmake")
 set(INVENTORY_TARGETS sueve_tests sueve_public_tests)
 set(DIFF_NO_CHANGE 0)
 set(DIFF_CHANGES 1)
+# For example a base from before a change of the results format.
+set(DIFF_UNUSABLE_BASE 3)
 # Only a full pass of Debug keeps its results.
 set(COMPARED_CONFIG Debug)
 
-# The test count script built the tool and wrote the results before.
+# Only the gate runs this script, after the test count script: that script
+# builds the tool and writes the results. The script itself does not build.
 include_test_manifest()
 if(NOT EXISTS "${sueve_inventory_diff_file}")
   message(FATAL_ERROR "the build has no sueve_inventory_diff: ${sueve_inventory_diff_file}")
 endif()
 
 function(run_inventory_diff base change out_exit_code out_output)
-  execute_process(COMMAND "${sueve_inventory_diff_file}" "${base}" "${change}"
-    TIMEOUT 300
-    ENCODING UTF-8
-    RESULT_VARIABLE exit_code OUTPUT_VARIABLE output ERROR_VARIABLE output)
-  string(REPLACE "\r" "" output "${output}")
-  string(STRIP "${output}" output)
+  run_tool(exit_code output "${sueve_inventory_diff_file}" "${base}" "${change}")
   set(${out_exit_code} "${exit_code}" PARENT_SCOPE)
   set(${out_output} "${output}" PARENT_SCOPE)
 endfunction()
 
+# Each test case is "<name>:<status>:<checks>".
 function(write_canary_results file)
   set(results "")
-  foreach(name IN LISTS ARGN)
+  foreach(test IN LISTS ARGN)
+    string(REPLACE ":" ";" fields "${test}")
+    list(GET fields 0 name)
+    list(GET fields 1 status)
+    list(GET fields 2 checks)
     list(APPEND results
-      "{\"suite\":\"Canary\",\"name\":\"${name}\",\"status\":\"passed\",\"checks\":1,\"succeeds\":0}")
+      "{\"suite\":\"Canary\",\"name\":\"${name}\",\"status\":\"${status}\",\"checks\":${checks},\"succeeds\":0}")
   endforeach()
   list(JOIN results "," results)
   file(WRITE "${file}"
@@ -65,13 +68,18 @@ function(check_canary)
   count_check()
   set(folder "${GATE_WORK_DIR}/canary/inventory")
   file(REMOVE_RECURSE "${folder}")
-  write_canary_results("${folder}/base.json" One Two)
-  write_canary_results("${folder}/change.json" One)
+  write_canary_results("${folder}/base.json"
+    One:passed:1 Two:passed:1 Three:passed:2 Four:passed:1)
+  write_canary_results("${folder}/change.json" One:passed:1 Three:passed:1 Four:skipped:0)
   run_inventory_diff("${folder}/base.json" "${folder}/change.json" exit_code output)
-  expect_diff("a removed test case" "${exit_code}" "${output}" ${DIFF_CHANGES} "removed: Canary.Two")
+  set(changes "removed: Canary.Two\nfewer checks: Canary.Three: 2 before, 1 now\nnew skip: Canary.Four")
+  expect_diff("each kind of change" "${exit_code}" "${output}" ${DIFF_CHANGES} "${changes}")
   record_changes(Canary "${output}" "${folder}/needs_the_user.txt" count)
   file(READ "${folder}/needs_the_user.txt" reasons)
-  if(NOT reasons STREQUAL "inventory Canary: removed: Canary.Two\n")
+  set(expected "inventory Canary: removed: Canary.Two\n")
+  string(APPEND expected "inventory Canary: fewer checks: Canary.Three: 2 before, 1 now\n")
+  string(APPEND expected "inventory Canary: new skip: Canary.Four\n")
+  if(NOT reasons STREQUAL expected)
     report_check_failure(canary "the reasons for the user are '${reasons}'")
   endif()
   run_inventory_diff("${folder}/base.json" "${folder}/base.json" exit_code output)
@@ -86,7 +94,10 @@ function(compare_with_base target results base_folder)
   run_inventory_diff("${base_folder}/${target}.json" "${results}" exit_code output)
   if(exit_code STREQUAL "${DIFF_CHANGES}" AND NOT output STREQUAL "")
     record_changes(${target} "${output}" "${GATE_NEEDS_USER_FILE}" count)
-    message(STATUS "note: the change needs the user for ${count} test cases of ${target}")
+    string(REGEX MATCH "^[^\n]*" first "${output}")
+    message(STATUS "note: the change needs the user for ${count} test cases of ${target}, the first is '${first}'")
+  elseif(exit_code STREQUAL "${DIFF_UNUSABLE_BASE}")
+    message(STATUS "note: the results of the base cannot be compared with ${target}: ${output}")
   elseif(NOT exit_code STREQUAL "${DIFF_NO_CHANGE}")
     report_check_failure(inventory "${target}: exit code ${exit_code}\n${output}")
   endif()

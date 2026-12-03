@@ -207,13 +207,18 @@ build/vs2026/bin/Debug/sueve_inventory_diff base.json change.json
 | --- | --- |
 | 0 | No change |
 | 1 | One or more changes. Each change is one line on the standard output |
-| 2 | Usage error, a file that the tool cannot read, a results file that is damaged or incomplete, or two runs with different filters |
+| 2 | Usage error, a file that the tool cannot read, or a changed results file that is damaged or incomplete |
+| 3 | The base cannot be compared: its results file is damaged, incomplete or in another format, or the runs have different filters |
 
 A change that the tool finds does not fail the gate. The gate passes and writes each line in its record, after `inventory sueve_tests:` or `inventory sueve_public_tests:`.
 The hook of `main` then refuses the merge without the user. See [Changes that need the user](#changes-that-need-the-user).
 A deliberate removal is thus possible: the user reads the list and accepts the commit.
 
-When the base has no kept results, the gate passes with a note and does not compare. The next full pass of Debug keeps its results.
+When the base has no kept results, or the tool gives the exit code 3, the gate passes with a note and does not compare. The next full pass of Debug keeps its results.
+A change of the results format thus does not block the gate.
+
+The strict runs of the gate already fail for each skip. So in the gate, a new skip fails `test_count` before the inventory runs.
+The line `new skip` is for other uses of the tool.
 For the limits, see [Inventory of the gate](limits.md#inventory-of-the-gate).
 
 ## Hooks

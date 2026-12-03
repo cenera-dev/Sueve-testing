@@ -24,6 +24,8 @@ using sueve::detail::incomplete_results_text;
 using sueve::detail::InventoryChange;
 using sueve::detail::InventoryChangeKind;
 using sueve::detail::InventoryDiff;
+using sueve::detail::InventoryDiffError;
+using sueve::detail::InventoryDiffErrorKind;
 using sueve::detail::InventoryReading;
 using sueve::detail::read_inventory;
 using sueve::detail::RecordedInventory;
@@ -135,14 +137,17 @@ void expect_test(const RecordedTest& actual, const RecordedTest& expected) {
   EXPECT_EQ(actual.succeeds, expected.succeeds);
 }
 
+// The text of the error, after "unusable base: " or "bad change: ".
 std::string diff_error(std::string_view base, std::string_view change) {
   const InventoryDiff diff = diff_inventories(base, change);
-  const auto* const error = std::get_if<std::string>(&diff);
+  const auto* const error = std::get_if<InventoryDiffError>(&diff);
   if (error == nullptr) {
     ADD_FAILURE() << "no error";
     return {};
   }
-  return *error;
+  const bool unusable_base =
+      error->kind == InventoryDiffErrorKind::UNUSABLE_BASE;
+  return (unusable_base ? "unusable base: " : "bad change: ") + error->text;
 }
 
 TEST(InventoryReaderTest, EachTestCaseOfTheWriterIsReadAgain) {
@@ -327,22 +332,34 @@ TEST(InventoryDiffTest, TwoFilesGiveTheChanges) {
                                       "removed: Suite.B"}));
 }
 
-TEST(InventoryDiffTest, RunsWithDifferentFiltersAreAnError) {
+TEST(InventoryDiffTest, RunsWithDifferentFiltersHaveAnUnusableBase) {
   EXPECT_EQ(diff_error(file_of({}, "A.*"), file_of({}, "B.*")),
-            "the runs have different filters: 'A.*' and 'B.*'");
+            "unusable base: the runs have different filters: 'A.*' and 'B.*'");
 }
 
 TEST(InventoryDiffTest, TheErrorNamesTheFile) {
   const std::string file = one_test_file();
   EXPECT_EQ(diff_error(file, incomplete_results_text()),
-            "the changed results file is incomplete: its run did not end");
+            "bad change: the changed results file is incomplete: its run did "
+            "not end");
   EXPECT_EQ(diff_error(replaced(file, "'checks':3", "'checks':-3"), file),
-            "the base results file is damaged");
+            "unusable base: the base results file is damaged");
   EXPECT_EQ(diff_error(file, replaced(file, "sueve-results/1", "x")),
-            "the changed results file does not have the schema "
+            "bad change: the changed results file does not have the schema "
             "sueve-results/1");
   EXPECT_EQ(diff_error("{]", file),
-            "the base results file is not valid JSON at byte 1");
+            "unusable base: the base results file is not valid JSON at byte 1");
+}
+
+TEST(InventoryDiffTest, ABadChangeComesBeforeAnUnusableBase) {
+  EXPECT_EQ(diff_error("{]", "{]"),
+            "bad change: the changed results file is not valid JSON at byte 1");
+}
+
+TEST(InventoryCompareTest, MoreSucceedsThanChecksCountAsNoCheck) {
+  EXPECT_EQ(change_texts({test("A", TestStatus::PASSED, 2)},
+                         {test("A", TestStatus::PASSED, 1, 3)}),
+            std::vector<std::string>{"fewer checks: Suite.A: 2 before, 0 now"});
 }
 
 }  // namespace

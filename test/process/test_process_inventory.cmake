@@ -36,8 +36,11 @@ endfunction()
 
 function(results_of_the_passing_probe out_text)
   run_probe("" sueve_process_passing exit_code output "--results=${inventory_base}")
-  file(READ "${inventory_base}" text)
-  file(REMOVE "${inventory_base}")
+  set(text "no file")
+  if(EXISTS "${inventory_base}")
+    file(READ "${inventory_base}" text)
+    file(REMOVE "${inventory_base}")
+  endif()
   if(NOT exit_code STREQUAL "0" OR NOT text MATCHES "\"checks\":[1-9]")
     message(FATAL_ERROR "no results of sueve_process_passing: ${exit_code}\n${output}\n${text}")
   endif()
@@ -56,11 +59,13 @@ check_inventory(inventory_with_changes "${base}" "${change}" EXIT 1 OUTPUT
   "fewer checks: S.A: 2 before, 1 now\nremoved: S.B\nnew skip: S.C\n")
 
 inventory_text("S.*" filtered "A passed 2 0")
-check_inventory(inventory_of_other_filters "${base}" "${filtered}" EXIT 2 OUTPUT
+set(incomplete "{\"schema\":\"sueve-results/1\",\"state\":\"incomplete\"}")
+check_inventory(inventory_of_other_filters "${base}" "${filtered}" EXIT 3 OUTPUT
   "sueve_inventory_diff: the runs have different filters: '' and 'S.*'\n")
-check_inventory(inventory_of_an_incomplete_run "{\"schema\":\"sueve-results/1\",\"state\":\"incomplete\"}"
-  "${base}" EXIT 2 OUTPUT
+check_inventory(inventory_of_an_incomplete_base "${incomplete}" "${base}" EXIT 3 OUTPUT
   "sueve_inventory_diff: the base results file is incomplete: its run did not end\n")
+check_inventory(inventory_of_an_incomplete_change "${base}" "${incomplete}" EXIT 2 OUTPUT
+  "sueve_inventory_diff: the changed results file is incomplete: its run did not end\n")
 
 function(check_inventory_arguments name expected)
   count_check()
@@ -72,6 +77,9 @@ endfunction()
 check_inventory_arguments(inventory_needs_two_files
   "sueve_inventory_diff: usage: sueve_inventory_diff <base results> <changed results>"
   "${inventory_base}")
-check_inventory_arguments(inventory_of_a_missing_file
+check_inventory_arguments(inventory_of_a_missing_base
   "sueve_inventory_diff: cannot read ${sueve_binary_dir}/none.json"
-  "${sueve_binary_dir}/none.json" "${sueve_binary_dir}/none.json")
+  "${sueve_binary_dir}/none.json" "${CMAKE_CURRENT_LIST_FILE}")
+check_inventory_arguments(inventory_of_a_missing_change
+  "sueve_inventory_diff: cannot read ${sueve_binary_dir}/none.json"
+  "${CMAKE_CURRENT_LIST_FILE}" "${sueve_binary_dir}/none.json")

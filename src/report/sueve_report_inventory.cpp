@@ -1,5 +1,6 @@
 #include "report/sueve_report_inventory.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <map>
 #include <optional>
@@ -41,7 +42,7 @@ const RecordedTest* take_match(TestsByName& tests, const RecordedTest& base) {
 }
 
 std::size_t real_checks(const RecordedTest& test) {
-  return test.checks - test.succeeds;
+  return test.checks - std::min(test.succeeds, test.checks);
 }
 
 bool has_fewer_checks(const RecordedTest& base, const RecordedTest& now) {
@@ -118,19 +119,25 @@ std::string inventory_change_text(const InventoryChange& change) {
 
 InventoryDiff diff_inventories(std::string_view base_text,
                                std::string_view change_text) {
-  const InventoryReading base = read_inventory(base_text);
-  const auto* const base_inventory = std::get_if<RecordedInventory>(&base);
-  if (base_inventory == nullptr) {
-    return error_text("base", *std::get_if<ResultsError>(&base));
-  }
   const InventoryReading change = read_inventory(change_text);
   const auto* const change_inventory = std::get_if<RecordedInventory>(&change);
   if (change_inventory == nullptr) {
-    return error_text("changed", *std::get_if<ResultsError>(&change));
+    return InventoryDiffError{
+        .kind = InventoryDiffErrorKind::BAD_CHANGE,
+        .text = error_text("changed", *std::get_if<ResultsError>(&change))};
+  }
+  const InventoryReading base = read_inventory(base_text);
+  const auto* const base_inventory = std::get_if<RecordedInventory>(&base);
+  if (base_inventory == nullptr) {
+    return InventoryDiffError{
+        .kind = InventoryDiffErrorKind::UNUSABLE_BASE,
+        .text = error_text("base", *std::get_if<ResultsError>(&base))};
   }
   if (base_inventory->filter != change_inventory->filter) {
-    return "the runs have different filters: '" + base_inventory->filter +
-           "' and '" + change_inventory->filter + "'";
+    return InventoryDiffError{.kind = InventoryDiffErrorKind::UNUSABLE_BASE,
+                              .text = "the runs have different filters: '" +
+                                      base_inventory->filter + "' and '" +
+                                      change_inventory->filter + "'"};
   }
   return compare_inventories(*base_inventory, *change_inventory);
 }

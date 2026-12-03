@@ -34,8 +34,17 @@ struct InventoryChange {
 
 [[nodiscard]] std::string inventory_change_text(const InventoryChange& change);
 
-// The error is a text for a person.
-using InventoryDiff = std::variant<std::vector<InventoryChange>, std::string>;
+// A base that cannot be compared is not a fault of the change: it can come
+// from an older format, or from a run with another filter.
+enum class InventoryDiffErrorKind : std::uint8_t { UNUSABLE_BASE, BAD_CHANGE };
+
+struct InventoryDiffError {
+  InventoryDiffErrorKind kind = InventoryDiffErrorKind::BAD_CHANGE;
+  std::string text;
+};
+
+using InventoryDiff =
+    std::variant<std::vector<InventoryChange>, InventoryDiffError>;
 
 // Both texts are results files. Runs with different filters cannot be compared.
 [[nodiscard]] InventoryDiff diff_inventories(std::string_view base_text,
