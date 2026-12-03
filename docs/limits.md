@@ -529,7 +529,7 @@ sueve finds the names of the parameters in their source text. Some texts give an
 
 These limits apply to [`sueve_discover_tests()`](running.md#one-ctest-test-for-each-test-case):
 
-- The filter of a CTest test has `?` for each byte of a name that is not A to Z, a to z, 0 to 9 or `_`, as the `Reproduce:` line has.
+- The filter of a CTest test is the filter of the `Reproduce:` line. It has `?` for each byte of a name that is not A to Z, a to z, 0 to 9 or `_`.
   A test case whose name gives the same pattern also runs in that CTest test. For example, the CTest test of `Special.Dash-colon` also runs `Special.Dash:colon`.
 - Two test cases with one full name, for example `A.B` with the name `C` and `A` with the name `B.C`, give two CTest tests with one name.
 - A name with `[` or `]` can break the CMake list in the `TEST_LIST` variable.
@@ -537,6 +537,7 @@ These limits apply to [`sueve_discover_tests()`](running.md#one-ctest-test-for-e
 - Each CTest test starts the executable again. Static objects and suite hooks run one time for each test case, and each test case prints its own `Note: filter =` line.
 - Flags in `EXTRA_ARGS` apply to one test case at a time. `--fail-fast` and `--shuffle` have no effect on the other CTest tests.
   With `--results=FILE`, each test case writes the same file, and the last one stays.
+- Do not put `--skip-exit-code` in `EXTRA_ARGS`. It replaces the code of `SKIP_EXIT_CODE`, but CTest still expects that code, so a skip shows as a failure. Use `SKIP_EXIT_CODE`.
 - With `--reporter=agent` in `DISCOVERY_EXTRA_ARGS`, the list ends with a summary line, and the discovery fails.
 
 ### Crashes

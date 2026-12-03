@@ -27,7 +27,7 @@ function(discovery_generator_arguments out)
 endfunction()
 
 # Writes and configures a project with the calls in ARGN, one call each.
-function(configure_discovery_project name out_folder)
+function(configure_discovery_project name expected_exit_code out_folder out_output)
   set(folder "${sueve_build_dir}/process_discovery/${CONFIG}/${name}")
   file(REMOVE_RECURSE "${folder}")
   set(content "cmake_minimum_required(VERSION 3.24)\n")
@@ -48,8 +48,9 @@ function(configure_discovery_project name out_folder)
     TIMEOUT ${TEST_TIMEOUT_SECONDS}
     RESULT_VARIABLE exit_code OUTPUT_VARIABLE output ERROR_VARIABLE output)
   count_check()
-  expect_exit_code(discovery_configure_${name} "${exit_code}" 0 "${output}")
+  expect_exit_code(discovery_configure_${name} "${exit_code}" ${expected_exit_code} "${output}")
   set(${out_folder} "${folder}/build" PARENT_SCOPE)
+  set(${out_output} "${output}" PARENT_SCOPE)
 endfunction()
 
 function(run_ctest folder out_exit_code out_output)
@@ -72,22 +73,22 @@ endfunction()
 
 function(expect_count name text part expected)
   count_check()
-  string(REPLACE "${part}" "${part}\n" marked "${text}")
+  string(REPLACE "${part}" "" without "${text}")
   string(LENGTH "${text}" length)
-  string(LENGTH "${marked}" marked_length)
-  string(LENGTH "${part}\n" part_length)
-  string(LENGTH "${part}" bare_length)
-  math(EXPR count "(${marked_length} - ${length}) / (${part_length} - ${bare_length})")
+  string(LENGTH "${without}" without_length)
+  string(LENGTH "${part}" part_length)
+  math(EXPR count "(${length} - ${without_length}) / ${part_length}")
   if(NOT count EQUAL expected)
     report_check_failure(${name} "${count} times '${part}', expected ${expected}:\n${text}")
   endif()
 endfunction()
 
 set(discovery_named_call
-  "TEST_PREFIX pre. TEST_SUFFIX .post TEST_LIST listed_names PROPERTIES LABELS named TIMEOUT 60")
+  "TEST_PREFIX pre. TEST_SUFFIX .post TEST_LIST listed_names PROPERTIES LABELS \"named\\;double\" TIMEOUT 60")
 set(discovery_plain_call
   "TEST_PREFIX plain. SKIP_EXIT_CODE 0 EXTRA_ARGS --repeat=2 DISCOVERY_EXTRA_ARGS --filter=Discovery.Skips")
-configure_discovery_project(cases folder "${discovery_named_call}" "${discovery_plain_call}")
+configure_discovery_project(cases 0 folder output
+  "${discovery_named_call}" "${discovery_plain_call}")
 
 run_ctest("${folder}" exit_code output --verbose)
 count_check()
@@ -106,6 +107,9 @@ run_ctest("${folder}" exit_code output -N -L named)
 count_check()
 expect_exit_code(discovery_labels "${exit_code}" 0 "${output}")
 expect_contains(discovery_labels "${output}" "Total Tests: 14\n")
+run_ctest("${folder}" exit_code output -N -L "^double$")
+count_check()
+expect_contains(discovery_list_value "${output}" "Total Tests: 14\n")
 
 file(GLOB discovery_tests_files "${folder}/listed_sueve_discovery_1_tests-*.cmake")
 file(READ "${discovery_tests_files}" discovery_tests_file)
@@ -115,7 +119,11 @@ expect_contains(discovery_test_list "${discovery_tests_file}"
 expect_contains(discovery_test_list_semicolon "${discovery_tests_file}"
   "[[pre.Special.With\\;semicolon.post]]")
 
-configure_discovery_project(failure folder "DISCOVERY_EXTRA_ARGS --end-in-list")
+configure_discovery_project(imported 1 folder output "DISCOVERY_MODE POST_BUILD")
+expect_contains(discovery_imported_needs_pre_test "${output}"
+  "sueve_discover_tests: listed is imported and is not built here")
+
+configure_discovery_project(failure 0 folder output "DISCOVERY_EXTRA_ARGS --end-in-list")
 run_ctest("${folder}" exit_code output)
 count_check()
 expect_contains(discovery_failure "${output}"

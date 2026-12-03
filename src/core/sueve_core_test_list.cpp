@@ -15,15 +15,13 @@ namespace sueve::detail {
 namespace {
 
 constexpr std::string_view MACHINE_HEADER = "sueve-list 1\n";
-constexpr std::string_view KEPT_PUNCTUATION = "_.-/:?*";
+constexpr std::string_view KEPT_PUNCTUATION = ".-/:?*";
 constexpr std::string_view HEX_DIGITS = "0123456789ABCDEF";
 constexpr unsigned HEX_DIGIT_BITS = 4;
 constexpr unsigned LOW_DIGIT_MASK = 0xF;
 
 bool is_kept(char character) {
-  return ('a' <= character && character <= 'z') ||
-         ('A' <= character && character <= 'Z') ||
-         ('0' <= character && character <= '9') ||
+  return is_plain(character) ||
          KEPT_PUNCTUATION.find(character) != std::string_view::npos;
 }
 

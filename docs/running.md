@@ -601,7 +601,8 @@ Each CTest test runs this command:
 <executable> --skip-exit-code=<SKIP_EXIT_CODE> <EXTRA_ARGS> --filter=<filter of the test case>
 ```
 
-- The filter selects only its test case. A name with a byte other than A to Z, a to z, 0 to 9 or `_` gets `?` for that byte, and a negative part. See [Limits](limits.md#ctest-discovery).
+- The filter selects only its test case. A byte of a name other than A to Z, a to z, 0 to 9 or `_` becomes `?`.
+  A negative part then removes the other test cases that the `?` selects. See [Limits](limits.md#ctest-discovery).
 - Each CTest test also gets `WORKING_DIRECTORY` and `DEF_SOURCE_LINE`, the file and the line of the test case.
 - When the executable was not built, CTest shows one test `<target>_NOT_BUILT`, and it fails.
 - With a multi-configuration generator, for example Visual Studio, each configuration has its own list.
@@ -613,7 +614,7 @@ The build fails when the executable cannot list its test cases, for example afte
 This error comes from an unknown argument in `DISCOVERY_EXTRA_ARGS`:
 
 ```text
-CMake Error at external/sueve/cmake/sueve_discover_tests.cmake:184 (message):
+CMake Error at external/sueve/cmake/sueve_discover_tests.cmake:201 (message):
   sueve_discover_tests: the executable cannot list its test cases.
 
     Target: engine_tests
@@ -641,7 +642,8 @@ Window Closes Window.Closes C:%5Cengine%5Cengine_tests.cpp 9
 ```
 
 - The first line is `sueve-list 1`. The number changes when the form changes.
-- Each other line is one test case, with five fields and one blank between them: the suite, the name, the filter that selects only this test case, the file and the line.
+- Each other line is one test case. It has five fields with one blank between them.
+- The fields are the suite, the name, the filter that selects only this test case, the file and the line.
 - The fields keep letters, digits and `_ . - / : ? *`. Each other byte becomes `%` and two upper-case hexadecimal digits. A blank becomes `%20`, and `é` becomes `%C3%A9`.
 - The line is a decimal number. It is `0` for a test case without a location.
 - The list has the test cases that `--filter` and `--shuffle` select, in the order of the run.

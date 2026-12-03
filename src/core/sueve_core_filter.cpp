@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/sueve_core_text.hpp"
 #include "sueve/sueve_core_test_case.hpp"
 
 namespace sueve::detail {
@@ -150,12 +151,6 @@ static_assert(is_selected("EcsSuite.*:", "EcsSuite", "Remove"));
 static_assert(!is_selected("EcsSuite.*:", "MathSuite", "Vec3Add"));
 static_assert(is_selected("-EcsSuite.*:", "MathSuite", "Vec3Add"));
 static_assert(!is_selected("-EcsSuite.*:", "EcsSuite", "Remove"));
-
-bool is_plain(char character) {
-  return ('a' <= character && character <= 'z') ||
-         ('A' <= character && character <= 'Z') ||
-         ('0' <= character && character <= '9') || character == '_';
-}
 
 // A '-', '*' or ':' has a meaning in a filter, a '$' in a shell, and the
 // command line can have another encoding than the name. A '?' selects each.
