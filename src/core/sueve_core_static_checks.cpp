@@ -83,14 +83,31 @@ static_assert(RunConfig{}.skip_exit_code == 0);
 static_assert(RunConfig{}.list_format == ListFormat::TEXT);
 static_assert(!RunConfig{}.break_on_failure);
 
-// Outside the unnamed namespace: Clang reports an internal hidden friend that
-// is only declared as not needed.
+// Outside the unnamed namespace: these functions exist only for overload
+// resolution and have no definition. With internal linkage, Clang reports them
+// as not needed and GCC as never defined.
 namespace static_check_probe {
 
 struct TextWithOperator : std::atomic<const char*> {
   friend std::ostream& operator<<(std::ostream& os,
                                   const TextWithOperator& text);
 };
+
+struct CustomOnly {};
+void print_to(const CustomOnly& value, std::ostream& os);
+
+struct CustomAndStream {};
+void print_to(const CustomAndStream& value, std::ostream& os);
+std::ostream& operator<<(std::ostream& os, const CustomAndStream& value);
+
+enum class CustomEnum : std::uint8_t { VALUE };
+void print_to(CustomEnum value, std::ostream& os);
+
+struct StreamOnly {};
+std::ostream& operator<<(std::ostream& os, const StreamOnly& value);
+
+enum class StreamEnum : std::uint8_t { VALUE };
+std::ostream& operator<<(std::ostream& os, StreamEnum value);
 
 }  // namespace static_check_probe
 
@@ -99,25 +116,12 @@ namespace {
 using detail::PRINT_RULE;
 using detail::PrintRule;
 using detail::prints_standard_text;
+using static_check_probe::CustomAndStream;
+using static_check_probe::CustomEnum;
+using static_check_probe::CustomOnly;
+using static_check_probe::StreamEnum;
+using static_check_probe::StreamOnly;
 using static_check_probe::TextWithOperator;
-
-struct CustomOnly {};
-[[maybe_unused]] void print_to(const CustomOnly& value, std::ostream& os);
-
-struct CustomAndStream {};
-[[maybe_unused]] void print_to(const CustomAndStream& value, std::ostream& os);
-[[maybe_unused]] std::ostream& operator<<(std::ostream& os,
-                                          const CustomAndStream& value);
-
-enum class CustomEnum : std::uint8_t { VALUE };
-[[maybe_unused]] void print_to(CustomEnum value, std::ostream& os);
-
-struct StreamOnly {};
-[[maybe_unused]] std::ostream& operator<<(std::ostream& os,
-                                          const StreamOnly& value);
-
-enum class StreamEnum : std::uint8_t { VALUE };
-[[maybe_unused]] std::ostream& operator<<(std::ostream& os, StreamEnum value);
 
 enum class ScopedEnum : std::uint8_t { VALUE };
 enum UnscopedEnum : std::uint8_t { UNSCOPED_VALUE };

@@ -29,12 +29,14 @@ void register_special_names() {
     sueve::register_test({.suite = "Special",
                           .name = name,
                           .location = std::source_location::current(),
-                          .run = passes});
+                          .run = passes,
+                          .suite_hooks = {}});
   }
   sueve::register_test({.suite = "Dotted.Suite",
                         .name = "Case",
                         .location = std::source_location::current(),
-                        .run = passes});
+                        .run = passes,
+                        .suite_hooks = {}});
 }
 
 }  // namespace

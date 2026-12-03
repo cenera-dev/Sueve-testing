@@ -287,7 +287,7 @@ TestStatus final_status(const ActiveTest& active) {
   return active.skipped ? TestStatus::SKIPPED : TestStatus::PASSED;
 }
 
-const detail::CurrentRun& begin_run(ContextState& state, RunConfig config,
+const detail::CurrentRun& begin_run(ContextState& state, RunConfig&& config,
                                     Host& host) {
   const std::uint64_t seed = config.seed;
   return state.run.emplace(detail::CurrentRun{

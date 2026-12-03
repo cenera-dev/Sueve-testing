@@ -22,7 +22,11 @@ using sueve::TestCase;
 void do_nothing() {}
 
 TestCase test_case(std::string_view suite, std::string_view name) {
-  return {.suite = suite, .name = name, .location = {}, .run = do_nothing};
+  return {.suite = suite,
+          .name = name,
+          .location = {},
+          .run = do_nothing,
+          .suite_hooks = {}};
 }
 
 std::string list_text(std::span<const TestCase> tests, ListFormat format) {
@@ -83,8 +87,11 @@ TEST(TestListTest, TheMachineFilterRemovesOtherSelectedTestCases) {
 
 TEST(TestListTest, TheMachineFormHasTheFileAndTheLine) {
   const std::source_location location = std::source_location::current();
-  const std::array tests{TestCase{
-      .suite = "S", .name = "N", .location = location, .run = do_nothing}};
+  const std::array tests{TestCase{.suite = "S",
+                                  .name = "N",
+                                  .location = location,
+                                  .run = do_nothing,
+                                  .suite_hooks = {}}};
   const std::string text = list_text(tests, ListFormat::MACHINE);
   const std::string end = " " + std::to_string(location.line()) + "\n";
   EXPECT_TRUE(text.ends_with(end)) << text;
