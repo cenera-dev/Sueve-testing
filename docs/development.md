@@ -92,6 +92,17 @@ The fast mode does not run these checks:
 A fast pass ends with `sueve gate: PASSED (fast)`. Only `sueve gate: PASSED` is a pass of all checks.
 A different value of `MODE` is a failure.
 
+CI has no Pierzu, so CI runs the full mode without the check `pierzu`:
+
+```sh
+cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -DPIERZU=OFF -P tools/sueve_gate.cmake
+```
+
+- The gate accepts `PIERZU=OFF` only in the full mode, and only when the environment variable `CI` is `true`. GitHub Actions sets it.
+- The gate prints `pierzu: skipped (CI)`. A pass ends with `sueve gate: PASSED (CI, without pierzu)`.
+- This run writes no record, and it keeps no results. It does not remove the record of an earlier full pass.
+- Thus the hook of `main` never accepts a commit because of this run. Run the full gate with Pierzu before you push a branch.
+
 The full mode does these checks in this order. It stops at the first check that fails.
 
 ```mermaid
@@ -182,14 +193,16 @@ The check `inventory` finds this. It compares the results of the change with the
 flowchart LR
   count["test_count: strict runs with --results"] --> files["results of the change"]
   files --> diff["sueve_inventory_diff"]
-  base[".git/sueve-gate/results/BASE"] --> diff
+  base[".git/sueve-gate/results/tree-BASE"] --> diff
   diff --> needs["record: the change needs the user"]
-  files --> keep[".git/sueve-gate/results/HEAD"]
+  files --> keep[".git/sueve-gate/results/tree-HEAD"]
 ```
 
 1. The script `test_count` runs `sueve_tests` and `sueve_public_tests` with `--strict` and `--results`.
-2. A full pass of Debug keeps these results files beside its record, in `.git/sueve-gate/results/<commit>/`.
-3. The check `inventory` compares the results of the change with the kept results of the base.
+2. A full pass of Debug keeps these results files beside its record, in `.git/sueve-gate/results/tree-<tree>/`. `<tree>` is the tree of the commit.
+3. The check `inventory` compares the results of the change with the kept results of the tree of the base.
+
+GitHub merges a pull request with a new commit. When the branch had all commits of `main` of GitHub, this commit has the tree of the branch. Thus the kept results of the branch are the results of the new `main`.
 
 The tool `sueve_inventory_diff` compares two results files. The build makes it with the tests:
 
@@ -239,13 +252,14 @@ flowchart LR
   record --> main_hook["reference-transaction"]
   main_hook --> main["main"]
   user["the user accepts"] -.-> main_hook
+  github["main of GitHub"] -.-> main_hook
 ```
 
 | File in `tools/hooks/` | What it does |
 | --- | --- |
 | `pre-commit`, `pre-merge-commit` | Runs the fast gate of the worktree. After a pass, it writes a stamp with the hash of the files |
 | `commit-msg` | Refuses the commit without this stamp. git ignores a `pre-commit` hook that a signal stops |
-| `reference-transaction` | Refuses to move `main` to a commit without a record of the full gate, and to a change that needs the user |
+| `reference-transaction` | Refuses to move `main` to a commit without a record of the full gate, and to a change that needs the user. Accepts a commit that is on `main` of GitHub |
 | `sueve_gate_rules.sh` | The rules that the hooks share |
 | `sueve_claude_guard.py` | Refuses commands of Claude Code that switch off the hooks |
 | `sueve_hooks.sh` | Installs, checks and removes the hooks |
@@ -300,15 +314,35 @@ bash tools/hooks/sueve_claude_guard_test.sh
 
 1. Commit on a work branch. The fast gate runs. Give the command a long timeout.
    When all staged files are Markdown files, only the name check runs. Run `pierzu check . --changed-since main` yourself.
-2. Rebase onto `main`. A rebase, a cherry-pick and a revert do not run the gate.
+2. Get the newest `main`: run `git pull --ff-only` in the main worktree. Then rebase onto `main`. A rebase, a cherry-pick and a revert do not run the gate.
 3. Run the full gate in the worktree of the branch. Read the line `record:`.
-4. Run `git merge --ff-only` in the main worktree. When the hook refuses it, no file changes.
+4. The user pushes the branch, and a pull request goes to `main`. See [Pull requests](#pull-requests).
+5. The user merges the pull request on GitHub after CI passes. Then `git pull --ff-only` in the main worktree moves `main`.
+
+The user can also merge locally with `git merge --ff-only` in the main worktree. When the hook refuses it, no file changes.
+
+### Main of GitHub
+
+`git pull --ff-only` moves the local `main` to a commit that GitHub merged. That commit has no local record.
+The hook accepts the commit when all these conditions are true:
+
+1. The commit contains the local `main`.
+2. The commit is in `origin/main`, the remote-tracking branch.
+3. `git ls-remote` reads `main` of `https://github.com/cenera-dev/Sueve-testing.git`, and that commit contains the new commit.
+
+The branch protection of `main` and CI on GitHub decided about this commit. The local rules do not apply to it, also not to protected files.
+The hook uses the network only for a commit that is in `origin/main`. For each other commit, the local rules apply.
+When `main` of GitHub moved after the fetch, or the hook cannot read it, the local rules decide. Then fetch again and pull again.
+
+```sh
+git pull --ff-only
+```
 
 ### Changes that need the user
 
 The hook of `main` refuses these changes, also with a record:
 
-- A change of `tools/`, `cmake/`, `.claude/` or `test/bootstrap/expected_smoke_output.txt`.
+- A change of `tools/`, `cmake/`, `.claude/`, `.github/` or `test/bootstrap/expected_smoke_output.txt`.
 - A change of a `.clang-tidy`, `.clang-format` or `.gitattributes` file.
 - A new line with `NOLINT`, a disabled warning or `SKIP(`. A moved line is also a new line. Markdown files are free.
 - A change that Pierzu sends to a person: a new `pierzu-ignore`, a switched-off lint, a skipped or removed test, or a changed `pierzu.toml`.
@@ -319,7 +353,8 @@ The hook of `main` refuses these changes, also with a record:
 The branch `review/<name>` is for these changes. On other branches, `pre-commit` refuses them early.
 The hook of `main` does not use the branch name, because each agent can make a branch.
 
-The user reads the change. Then the user accepts one commit. This is only for the user, and not for an agent.
+In the flow with pull requests, the user accepts such a change with the merge on GitHub.
+For a local merge, the user reads the change. Then the user accepts one commit. This is only for the user, and not for an agent.
 Get the hash one time. Use this hash in each command, because the branch can move:
 
 ```sh
@@ -332,10 +367,10 @@ The value is the hash of the commit, with 7 characters or more. For another comm
 The commit also needs its record. The gate that checks the change is the gate of the change:
 read changes of `tools/` and `cmake/` with care.
 
-To move `main` without the hooks, for example after a fetch from a server:
+To move `main` without the hooks, for example to a commit of another server:
 
 ```sh
-git -c core.hooksPath=/dev/null merge --ff-only origin/main
+git -c core.hooksPath=/dev/null merge --ff-only <commit>
 ```
 
 ### Limits of the hooks
@@ -351,6 +386,75 @@ git -c core.hooksPath=/dev/null merge --ff-only origin/main
 - The guard blocks a command with more than about 490 levels of `$(...)` in quotes. The limit depends on the version of Python.
 - The rules find new lines. They do not find a lower limit in other files. The [inventory](#inventory) finds a removed test case.
 - The hooks do not let you make or delete `main`. Use the command without the hooks.
+- The hook trusts `main` of GitHub. The branch protection and the required checks on GitHub decide what gets there. A person with the rights to bypass them can put any commit there.
+- CI does not run Pierzu. Only the local full gate of the branch runs it. The pull request shows the gate line of that run, but GitHub cannot check this line.
+- CI does not compare the test cases with the base, because CI has no kept results. Only the local full gate runs the [inventory](#inventory).
+- The URL of GitHub is in `sueve_gate_rules.sh`. A configuration of git, such as `url.<base>.insteadOf`, can send `git ls-remote` to another server.
+- A program can write `origin/main` and the objects of git. The hook asks GitHub for its `main`, so a changed `origin/main` alone does not move `main`.
+- `git fetch origin main:main` moves `main` before `origin/main`. Then the local rules apply. Use `git pull --ff-only`.
+- Without the network, `git pull` cannot get commits. A merge of `origin/main` then follows the local rules.
+
+## Pull requests
+
+A change goes to `main` of GitHub through a pull request. Only the user merges it.
+
+```mermaid
+flowchart LR
+  commit["commit on work/ or review/"] --> gate["local full gate with Pierzu"]
+  gate --> push["the user pushes the branch"]
+  push --> pr["pull request"]
+  pr --> ci["CI"]
+  ci --> merge["the user merges on GitHub"]
+  merge --> pull["git pull --ff-only"]
+```
+
+1. Rebase the branch onto the newest `main`. Run the full gate with Pierzu. Read the lines `record:` and `sueve gate: PASSED`.
+2. Ask the user to push the branch. Give the command:
+
+   ```sh
+   git push -u origin work/core-example
+   ```
+
+   After a rebase of a branch that is on GitHub, the command is `git push --force-with-lease origin work/core-example`.
+3. Open the pull request with `gh`, or the user opens it. The title is the line of the commit. The body has the fields of `.github/pull_request_template.md`:
+
+   ```sh
+   gh pr create --base main --head work/core-example --title "[CORE] Add an example" --body-file body.md
+   ```
+
+4. CI runs. The user reads the pull request and merges it after CI passes. An agent never merges.
+5. Run `git pull --ff-only` in the main worktree. Then remove the worktree and the branch.
+
+| Field of the pull request | Content |
+| --- | --- |
+| Level | Low, Medium, High or Human review, and the reason |
+| Gate | The last three lines of the local full gate with Pierzu: the line with the time, the line `record:` and the line `sueve gate: PASSED` |
+| Faults | Each planted fault and the test that found it |
+| Review | The result of `/code-review` and `/simplify` |
+
+## CI
+
+CI runs on runners of GitHub. The workflows are in `.github/workflows/`. They use only actions of GitHub, with a fixed commit.
+
+| Workflow | When | Jobs |
+| --- | --- | --- |
+| `pr.yml` | Each pull request to `main`, and each push to `main` | The full gate without Pierzu on Windows (MSVC Debug). GCC 13 on Ubuntu 24.04 and Apple Clang on macOS 26, Debug and Release |
+| `nightly.yml` | Each night, and by hand (`workflow_dispatch`) | All variants: MSVC, GCC and Apple Clang, static and shared, Debug and Release, exceptions on and off. ClangCL Debug and Release |
+
+- The Windows runner is `windows-2025-vs2026`, with Visual Studio 2026 and its Clang tools.
+- The Linux and macOS jobs build with Ninja, `-Wall -Wextra` and `CMAKE_COMPILE_WARNING_AS_ERROR`. Then they run the scripts `test_count`, `smoke`, `process` and `compile`.
+- The variants of Windows build with `-warnAsError` and run the same four scripts.
+- For a pull request, the gate compares the change with the first parent of the merge commit of GitHub. For a push, it compares with `main` before the push.
+- After a failure of the gate, the job keeps the logs of the gate for 7 days.
+- macOS is in CI, but not yet verified. sueve was not built on macOS before.
+
+To run the same commands on Linux:
+
+```sh
+cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=g++-13 "-DCMAKE_CXX_FLAGS=-Wall -Wextra" -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+cmake --build build/ci --parallel 2
+cmake -DBUILD_DIR=build/ci -DCONFIG=Debug -P tools/sueve_check_test_count.cmake
+```
 
 ## Check scripts
 

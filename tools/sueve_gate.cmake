@@ -2,6 +2,10 @@ cmake_minimum_required(VERSION 3.29)
 
 #   cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -P tools/sueve_gate.cmake
 #   cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -DMODE=fast -P tools/sueve_gate.cmake
+#   cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -DPIERZU=OFF -P tools/sueve_gate.cmake
+#
+# PIERZU=OFF is only for CI, which has no Pierzu. Such a run writes no record,
+# and its last line is not the line of a full pass.
 #
 # The fast mode is for each commit. It does not run the analyzer of clang-tidy,
 # the compile script and Pierzu, and its last line says that it is fast.
@@ -86,6 +90,11 @@ endif()
 if(NOT "${MODE}" MATCHES "^(full|fast)$")
   fail(arguments "MODE is '${MODE}': pass -DMODE=fast, or no MODE for all checks")
 endif()
+if(DEFINED PIERZU AND NOT ("${PIERZU}" STREQUAL "OFF" AND MODE STREQUAL "full"
+                            AND "$ENV{CI}" STREQUAL "true"))
+  fail(arguments "PIERZU is '${PIERZU}': only CI (CI=true) passes -DPIERZU=OFF, in the full mode")
+endif()
+mode_of_the_run("${MODE}" "${PIERZU}" run_mode)
 if(NOT "${CMAKE_CURRENT_SOURCE_DIR}" STREQUAL "${GATE_ROOT}")
   fail(arguments "run the gate in the top folder of its own worktree: ${GATE_ROOT}")
 endif()
@@ -103,7 +112,7 @@ set(summary "")
 
 run_check(tree sueve_gate_tree)
 commit_of(HEAD first_commit)
-remove_record("${MODE}" "${CONFIG}" "${first_commit}")
+remove_record("${run_mode}" "${CONFIG}" "${first_commit}")
 set(first_tree "${last_line}")
 run_check(main sueve_gate_main)
 run_check(build sueve_gate_build)
@@ -125,8 +134,13 @@ require_passed(process sueve_check_process)
 set(passed "PASSED (fast)")
 if(NOT MODE STREQUAL "fast")
   require_passed(compile sueve_check_compile)
-  run_check(pierzu sueve_gate_pierzu)
-  set(passed "PASSED")
+  if(PIERZU STREQUAL "OFF")
+    message("pierzu: skipped (CI)")
+    set(passed "PASSED (CI, without pierzu)")
+  else()
+    run_check(pierzu sueve_gate_pierzu)
+    set(passed "PASSED")
+  endif()
 endif()
 set(result "${summary}")
 run_check(tree sueve_gate_tree)
@@ -137,6 +151,6 @@ endif()
 string(TIMESTAMP end "%s" UTC)
 math(EXPR seconds "${end} - ${start}")
 string(REGEX MATCH "tree [0-9a-f]+, base [0-9a-f]+" tree "${last_line}")
-message("${CONFIG}, ${MODE}, ${tree}: ${result}${seconds} s")
-record_pass("${MODE}" "${CONFIG}" "${first_commit}")
+message("${CONFIG}, ${run_mode}, ${tree}: ${result}${seconds} s")
+record_pass("${run_mode}" "${CONFIG}" "${first_commit}")
 message("sueve gate: ${passed}")

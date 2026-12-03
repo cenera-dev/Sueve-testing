@@ -9,11 +9,14 @@ first_lines() { printf '%s\n' "$1" | head -n 5; }
 
 # The files that decide what the gate checks.
 protected_files() {
-  "$@" -- ':(top,icase)tools' ':(top,icase)cmake' ':(top,icase).claude' \
+  "$@" -- ':(top,icase)tools' ':(top,icase)cmake' ':(top,icase).claude' ':(top,icase).github' \
     ':(top,icase,glob)**/.clang-tidy' ':(top,icase,glob)**/.clang-format' \
     ':(top,icase,glob)**/.gitattributes' \
     ':(top,icase)test/bootstrap/expected_smoke_output.txt'
 }
+
+# main of this repository moves only through a pull request, after CI.
+GITHUB_REPOSITORY_URL=https://github.com/cenera-dev/Sueve-testing.git
 
 # These variables change what git compares.
 unset GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS GIT_ICASE_PATHSPECS

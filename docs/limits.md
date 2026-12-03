@@ -770,8 +770,10 @@ These limits apply to the check `inventory` of the gate and to `sueve_inventory_
 - Runs with different filters cannot be compared. The tool then gives the exit code 3, and the change needs the user.
 - The tool also gives the exit code 3 for a base results file that it cannot open, or that is not valid JSON, damaged, incomplete or in another format.
   So the first gate after a change of the results format compares nothing, and the change needs the user.
-- The kept results files of each recorded commit stay in `.git/sueve-gate/results/`. Together they are about 0.6 MB for each commit. The gate does not remove old ones.
+- The kept results files of each recorded tree stay in `.git/sueve-gate/results/`. Together they are about 0.6 MB for each tree. The gate does not remove old ones.
 - The kept results files have the absolute paths of the source files.
+- GitHub merges a pull request with a new commit. The kept results apply to it only when it has the tree of the gated branch. When `main` of GitHub got other commits before the merge, the next gate compares nothing and gives a note.
+- A new full pass of a tree removes the kept results of that tree first. When the pass fails, a later gate with this tree as its base compares nothing.
 - The JSON text of the files has the same limits as the [Baseline](#baseline).
 
 ## Files
@@ -838,4 +840,5 @@ sueve::TestResult passed_result() {
   There, the test of `std::vector<bool>` in the value printer failed. A later change prints a proxy element as the value type, but the tests did not run there again.
   The test of `long double` failed, because a `long double` has 128 bits there. See [Value printing](#value-printing).
 - The test of the number locale uses a C locale with a decimal comma only when the platform has one.
+- On macOS, CI builds sueve with Apple Clang and runs its tests. No run passed yet, so macOS is not verified.
 - For Clang, ARM64, 32-bit platforms and macOS, see [Supported compilers](configuration.md#supported-compilers).
