@@ -148,6 +148,7 @@ sueve uses the first rule that applies:
 
 - A null `char*` prints `NULL`. Other null pointers print `(nullptr)`.
 - Elements of optionals, pairs, tuples and ranges use the same rules again.
+- A range element that is a proxy prints as the value type of the range. An example is an element of `std::vector<bool>` in libc++.
 - An empty range prints `{}`.
 
 This example shows some of the rules:

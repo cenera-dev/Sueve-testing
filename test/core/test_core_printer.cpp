@@ -443,6 +443,14 @@ TEST(PrinterRuleTest, RangePrintsEachElement) {
   EXPECT_EQ(printed_value(std::wstring(L"a")), "{ 'a' (97) }");
 }
 
+TEST(PrinterRuleTest, ProxyElementPrintsAsTheValueTypeOfTheRange) {
+  std::vector<bool> bits{true, false};
+  const std::ranges::subrange proxies(bits.begin(), bits.end());
+  static_assert(std::same_as<std::ranges::range_reference_t<decltype(proxies)>,
+                             std::vector<bool>::reference>);
+  EXPECT_EQ(printed_value(proxies), "{ true, false }");
+}
+
 TEST(PrinterRuleTest, EmptyRangePrintsBraces) {
   EXPECT_EQ(printed_value(std::vector<int>()), "{}");
 }

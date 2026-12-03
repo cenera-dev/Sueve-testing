@@ -369,6 +369,22 @@ void print_tuple(std::ostream& os, const T& value) {
   os << ')';
 }
 
+template <typename Element, typename Value>
+concept proxy_of = !std::same_as<std::remove_cv_t<Element>, Value> &&
+                   std::convertible_to<const Element&, Value>;
+
+// A proxy element, for example of std::vector<bool> in libc++, prints as the
+// value type of the range and not by the conversions of the proxy.
+template <typename Range, typename Element>
+void print_element(std::ostream& os, const Element& element) {
+  using Value = std::ranges::range_value_t<const Range>;
+  if constexpr (proxy_of<Element, Value>) {
+    sueve::print_value(os, static_cast<Value>(element));
+  } else {
+    sueve::print_value(os, element);
+  }
+}
+
 template <typename T>
 void print_range(std::ostream& os, const T& range) {
   std::size_t count = 0;
@@ -379,7 +395,7 @@ void print_range(std::ostream& os, const T& range) {
       break;
     }
     os << (count == 0 ? " " : ", ");
-    sueve::print_value(os, element);
+    detail::print_element<T>(os, element);
     ++count;
   }
   os << (count == 0 ? "}" : " }");
