@@ -1,0 +1,117 @@
+name: pr
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  windows-gate:
+    name: Windows full gate (MSVC Debug, without Pierzu)
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The gate compares the change with the branch main. A pull request is
+      # the merge commit of GitHub: its first parent is main. A push compares
+      # with main before the push.
+      - name: Set main to the base of the change
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git checkout -q --detach
+          base=HEAD^1
+          if [ "$EVENT" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            base=$BEFORE
+          fi
+          git branch -f main "$base"
+          git log -1 --format='base: %H %s' main
+
+      - name: Show the tools
+        shell: bash
+        run: |
+          cmake --version
+          python -I tools/sueve_vs.py version
+          python -I tools/sueve_vs.py clang-format --version
+          python -I tools/sueve_vs.py clang-tidy --version
+          git --version
+
+      - name: Full gate without Pierzu
+        run: cmake -DBUILD_DIR=build/vs2026 -DCONFIG=Debug -DPIERZU=OFF -P tools/sueve_gate.cmake
+
+      - name: Keep the logs of the gate
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-logs
+          path: build/vs2026/sueve_gate/logs
+          retention-days: 7
+          if-no-files-found: ignore
+
+  unix:
+    name: ${{ matrix.name }} ${{ matrix.config }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Debug, Release]
+        name: [GCC 13, Apple Clang]
+        include:
+          - name: GCC 13
+            os: ubuntu-24.04
+            compiler: g++-13
+          - name: Apple Clang
+            os: macos-26
+            compiler: clang++
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configure
+        env:
+          CONFIG: ${{ matrix.config }}
+          COMPILER: ${{ matrix.compiler }}
+        run: |
+          "$COMPILER" --version
+          cmake --version
+          cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE="$CONFIG" -DCMAKE_CXX_COMPILER="$COMPILER" \
+            "-DCMAKE_CXX_FLAGS=-Wall -Wextra" -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+
+      - name: Build
+        run: cmake --build build/ci --parallel 2
+
+      - name: sueve_tests and sueve_public_tests (test_count)
+        env:
+          CONFIG: ${{ matrix.config }}
+        run: cmake -DBUILD_DIR=build/ci -DCONFIG="$CONFIG" -P tools/sueve_check_test_count.cmake
+
+      - name: smoke
+        env:
+          CONFIG: ${{ matrix.config }}
+        run: cmake -DBUILD_DIR=build/ci -DCONFIG="$CONFIG" -P tools/sueve_check_smoke.cmake
+
+      - name: process
+        env:
+          CONFIG: ${{ matrix.config }}
+        run: cmake -DBUILD_DIR=build/ci -DCONFIG="$CONFIG" -P tools/sueve_check_process.cmake
+
+      - name: compile
+        env:
+          CONFIG: ${{ matrix.config }}
+        run: cmake -DBUILD_DIR=build/ci -DCONFIG="$CONFIG" -P tools/sueve_check_compile.cmake
