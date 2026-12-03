@@ -105,7 +105,9 @@ expect_match(discovery_skips "${output}" "pre\\.Discovery\\.Skips\\.post \\.+\\*
 expect_match(discovery_skip_code_off "${output}" "plain\\.Discovery\\.Skips \\.+ +Passed")
 expect_match(discovery_special_names "${output}"
   "pre\\.Special\\.With space\\.post .*pre\\.Special\\.With;semicolon\\.post .*pre\\.Special\\.With\\[bracket\\.post .*pre\\.Special\\.With#hash\\.post .*pre\\.Special\\.With\"quote\\.post .*pre\\.Special\\.With\\$dollar\\.post .*pre\\.Special\\.With\\\\slash\\.post .*pre\\.Special\\.With%percent\\.post .*pre\\.Special\\.Dash-colon:\\.post .*pre\\.Special\\.Star\\*\\.post .*pre\\.Special\\.StarX\\.post .*pre\\.Dotted\\.Suite\\.Case\\.post ")
-expect_contains(discovery_total "${output}" "100% tests passed, 0 tests failed out of 15\n")
+# CTest 4.5 and later leave out ", 0 tests failed" when no test failed.
+expect_match(discovery_total "${output}"
+  "\n100% tests passed(, 0 tests failed)? out of 15\n")
 expect_count(discovery_one_case_each "${output}" "Running 1 test from 1 test suite." 16)
 expect_count(discovery_no_other_selection "${output}" "Running 2 tests" 0)
 expect_count(discovery_skip_flag "${output}" "--skip-exit-code=77" 14)
