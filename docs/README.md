@@ -13,6 +13,7 @@ Its macros and its console output are like those of GoogleTest.
 - On Windows, it writes coloured output in a console, and plain text to a file or a pipe.
 - You can give it your own output, clock and reporters.
 - It has property tests that shrink a failed case, benchmarks with a baseline, and a JSON results file.
+- It gives one CTest test for each test case. CTest can then run them in parallel, with a timeout for each.
 
 ## A first look
 
@@ -66,20 +67,21 @@ The real output shows the file path that the compiler gives. This guide shows on
 
 | Page | Contents |
 | --- | --- |
-| [Build and use](build.md) | Add sueve to a CMake project. Static and shared builds. Exceptions off |
-| [Test cases](test_cases.md) | `TEST`, `TEST_F`, fixtures, suite hooks and the lifecycle |
-| [Parameterized tests](parameterized_tests.md) | `TEST_P`, `INSTANTIATE_TEST_SUITE_P` and value lists |
-| [Typed tests](typed_tests.md) | `TYPED_TEST_SUITE`, `TYPED_TEST` and type lists |
-| [Checks](checks.md) | Each check macro, messages, trace lines, matchers and skips |
+| [Build and use](build.md) | Add sueve to a CMake project with `add_subdirectory` or `FetchContent`. Your own `main()`. Static and shared builds. Exceptions and RTTI off |
+| [Coming from GoogleTest](coming_from_gtest.md) | The GoogleTest names in sueve, the differences, and the features that CTest gives |
+| [Test cases](test_cases.md) | `TEST`, `TEST_F`, fixtures, suite hooks, the lifecycle and the order |
+| [Parameterized tests](parameterized_tests.md) | `TEST_P`, `INSTANTIATE_TEST_SUITE_P`, value lists and the names of the test cases |
+| [Typed tests](typed_tests.md) | `TYPED_TEST_SUITE`, `TYPED_TEST`, type lists and the names of the test cases |
+| [Checks](checks.md) | Each check macro, messages, matchers, trace lines with `SCOPED_TRACE`, skips and your own checks |
 | [Properties](properties.md) | `PROPERTY`, `ASSUME`, generators, and how sueve shrinks a failed case |
 | [Benchmarks](benchmarks.md) | `BENCHMARK`, measurements and the comparison with a baseline |
 | [Value printing](printing.md) | How messages show your types |
-| [Run the test cases](running.md) | Command line, filter, environment variables, output and exit codes |
+| [Run the test cases](running.md) | Flags, filter, environment variables, `--break-on-failure`, output, the agent reporter, strict mode and exit codes. The skip exit code, and one CTest test for each test case with `sueve_discover_tests()` |
 | [Results file](results.md) | The JSON file of `--results` |
-| [Reporters and hosts](reporters_and_hosts.md) | Your own reporter, output and clock |
-| [Configuration](configuration.md) | CMake options, macros and supported compilers |
+| [Reporters and hosts](reporters_and_hosts.md) | Your own reporter, output, clock and file system. Nested runs |
+| [Configuration](configuration.md) | CMake options, short and long macro names, and supported compilers |
 | [Limits](limits.md) | All known limits. Read this page before you depend on sueve |
-| [Work on sueve](development.md) | Build sueve alone and run its own tests and checks |
+| [Work on sueve](development.md) | Build sueve alone, run its own tests, the gate with its inventory check, and the hooks |
 
 ## Terms
 
@@ -96,11 +98,13 @@ The real output shows the file path that the compiler gives. This guide shows on
 | Fixture | A class that derives from `sueve::Test`. It gives its members to test cases |
 | Check | An `EXPECT_*` or `ASSERT_*` macro |
 | Message | The text that sueve prints for a failure |
+| Trace line | A line that `SCOPED_TRACE` adds to the message of each failure in its scope |
 | Failure | The result of a check that does not pass |
 | Fatal failure | The failure of an `ASSERT_*` or of `FAIL()`. It also stops the current function |
 | Run-level failure | A failure outside a test case, for example in a suite hook |
 | Run | One call of `sueve::run_all()` |
 | Repeat | One pass of a run through the selected test cases. `--repeat` sets their number |
+| Skip exit code | The exit code of `--skip-exit-code=N` for a run with a skip and no failure |
 | Seed | The number that sets the random order of `--shuffle` and the cases of the properties |
 | Property | A test case that runs its body with many generated arguments |
 | Case | One run of the body of a property, with one set of arguments |
@@ -115,3 +119,4 @@ The real output shows the file path that the compiler gives. This guide shows on
 | Regression | A benchmark that is slower than in the baseline, by more than the threshold |
 | Strict gate | The verdict of a run with `--strict`. In the pages for users, "gate" is this verdict. [Work on sueve](development.md) has a different gate: a script |
 | Module | One executable or one shared library |
+| CTest test | One test of CTest. `sueve_discover_tests()` makes one CTest test for each test case |

@@ -33,6 +33,8 @@ SUEVE_TEST(LongNames, Pass) {
 | Short name | Long name |
 | --- | --- |
 | `TEST`, `TEST_F` | `SUEVE_TEST`, `SUEVE_TEST_F` |
+| `TEST_P`, `INSTANTIATE_TEST_SUITE_P` | `SUEVE_TEST_P`, `SUEVE_INSTANTIATE_TEST_SUITE_P` |
+| `TYPED_TEST_SUITE`, `TYPED_TEST` | `SUEVE_TYPED_TEST_SUITE`, `SUEVE_TYPED_TEST` |
 | `EXPECT_*`, `ASSERT_*` | `SUEVE_EXPECT_*`, `SUEVE_ASSERT_*` |
 | `SUCCEED`, `ADD_FAILURE` | `SUEVE_SUCCEED`, `SUEVE_ADD_FAILURE` |
 | `FAIL`, `SKIP` | `SUEVE_FAIL`, `SUEVE_SKIP` |
@@ -60,8 +62,9 @@ All names that start with `SUEVE_` or `sueve_` belong to sueve. Do not use names
 | --- | --- |
 | MSVC 19.5x (Visual Studio 2026), Windows x64 | Tested |
 | GCC 13.3, Linux x64 | Tested |
+| clang-cl of Visual Studio 2026 (toolset `ClangCL`), Windows x64 | Tested |
 | Clang of the Android NDK 27 and 29, `arm64-v8a` and `armeabi-v7a` | Compiles and links, not tested on a device. See [Limits](limits.md#other-platforms) |
-| Other Clang and clang-cl | Never built |
+| Other versions of Clang and clang-cl | Not tested |
 | Other versions of MSVC and GCC | Not tested |
 | Other 32-bit platforms | Not tested |
 | Other ARM64 platforms | Not tested |

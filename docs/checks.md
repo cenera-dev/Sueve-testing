@@ -455,6 +455,7 @@ set up a GPU to run this test case
 - The first skip of a test case gives the reason and the location.
 - `SKIP()` outside a test case is a fatal run-level failure.
 - With `--skip-exit-code=N`, a run with a skip and no failure returns `N`. CTest can then show the executable as skipped.
+  `sueve_discover_tests()` sets this code for each test case, so CTest shows each skipped test case.
 
 ## Checks outside a test case
 

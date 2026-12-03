@@ -15,6 +15,7 @@ This page lists all known limits of this version. Most limits have a simple solu
 - HTML reports and files attached to results.
 - Parallel runs. All test cases run on one thread. Do not use checks in other threads.
 - Install rules. See [Build and use](build.md).
+- Sharding, a JUnit XML file, timeouts and a run of only the failed test cases. CTest gives them. See [Coming from GoogleTest](coming_from_gtest.md#what-sueve-leaves-to-ctest).
 
 ## Executables and libraries
 
@@ -521,7 +522,7 @@ sueve finds the names of the parameters in their source text. Some texts give an
 ### Break on failure
 
 - Of the hosts of sueve, only `WindowsHost` breaks into a debugger. `StdHost` does nothing, so with the default host the flag only flushes the output on other platforms.
-- Without an attached debugger, `--break-on-failure` only flushes the output at each failure. Google Test breaks in all cases, which can end the process.
+- Without an attached debugger, `--break-on-failure` only flushes the output at each failure. GoogleTest breaks in all cases, which can end the process.
 - A failure that the host causes in `break_into_debugger()` or in the flush does not break again. The reporters get it as a normal failure.
 - A nested run with the flag in a property breaks at each failed case of the search, because the nested run does not know the trials of the outer property.
 - sueve decides from the flag of a nested run, not from its host. When a nested run has the flag but its host does not break, the failures that it gives to the outer test case do not break. A fatal suite set-up failure that did not break, for example one from such a nested run, also gives no break for the test cases of the suite.
@@ -536,7 +537,7 @@ sueve finds the names of the parameters in their source text. Some texts give an
 - An exception that a test case does not catch breaks after the stack unwinds, so the `throw` is not in the call stack. To break at the `throw`, turn on the first-chance exception setting of the debugger.
 - A failure before the run, for example in the constructor of a static object, does not break. The run shows it as a run-level failure.
 - No automatic test checks the break in a debugger. The tests check that the run asks the host to break, and that a run without a debugger does not change.
-- `Host` has a new virtual function. Build a host DLL again with the new headers when you use the shared sueve library.
+- `Host::break_into_debugger()` is a virtual function of `Host`. When you use the shared sueve library, build your host DLL with the headers of the same sueve version.
 
 ### Strict mode
 
@@ -612,6 +613,7 @@ These limits apply to [`sueve_discover_tests()`](running.md#one-ctest-test-for-e
 ### Crashes
 
 sueve does not catch crashes. After a crash, the last `[ RUN      ]` line shows the test case. No summary follows.
+[`sueve_discover_tests()`](running.md#one-ctest-test-for-each-test-case) runs each test case in its own process, so a crash stops only one test case.
 
 With `--reporter=agent`, a crash leaves no line for the test case that crashed, and its failures are lost.
 The output then has no summary. Run the test executable again with the console reporter to find the test case.
