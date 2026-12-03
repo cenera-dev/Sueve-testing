@@ -50,7 +50,7 @@ jobs:
           reasons=$(changes_for_the_user main HEAD)
           if [ -n "$reasons" ]; then
             printf '%s\n' "$reasons"
-            printf '::warning title=The change needs the user::%s\n' "${reasons%%$'\n'*}"
+            printf '::warning title=The change needs the user::%s\n' "${reasons//$'\n'/%0A}"
             { echo '### The change needs the user'; echo '```'; printf '%s\n' "$reasons"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
           fi
 
