@@ -9,6 +9,12 @@
 
 static_assert(SUEVE_EXPANDED_TEXT(TEST(A, B)) == "TEST(A, B)");
 static_assert(SUEVE_EXPANDED_TEXT(TEST_F(A, B)) == "TEST_F(A, B)");
+static_assert(SUEVE_EXPANDED_TEXT(TEST_P(A, B)) == "TEST_P(A, B)");
+static_assert(SUEVE_EXPANDED_TEXT(INSTANTIATE_TEST_SUITE_P(A, B, C)) ==
+              "INSTANTIATE_TEST_SUITE_P(A, B, C)");
+static_assert(SUEVE_EXPANDED_TEXT(TYPED_TEST_SUITE(A, B)) ==
+              "TYPED_TEST_SUITE(A, B)");
+static_assert(SUEVE_EXPANDED_TEXT(TYPED_TEST(A, B)) == "TYPED_TEST(A, B)");
 static_assert(SUEVE_EXPANDED_TEXT(SUCCEED()) == "SUCCEED()");
 static_assert(SUEVE_EXPANDED_TEXT(ADD_FAILURE()) == "ADD_FAILURE()");
 static_assert(SUEVE_EXPANDED_TEXT(FAIL()) == "FAIL()");
@@ -85,6 +91,15 @@ SUEVE_TEST(CompileAssertions, UseVoidFunctions) {
   static_cast<void>(&assertion_result);
   static_cast<void>(&fail_result);
   static_cast<void>(&skip_result);
+}
+
+template <typename T>
+class CompileTyped : public sueve::Test {};
+
+SUEVE_TYPED_TEST_SUITE(CompileTyped, sueve::Types<int, char>);
+
+SUEVE_TYPED_TEST(CompileTyped, UsesTheLongForms) {
+  SUEVE_EXPECT_GT(sizeof(TypeParam), 0U);
 }
 
 }  // namespace
