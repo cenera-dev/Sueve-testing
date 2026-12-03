@@ -132,7 +132,7 @@ TEST_F(MemberFixture, UsesTheMember) { EXPECT_EQ(run_case(), 1); }
 template <typename Key, typename Value>
 class PairFixture : public sueve::Test {};
 
-// COMPILE_ERROR COMMA: C4002 || passed 5 arguments || too many arguments
+// COMPILE_ERROR COMMA: C4002 || arguments, but takes just || too many arguments
 #ifdef COMMA
 #define PAIR PairFixture<int, int>
 #else
