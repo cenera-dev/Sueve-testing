@@ -369,6 +369,23 @@ No automatic test of sueve uses fast math. Manual checks of the NaN tests with M
 
 Do not build sueve itself with fast math. In one review, a median of two samples of the largest `double` was infinite with MSVC `/fp:fast` and GCC `-ffast-math`. Nobody repeated this check.
 
+### Trace lines
+
+See also [Trace lines](checks.md#trace-lines).
+
+- `SCOPED_TRACE` takes one value. sueve has no message builder like `testing::Message()`. Make one string, for example `SCOPED_TRACE("index " + std::to_string(index))`.
+- Two `SCOPED_TRACE` on one source line do not compile. The name of the object contains the line number.
+- Destroy `sueve::ScopedTrace` objects in the reverse order of their construction. An object that ends in another order, for example on the heap, removes the wrong trace line.
+  An object that never ends adds its trace line to all later failures of the same run.
+- A trace in a thread that does not run the test cases does nothing. A trace outside a run, for example in a static initializer, also does nothing.
+  But its destructor in the thread of the run removes the last trace line of that run. Destroy a trace in the thread and the run that made it.
+- The agent reporter shows at most 20 lines for each failed test case. Many trace lines can push the `Reproduce:` line of a property out of that block. Use `--results` to get the full text.
+- A nested run does not show the trace lines of the outer run. A trace that starts in a nested run must end in that run.
+- An exception that leaves a test case ends its traces first. The failure for the exception has no trace lines.
+- The message of a failure is the only place of the trace lines. The results file has no separate field for them.
+- sueve writes the trace lines when the failure occurs, in the location style of the main reporter. So the results file and your own reporters get the style of the console or of the agent reporter.
+- Only the first line of a trace message has the location and `trace:`. Do not use a line end in a trace message.
+
 ### Failures in a nested run
 
 `NO_FATAL_FAILURE` around a nested run does not see the failures of its test cases. Use the exit code.

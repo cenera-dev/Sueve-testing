@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <source_location>
 #include <string>
+#include <string_view>
 
 #include "sueve/sueve_core_export.hpp"
 #include "sueve/sueve_core_test_case.hpp"
@@ -34,6 +35,13 @@ SUEVE_API std::size_t recorded_fatal_failures();
 // The instance of the active test case, or null when no test case is active or
 // its run function is another one.
 SUEVE_API const void* active_instance(RunFn run);
+
+// Until the matching pop, each failure of the current context gets a trace line
+// with this location and message. The innermost line comes first. In a thread
+// that runs no test cases, both do nothing.
+SUEVE_API void push_trace(std::string_view file, std::uint_least32_t line,
+                          std::string message);
+SUEVE_API void pop_trace();
 
 }  // namespace detail
 

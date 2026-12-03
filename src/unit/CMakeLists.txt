@@ -9,4 +9,5 @@ sueve_add_module(sueve_unit
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_unit_compare.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_unit_param.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_unit_test.hpp
+        ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_unit_trace.hpp
         ${SUEVE_PUBLIC_INCLUDE_DIR}/sueve/sueve_unit_typed.hpp)

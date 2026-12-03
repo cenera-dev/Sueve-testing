@@ -130,16 +130,14 @@ using MainReporter =
 
 MainReporter make_main_reporter(const RunConfig& config, Host& host) {
   OutputSink& output = host.output();
+  const LocationStyle style = detail::main_location_style(config, host);
   if (config.reporter == ReporterKind::AGENT) {
     return MainReporter(std::in_place_type<detail::AgentReporter>, output,
-                        detail::resolve_location_style(config.location_style,
-                                                       LocationStyle::GCC));
+                        style);
   }
   // The calls of the host can register test cases, so the seed note comes
   // after them.
   const bool color = detail::use_color(config.color, output.supports_color());
-  const LocationStyle style = detail::resolve_location_style(
-      config.location_style, host.default_location_style());
   return MainReporter(std::in_place_type<detail::ConsoleReporter>, output,
                       color, style, seed_note(config));
 }

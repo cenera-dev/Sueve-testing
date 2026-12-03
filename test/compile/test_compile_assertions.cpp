@@ -15,6 +15,7 @@ static_assert(SUEVE_EXPANDED_TEXT(INSTANTIATE_TEST_SUITE_P(A, B, C)) ==
 static_assert(SUEVE_EXPANDED_TEXT(TYPED_TEST_SUITE(A, B)) ==
               "TYPED_TEST_SUITE(A, B)");
 static_assert(SUEVE_EXPANDED_TEXT(TYPED_TEST(A, B)) == "TYPED_TEST(A, B)");
+static_assert(SUEVE_EXPANDED_TEXT(SCOPED_TRACE(A)) == "SCOPED_TRACE(A)");
 static_assert(SUEVE_EXPANDED_TEXT(SUCCEED()) == "SUCCEED()");
 static_assert(SUEVE_EXPANDED_TEXT(ADD_FAILURE()) == "ADD_FAILURE()");
 static_assert(SUEVE_EXPANDED_TEXT(FAIL()) == "FAIL()");
@@ -101,5 +102,18 @@ SUEVE_TYPED_TEST_SUITE(CompileTyped, sueve::Types<int, char>);
 SUEVE_TYPED_TEST(CompileTyped, UsesTheLongForms) {
   SUEVE_EXPECT_GT(sizeof(TypeParam), 0U);
 }
+
+SUEVE_TEST(CompileTrace, UsesTheLongForm) {
+  SUEVE_SCOPED_TRACE("long form");
+  SUEVE_SUCCEED();
+}
+
+// COMPILE_ERROR TWO_TRACES_ON_ONE_LINE: redefinition || redeclaration
+#ifdef TWO_TRACES_ON_ONE_LINE
+#define SUEVE_TWO_TRACES   \
+  SUEVE_SCOPED_TRACE("a"); \
+  SUEVE_SCOPED_TRACE("b")
+SUEVE_TEST(CompileTrace, TwoOnOneLine) { SUEVE_TWO_TRACES; }
+#endif
 
 }  // namespace

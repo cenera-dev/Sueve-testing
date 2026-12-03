@@ -64,6 +64,7 @@ These macros have no prefix:
 | `ADD_FAILURE()` | A failure. The function continues |
 | `FAIL()` | A fatal failure. The function returns |
 | `SKIP(reason)` | The test case is skipped. The function returns |
+| `SCOPED_TRACE(message)` | Each failure in the scope shows the message. See [Trace lines](#trace-lines) |
 
 ## Conditions
 
@@ -327,6 +328,56 @@ In a suite hook, these functions use the failures of that hook. They give `false
 
 `ASSERT_*`, `FAIL()` and `SKIP()` compile only in functions that return `void`.
 A constructor or destructor cannot contain them directly. Call a `void` function from there, or use `set_up()`.
+
+## Trace lines
+
+A helper function can fail for many callers. Use `SCOPED_TRACE` to show which caller it was:
+
+```cpp
+#include "sueve/sueve_unit.hpp"
+
+namespace {
+
+void expect_positive(int value) { EXPECT_GT(value, 0); }
+
+}  // namespace
+
+TEST(Traces, ShowTheCaller) {
+  {
+    SCOPED_TRACE("first call");
+    expect_positive(1);
+  }
+  {
+    SCOPED_TRACE("second call");
+    expect_positive(-1);
+  }
+}
+```
+
+```text
+traces_test.cpp(5): error: Expected: (value) > (0), actual: -1 vs 0
+traces_test.cpp(15): trace: second call
+```
+
+- A trace line has the file and the line of the `SCOPED_TRACE`, the word `trace:` and the message. Its location uses the style of the console or of the agent reporter.
+- The trace starts at the `SCOPED_TRACE` and ends at the end of its scope. An `ASSERT_*` that returns from the function of the trace also ends the trace.
+- Each failure in the scope gets the trace lines, also a failure in a called function.
+- With more than one trace, the innermost trace line comes first.
+- The message accepts each value that `<<` on a check accepts. See [Add text to a message](#add-text-to-a-message).
+- The trace lines are part of the message text. The console, the agent reporter and the results file show them.
+- A property adds its counterexample after the trace lines.
+- A skip in a test case does not get trace lines. A `SKIP()` outside a test case is a failure, so it gets them.
+
+`SCOPED_TRACE` makes a `sueve::ScopedTrace` object. Make the object yourself to give another file and line:
+
+```cpp
+#include "sueve/sueve_unit.hpp"
+
+TEST(Traces, UseAnObject) {
+  const sueve::ScopedTrace trace("level_data.txt", 12, "level 3");
+  EXPECT_EQ(2 + 1, 3);
+}
+```
 
 ## Explicit results
 

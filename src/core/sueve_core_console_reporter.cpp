@@ -341,6 +341,13 @@ void ConsoleReporter::write_seed_note(const RunInfo& info) {
   write_line(std::to_string(info.seed));
 }
 
+LocationStyle main_location_style(const RunConfig& config, const Host& host) {
+  const LocationStyle host_default = config.reporter == ReporterKind::AGENT
+                                         ? LocationStyle::GCC
+                                         : host.default_location_style();
+  return resolve_location_style(config.location_style, host_default);
+}
+
 std::string location_text(std::string_view file, std::uint_least32_t line,
                           LocationStyle style) {
   if (file.empty()) {

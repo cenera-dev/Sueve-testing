@@ -70,7 +70,7 @@ The real output shows the file path that the compiler gives. This guide shows on
 | [Test cases](test_cases.md) | `TEST`, `TEST_F`, fixtures, suite hooks and the lifecycle |
 | [Parameterized tests](parameterized_tests.md) | `TEST_P`, `INSTANTIATE_TEST_SUITE_P` and value lists |
 | [Typed tests](typed_tests.md) | `TYPED_TEST_SUITE`, `TYPED_TEST` and type lists |
-| [Checks](checks.md) | Each check macro, messages, matchers and skips |
+| [Checks](checks.md) | Each check macro, messages, trace lines, matchers and skips |
 | [Properties](properties.md) | `PROPERTY`, `ASSUME`, generators, and how sueve shrinks a failed case |
 | [Benchmarks](benchmarks.md) | `BENCHMARK`, measurements and the comparison with a baseline |
 | [Value printing](printing.md) | How messages show your types |

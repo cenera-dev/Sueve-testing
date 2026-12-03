@@ -24,6 +24,10 @@ constexpr LocationStyle resolve_location_style(LocationStyle requested,
   return requested == LocationStyle::AUTO ? host_default : requested;
 }
 
+// The style of the main reporter of a run. The agent reporter does not use the
+// default of the host: it prints like GCC.
+LocationStyle main_location_style(const RunConfig& config, const Host& host);
+
 // `file:line` or `file(line)`, or "unknown file" without a file. AUTO prints
 // like GCC.
 std::string location_text(std::string_view file, std::uint_least32_t line,

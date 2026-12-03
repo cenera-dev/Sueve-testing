@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/sueve_core_console_reporter.hpp"
 #include "core/sueve_core_context_impl.hpp"
 #include "sueve/sueve_core_events.hpp"
 #include "sueve/sueve_core_run_config.hpp"
@@ -39,6 +40,12 @@ struct SuiteScope {
   std::vector<Failure> failures;
 };
 
+struct TraceLine {
+  std::string file;
+  std::uint_least32_t line = 0;
+  std::string message;
+};
+
 struct ContextState {
   ActiveTest active;
   SuiteScope suite;
@@ -48,6 +55,7 @@ struct ContextState {
   std::list<Failure> suppressed_failures;
   std::size_t recorded_fatal_failures = 0;
   std::optional<CurrentRun> run;
+  std::vector<TraceLine> traces;
 };
 
 }  // namespace detail
@@ -67,8 +75,8 @@ std::list<ContextState>& context_states() {
 
 ContextState& context_state() { return context_states().back(); }
 
-// Null in a thread that runs no test cases: a passing check there must not
-// touch the state of the run, because it has no lock.
+// Null in a thread that runs no test cases: a passing check or a trace there
+// must not touch the state of the run, because it has no lock.
 ContextState*& run_state_of_this_thread() {
   thread_local ContextState* state = nullptr;
   return state;
@@ -100,6 +108,29 @@ Failure make_failure(const std::source_location& location, bool fatal,
                  .line = location.line(),
                  .fatal = fatal,
                  .message = std::move(message)};
+}
+
+LocationStyle trace_location_style() {
+  const detail::CurrentRun* const run = detail::current_run();
+  return run == nullptr ? LocationStyle::GCC
+                        : detail::main_location_style(run->config, run->host);
+}
+
+std::string with_traces(std::string message) {
+  const ContextState* const state = run_state_of_this_thread();
+  if (state == nullptr || state->traces.empty()) {
+    return message;
+  }
+  const LocationStyle style = trace_location_style();
+  for (const detail::TraceLine& trace : std::views::reverse(state->traces)) {
+    if (!message.empty() && !message.ends_with('\n')) {
+      message += '\n';
+    }
+    message += detail::location_text(trace.file, trace.line, style);
+    message += ": trace: ";
+    message += trace.message;
+  }
+  return message;
 }
 
 class SendingFailure {
@@ -226,8 +257,9 @@ const detail::CurrentRun& begin_run(ContextState& state, RunConfig config,
 
 void report_failure(const std::source_location& location, bool fatal,
                     std::string message) {
-  record_failure(context_state(),
-                 make_failure(location, fatal, std::move(message)));
+  record_failure(
+      context_state(),
+      make_failure(location, fatal, with_traces(std::move(message))));
 }
 
 void report_skip(const std::source_location& location, std::string reason) {
@@ -290,6 +322,23 @@ const void* active_instance(RunFn run) {
   const TestCase* const test_case = context_state().active.result.test_case;
   return test_case != nullptr && test_case->run == run ? test_case->instance
                                                        : nullptr;
+}
+
+void push_trace(std::string_view file, std::uint_least32_t line,
+                std::string message) {
+  if (ContextState* const state = run_state_of_this_thread();
+      state != nullptr) {
+    state->traces.push_back(TraceLine{.file = std::string(file),
+                                      .line = line,
+                                      .message = std::move(message)});
+  }
+}
+
+void pop_trace() {
+  ContextState* const state = run_state_of_this_thread();
+  if (state != nullptr && !state->traces.empty()) {
+    state->traces.pop_back();
+  }
 }
 
 RunScope::RunScope(EarlierFailures earlier)

@@ -6,11 +6,13 @@ sueve_add_tests(
         test_unit_param.cpp
         test_unit_param_values.cpp
         test_unit_test.cpp
+        test_unit_trace.cpp
         test_unit_typed.cpp
     PRIVATE
         test_unit_check_count.cpp
         test_unit_lifecycle.cpp
         test_unit_param_run.cpp
+        test_unit_trace_results.cpp
         test_unit_typed_run.cpp
     HEADERS
         test_unit_expanded_text.hpp
