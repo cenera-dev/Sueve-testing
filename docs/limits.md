@@ -6,8 +6,9 @@ This page lists all known limits of this version. Most limits have a simple solu
 
 ## Not in this version
 
-- Typed tests and death tests.
+- Death tests.
 - Names from the values of a parameterized test. See [Parameterized tests](#parameterized-tests).
+- Names from the types of a typed test, and type-parameterized tests (`TYPED_TEST_SUITE_P`). See [Typed tests](#typed-tests).
 - Built-in matchers.
 - Chaos tests, fuzz tests and image tests.
 - Parameterized benchmarks and benchmarks with a fixture.
@@ -209,6 +210,27 @@ A floating-point step adds rounding errors, for example `sueve::range(0.0, 1.0, 
 
 `get_param()` works only in a fixture that `TEST_P` makes. A fixture object that you make yourself has no value.
 A test case that a program runs without its instantiation, for example a copy of the `TestCase` without its `instance`, fails.
+
+## Typed tests
+
+### Names and output
+
+- A suite name has only the index of the type, for example `VectorMath/1`. You cannot give a name to a type.
+- The output does not show the type. Add a text to the message with `<<`.
+
+### The type list
+
+- Write `TYPED_TEST_SUITE` before the `TYPED_TEST` macros of its fixture, in the same namespace.
+- One fixture has one type list. To use the same tests with two lists, write two fixture templates.
+- A type list that you write in the macro can contain commas, for example `TYPED_TEST_SUITE(VectorMath, sueve::Types<float, double>)`.
+- `TYPED_TEST_SUITE` has no third argument for names.
+- Each type makes a class for each `TYPED_TEST`. A long type list makes the compilation slower.
+
+### The fixture template
+
+- The fixture template has one type parameter. More parameters must have default arguments.
+- Use `this->` or `TestFixture::` for the members of the fixture in the body.
+- Two fixture templates with the same name in two namespaces give equal suite names. That is a registration error.
 
 ## Checks
 

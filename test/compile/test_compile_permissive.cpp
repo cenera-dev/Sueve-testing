@@ -116,6 +116,20 @@ TEST_F(WithUnrelatedHookFn, UsesTheHooks) { SUCCEED(); }
 static_assert(hooks_are_found<WithUnrelatedHookFn>(),
               "an unrelated member named HookFn");
 
+template <typename T>
+class TypedWithDetailNames : public sueve::Test {
+ protected:
+  struct PlainTestCase {};
+  struct TypedFixture {};
+  T value() const { return T{}; }
+};
+
+TYPED_TEST_SUITE(TypedWithDetailNames, sueve::Types<int, double>);
+
+TYPED_TEST(TypedWithDetailNames, ReadsTheFixture) {
+  EXPECT_EQ(this->value(), TypeParam{});
+}
+
 PROPERTY(Permissive, APropertyWithParameters, const std::pair<int, bool>& pair,
          const std::string& text) {
   ASSUME(pair.second);

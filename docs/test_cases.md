@@ -41,6 +41,7 @@ So they can be in a suite with `TEST`, but not in a suite with `TEST_F`.
 | --- | --- | --- |
 | `TEST`, `TEST_F` | `Kind::UNIT` | This page |
 | `TEST_P` | `Kind::UNIT` | [Parameterized tests](parameterized_tests.md) |
+| `TYPED_TEST` | `Kind::UNIT` | [Typed tests](typed_tests.md) |
 | `PROPERTY` | `Kind::PROPERTY` | [Properties](properties.md) |
 | `BENCHMARK` | `Kind::BENCH` | [Benchmarks](benchmarks.md) |
 

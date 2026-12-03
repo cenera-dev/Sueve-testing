@@ -39,6 +39,15 @@ INSTANTIATE_TEST_SUITE_P(Combined, CompileTraditionalPairs,
                          sueve::combine(sueve::values(1, 2),
                                         sueve::booleans()));
 
+template <typename T>
+class CompileTraditionalTyped : public sueve::Test {};
+
+TYPED_TEST_SUITE(CompileTraditionalTyped, sueve::Types<int, double>);
+
+TYPED_TEST(CompileTraditionalTyped, HasASize) {
+  EXPECT_GT(sizeof(TypeParam), 0U);
+}
+
 PROPERTY(CompileTraditional, OneParameter, int value) { ASSUME(value == 0); }
 PROPERTY(CompileTraditional, MoreParameters, const std::pair<int, bool>& pair,
          bool flag) {

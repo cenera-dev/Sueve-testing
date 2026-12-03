@@ -4,5 +4,6 @@
 #include "sueve/sueve_unit_assertions.hpp"
 #include "sueve/sueve_unit_param.hpp"
 #include "sueve/sueve_unit_test.hpp"
+#include "sueve/sueve_unit_typed.hpp"
 
 #endif  // SUEVE_UNIT_HPP

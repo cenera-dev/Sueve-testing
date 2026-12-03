@@ -69,6 +69,7 @@ The real output shows the file path that the compiler gives. This guide shows on
 | [Build and use](build.md) | Add sueve to a CMake project. Static and shared builds. Exceptions off |
 | [Test cases](test_cases.md) | `TEST`, `TEST_F`, fixtures, suite hooks and the lifecycle |
 | [Parameterized tests](parameterized_tests.md) | `TEST_P`, `INSTANTIATE_TEST_SUITE_P` and value lists |
+| [Typed tests](typed_tests.md) | `TYPED_TEST_SUITE`, `TYPED_TEST` and type lists |
 | [Checks](checks.md) | Each check macro, messages, matchers and skips |
 | [Properties](properties.md) | `PROPERTY`, `ASSUME`, generators, and how sueve shrinks a failed case |
 | [Benchmarks](benchmarks.md) | `BENCHMARK`, measurements and the comparison with a baseline |
@@ -84,12 +85,14 @@ The real output shows the file path that the compiler gives. This guide shows on
 
 | Term | Meaning |
 | --- | --- |
-| Test case | The code of one `TEST`, `TEST_F`, `PROPERTY` or `BENCHMARK`, or one value of a `TEST_P` |
-| Suite | All test cases with the same first macro argument. For a parameterized test, all test cases of one instantiation |
-| Full name | `Suite.Name`, for example `Greeting.UsesTheName` or `Common/TextureSize.IsAPowerOfTwo/2` |
+| Test case | The code of one `TEST`, `TEST_F`, `PROPERTY` or `BENCHMARK`, one value of a `TEST_P`, or one type of a `TYPED_TEST` |
+| Suite | All test cases with the same first macro argument. For a parameterized test, all test cases of one instantiation. For a typed test, all test cases of one type |
+| Full name | `Suite.Name`, for example `Greeting.UsesTheName`, `Common/TextureSize.IsAPowerOfTwo/2` or `VectorMath/1.AddsTheValues` |
 | Parameterized test | A `TEST_P`. It runs one body with each value of a value list |
 | Instantiation | An `INSTANTIATE_TEST_SUITE_P`. It gives a value list to the parameterized tests of a fixture |
 | Value list | The values of an instantiation, for example `sueve::values(1, 2)` |
+| Typed test | A `TYPED_TEST`. It runs one body with each type of a type list |
+| Type list | The types of a typed test, for example `sueve::Types<float, double>` |
 | Fixture | A class that derives from `sueve::Test`. It gives its members to test cases |
 | Check | An `EXPECT_*` or `ASSERT_*` macro |
 | Message | The text that sueve prints for a failure |

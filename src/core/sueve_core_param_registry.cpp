@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -27,14 +28,17 @@ std::string instantiation_name(std::string_view prefix,
   return std::string(prefix).append("/").append(suite);
 }
 
+std::string indexed_name(std::string_view name, std::size_t index) {
+  return std::string(name).append("/").append(std::to_string(index));
+}
+
 template <typename AnyInstantiation>
 void register_instances(const TestCase& test_case,
                         const AnyInstantiation& instantiation) {
   const std::string suite =
       instantiation_name(instantiation.prefix, instantiation.suite);
   for (std::size_t index = 0; index < instantiation.instances.size(); ++index) {
-    const std::string name =
-        std::string(test_case.name).append("/").append(std::to_string(index));
+    const std::string name = indexed_name(test_case.name, index);
     TestCase instance = test_case;
     instance.suite = suite;
     instance.name = name;
@@ -104,6 +108,15 @@ std::vector<std::string> ParamRegistry::errors() const {
 ParamRegistry& param_registry() {
   static auto& registry = *new ParamRegistry;
   return registry;
+}
+
+void register_typed_instances(std::span<const TestCase> test_cases) {
+  for (std::size_t index = 0; index < test_cases.size(); ++index) {
+    const std::string suite = indexed_name(test_cases[index].suite, index);
+    TestCase instance = test_cases[index];
+    instance.suite = suite;
+    register_test_with_kept_names(instance);
+  }
 }
 
 }  // namespace sueve::detail

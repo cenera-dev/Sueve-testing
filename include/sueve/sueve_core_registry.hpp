@@ -38,6 +38,11 @@ SUEVE_API bool register_param_test(const TestCase& test_case);
 SUEVE_API bool register_param_instantiation(
     const ParamInstantiation& instantiation) noexcept;
 
+// Registers test_cases[index] with the suite `Suite/index`. An exception here
+// ends the process, as any exception in a static initialization does.
+SUEVE_API bool register_typed_test_cases(
+    std::span<const TestCase> test_cases) noexcept;
+
 }  // namespace detail
 
 }  // namespace sueve

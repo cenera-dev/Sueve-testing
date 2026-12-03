@@ -10,6 +10,7 @@ sueve_add_compile_cases(
     test_compile_property.cpp
     test_compile_static_checks.cpp
     test_compile_suite_hooks.cpp
+    test_compile_typed.cpp
 )
 
 set_source_files_properties(test_compile_export.cpp PROPERTIES COMPILE_DEFINITIONS

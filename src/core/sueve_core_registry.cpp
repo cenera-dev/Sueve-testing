@@ -130,4 +130,10 @@ bool detail::register_param_instantiation(
   return true;
 }
 
+bool detail::register_typed_test_cases(
+    std::span<const TestCase> test_cases) noexcept {
+  detail::register_typed_instances(test_cases);
+  return true;
+}
+
 }  // namespace sueve

@@ -1,6 +1,7 @@
 #ifndef SUEVE_CORE_PARAM_REGISTRY_HPP
 #define SUEVE_CORE_PARAM_REGISTRY_HPP
 
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,6 +40,10 @@ class ParamRegistry {
 
 // Never destroyed, because a run from an exit function can read it.
 ParamRegistry& param_registry();
+
+// Registers test_cases[index] with the suite `Suite/index`, for the types of a
+// typed test.
+void register_typed_instances(std::span<const TestCase> test_cases);
 
 }  // namespace sueve::detail
 

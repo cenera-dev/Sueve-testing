@@ -149,6 +149,19 @@ TEST(ParamRegistryTest, AnotherFixtureAfterTheInstantiationGivesNoTestCase) {
   EXPECT_TRUE(sueve::registered_tests().empty());
 }
 
+TEST(TypedRegistryTest, EachTestCaseGetsTheIndexInItsSuite) {
+  const EmptyRegistry registry;
+  std::vector<TestCase> test_cases(11, param_test("Name"));
+  test_cases[1].fixture_id = &OTHER_FIXTURE;
+  EXPECT_TRUE(sueve::detail::register_typed_test_cases(test_cases));
+  ASSERT_EQ(sueve::registered_tests().size(), 11U);
+  EXPECT_EQ(full_names().front(), "Suite/0.Name");
+  EXPECT_EQ(full_names().back(), "Suite/10.Name");
+  EXPECT_EQ(sueve::registered_tests()[1].fixture_id, &OTHER_FIXTURE);
+  EXPECT_TRUE(sueve::registered_tests()[1].run == do_nothing);
+  EXPECT_TRUE(param_errors().empty());
+}
+
 TEST(ParamRegistryErrorsTest, ACompleteSuiteHasNoError) {
   const EmptyRegistry registry;
   register_param_test(param_test("Name"));
