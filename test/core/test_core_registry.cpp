@@ -138,6 +138,18 @@ TEST(RegistryTest, RegisterTestReturnsTrueAndStoresEachMember) {
   EXPECT_EQ(stored.fixture_id, &fixture);
 }
 
+TEST(RegistryTest, RegisterTestStoresTheInstance) {
+  const EmptyRegistry registry;
+  const int instance = 0;
+  ASSERT_TRUE(sueve::register_test({.suite = "Suite",
+                                    .name = "Name",
+                                    .location = {},
+                                    .suite_hooks = {},
+                                    .instance = &instance}));
+  ASSERT_EQ(sueve::registered_tests().size(), 1U);
+  EXPECT_EQ(sueve::registered_tests().front().instance, &instance);
+}
+
 TEST(RegistryTest, GivesOneSpanInRegistrationOrder) {
   const EmptyRegistry registry;
   register_numbered_tests(0, CASE_COUNT);

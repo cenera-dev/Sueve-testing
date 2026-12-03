@@ -7,6 +7,7 @@
 #include <string>
 
 #include "sueve/sueve_core_export.hpp"
+#include "sueve/sueve_core_test_case.hpp"
 
 namespace sueve {
 
@@ -29,6 +30,10 @@ SUEVE_API void record_check(CheckKind kind);
 // Unlike fatal_failure_count(), it also counts the run-level failures and never
 // goes down in one context.
 SUEVE_API std::size_t recorded_fatal_failures();
+
+// The instance of the active test case, or null when no test case is active or
+// its run function is another one.
+SUEVE_API const void* active_instance(RunFn run);
 
 }  // namespace detail
 

@@ -25,6 +25,9 @@ struct TestCase {
   RunFn run = nullptr;
   SuiteHooks suite_hooks;
   const void* fixture_id = nullptr;
+  // Data of this instance for the run function, for example the value of a
+  // parameterized test. The registry does not own it.
+  const void* instance = nullptr;
 };
 
 }  // namespace sueve

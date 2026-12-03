@@ -3,8 +3,12 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <list>
+#include <set>
 #include <span>
+#include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -32,6 +36,7 @@ static_assert(DEFAULT_TEST_CASE.run == nullptr);
 static_assert(DEFAULT_TEST_CASE.suite_hooks.set_up == nullptr);
 static_assert(DEFAULT_TEST_CASE.suite_hooks.tear_down == nullptr);
 static_assert(DEFAULT_TEST_CASE.fixture_id == nullptr);
+static_assert(DEFAULT_TEST_CASE.instance == nullptr);
 
 }  // namespace
 
@@ -83,6 +88,14 @@ void add_larger_block(std::list<std::vector<TestCase>>& blocks) {
   blocks.push_back(std::move(larger));
 }
 
+// The set is never destroyed, because a static object that is older than the
+// set can read a test case in its destructor.
+std::string_view kept_test_name(std::string_view name) {
+  static auto& names = *new std::set<std::string, std::less<>>;
+  const auto kept = names.find(name);
+  return kept != names.end() ? *kept : *names.emplace(name).first;
+}
+
 }  // namespace
 
 bool register_test(const TestCase& test_case) {
@@ -96,6 +109,13 @@ bool register_test(const TestCase& test_case) {
 
 std::span<const TestCase> registered_tests() {
   return detail::test_registry().back();
+}
+
+bool detail::register_test_with_kept_names(const TestCase& test_case) {
+  TestCase kept = test_case;
+  kept.suite = kept_test_name(test_case.suite);
+  kept.name = kept_test_name(test_case.name);
+  return register_test(kept);
 }
 
 }  // namespace sueve

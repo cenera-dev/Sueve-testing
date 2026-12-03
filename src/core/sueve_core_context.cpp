@@ -286,6 +286,12 @@ std::size_t recorded_fatal_failures() {
   return context_state().recorded_fatal_failures;
 }
 
+const void* active_instance(RunFn run) {
+  const TestCase* const test_case = context_state().active.result.test_case;
+  return test_case != nullptr && test_case->run == run ? test_case->instance
+                                                       : nullptr;
+}
+
 RunScope::RunScope(EarlierFailures earlier)
     : _states(context_states()),
       _outer_state_of_this_thread(run_state_of_this_thread()) {
