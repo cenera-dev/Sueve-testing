@@ -51,6 +51,7 @@ struct ContextState {
   SuiteScope suite;
   std::list<Failure> run_level_failures;
   bool sending_failure = false;
+  bool breaking = false;
   bool nested = false;
   std::list<Failure> suppressed_failures;
   std::size_t recorded_fatal_failures = 0;
@@ -146,6 +147,19 @@ class SendingFailure {
   ContextState& _state;
 };
 
+class Breaking {
+ public:
+  explicit Breaking(ContextState& state) : _state(state) {
+    _state.breaking = true;
+  }
+  ~Breaking() { _state.breaking = false; }
+  Breaking(const Breaking&) = delete;
+  Breaking& operator=(const Breaking&) = delete;
+
+ private:
+  ContextState& _state;
+};
+
 void suppress(ContextState& state, std::list<Failure> failures) {
   if (state.nested) {
     state.suppressed_failures.splice(state.suppressed_failures.end(), failures);
@@ -204,14 +218,22 @@ void stop_trial(detail::Trial& trial) {
   }
 }
 
-void record_failure(ContextState& state, Failure failure) {
-  if (failure.fatal) {
-    ++state.recorded_fatal_failures;
-  }
-  if (state.active.trial != nullptr) {
-    record_trial_failure(*state.active.trial, std::move(failure));
+enum class DebuggerBreak : std::uint8_t { ALLOWED, SUPPRESSED };
+
+// A failure that a reporter causes while it handles a failure does not break:
+// the break of the handled failure comes after all reporters have got it. A
+// failure that the host causes in the break does not break again.
+void break_if_asked(ContextState& state) {
+  if (!state.run.has_value() || !state.run->config.break_on_failure ||
+      state.sending_failure || state.breaking) {
     return;
   }
+  const Breaking breaking(state);
+  state.run->host.output().flush();
+  state.run->host.break_into_debugger();
+}
+
+void record_failure_outside_trial(ContextState& state, Failure failure) {
   if (in_test_case(state)) {
     record_test_failure(state, std::move(failure));
     return;
@@ -223,10 +245,29 @@ void record_failure(ContextState& state, Failure failure) {
   state.run_level_failures.push_back(std::move(failure));
 }
 
+// The reporters get a failure of a test case or a suite hook before the break.
+// A run-level failure gets its event later. A failure in a trial does not
+// break, so a property breaks only when it reports its shrunk case.
+void record_failure(ContextState& state, Failure failure,
+                    DebuggerBreak debugger_break = DebuggerBreak::ALLOWED) {
+  if (failure.fatal) {
+    ++state.recorded_fatal_failures;
+  }
+  if (state.active.trial != nullptr) {
+    record_trial_failure(*state.active.trial, std::move(failure));
+    return;
+  }
+  record_failure_outside_trial(state, std::move(failure));
+  if (debugger_break == DebuggerBreak::ALLOWED) {
+    break_if_asked(state);
+  }
+}
+
 template <std::ranges::input_range Failures>
-void record_each(const Failures& failures) {
+void record_each(const Failures& failures,
+                 DebuggerBreak debugger_break = DebuggerBreak::ALLOWED) {
   for (const Failure& failure : failures) {
-    record_failure(context_state(), failure);
+    record_failure(context_state(), failure, debugger_break);
   }
 }
 
@@ -261,6 +302,17 @@ void report_failure(const std::source_location& location, bool fatal,
       context_state(),
       make_failure(location, fatal, with_traces(std::move(message))));
 }
+
+namespace detail {
+
+void report_failure_without_break(const std::source_location& location,
+                                  bool fatal, std::string message) {
+  record_failure(context_state(),
+                 make_failure(location, fatal, std::move(message)),
+                 DebuggerBreak::SUPPRESSED);
+}
+
+}  // namespace detail
 
 void report_skip(const std::source_location& location, std::string reason) {
   ContextState& state = context_state();
@@ -424,6 +476,12 @@ void record_failures(const std::list<Failure>& failures) {
 
 void record_failures(std::span<const Failure> failures) {
   record_each(failures);
+}
+
+void record_failures_of_nested_run(const std::list<Failure>& failures,
+                                   bool nested_run_broke) {
+  record_each(failures, nested_run_broke ? DebuggerBreak::SUPPRESSED
+                                         : DebuggerBreak::ALLOWED);
 }
 
 TrialScope::TrialScope() : _state(context_state()) {

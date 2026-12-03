@@ -25,7 +25,8 @@ TEST(RunConfigTest, TheNewMembersFollowTheOldOnesInOrder) {
   const auto& [filter, repeat, shuffle, seed, color, location_style, fail_fast,
                eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth,
                fifteenth, sixteenth, seventeenth, eighteenth, nineteenth,
-               twentieth, twenty_first] = config;
+               twentieth, twenty_first, twenty_second] = config;
+  static_assert(std::is_same_v<decltype(twenty_second), const bool>);
   static_assert(
       std::is_same_v<decltype(twenty_first), const sueve::ListFormat>);
   static_assert(std::is_same_v<decltype(twentieth), const int>);
@@ -51,16 +52,28 @@ TEST(RunConfigTest, TheNewMembersFollowTheOldOnesInOrder) {
       std::is_same_v<decltype(sixteenth), const std::optional<std::string>>);
 }
 
-TEST(RunConfigTest, TheListFormatIsTheLastMember) {
+TEST(RunConfigTest, TheListFormatFollowsTheSkipExitCode) {
   const sueve::RunConfig config{.skip_exit_code = 77,
                                 .list_format = sueve::ListFormat::MACHINE};
   const auto& [filter, repeat, shuffle, seed, color, location_style, fail_fast,
                list_tests, bench, bench_samples, bench_time_ms, bench_threshold,
                fail_on_regression, property_cases, results_path, baseline_path,
                strict, allowed_skips_path, reporter, skip_exit_code,
-               list_format] = config;
+               list_format, break_on_failure] = config;
   EXPECT_EQ(skip_exit_code, 77);
   EXPECT_EQ(list_format, sueve::ListFormat::MACHINE);
+}
+
+TEST(RunConfigTest, TheBreakOnFailureIsTheLastMember) {
+  const sueve::RunConfig config{.list_format = sueve::ListFormat::MACHINE,
+                                .break_on_failure = true};
+  const auto& [filter, repeat, shuffle, seed, color, location_style, fail_fast,
+               list_tests, bench, bench_samples, bench_time_ms, bench_threshold,
+               fail_on_regression, property_cases, results_path, baseline_path,
+               strict, allowed_skips_path, reporter, skip_exit_code,
+               list_format, break_on_failure] = config;
+  EXPECT_EQ(list_format, sueve::ListFormat::MACHINE);
+  EXPECT_TRUE(break_on_failure);
 }
 
 }  // namespace

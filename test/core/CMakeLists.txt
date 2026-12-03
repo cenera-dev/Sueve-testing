@@ -11,6 +11,7 @@ sueve_add_tests(
         test_core_agent_reporter.cpp
         test_core_agent_run.cpp
         test_core_allowed_skips.cpp
+        test_core_break_on_failure.cpp
         test_core_cli.cpp
         test_core_config.cpp
         test_core_console_reporter.cpp

@@ -41,6 +41,8 @@ constexpr std::string_view USAGE =
     "  --location-style=STYLE   Set the location style: auto, msvc or gcc.\n"
     "  --reporter=KIND          Set the reporter: console or agent.\n"
     "  --fail-fast              Stop after the first failed test case.\n"
+    "  --break-on-failure       Stop in the attached debugger at each "
+    "failure.\n"
     "  --list-tests             Print the test case names and run nothing.\n"
     "  --list-format=FORMAT     Set the form of the list: text or machine.\n"
     "                           Needs --list-tests.\n"
@@ -285,6 +287,8 @@ constexpr std::array VALUE_FLAGS{
 constexpr std::array SWITCH_FLAGS{
     SwitchFlag{.name = "--shuffle", .member = &RunConfig::shuffle},
     SwitchFlag{.name = "--fail-fast", .member = &RunConfig::fail_fast},
+    SwitchFlag{.name = "--break-on-failure",
+               .member = &RunConfig::break_on_failure},
     SwitchFlag{.name = "--list-tests", .member = &RunConfig::list_tests},
     SwitchFlag{.name = "--bench", .member = &RunConfig::bench},
     SwitchFlag{.name = "--fail-on-regression",

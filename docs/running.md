@@ -28,6 +28,7 @@ TEST(Window, Closes) { EXPECT_EQ(3, 4); }
 | `--location-style=STYLE` | `auto`, `msvc` for `file(line)`, or `gcc` for `file:line` |
 | `--reporter=KIND` | `console` (the default) or `agent`. See [Agent reporter](#agent-reporter) |
 | `--fail-fast` | Skip the remaining test cases after the first failed test case |
+| `--break-on-failure` | Stop in the attached debugger at each failure. See [Break on failure](#break-on-failure) |
 | `--list-tests` | Print the full names and run nothing |
 | `--list-format=FORMAT` | `text` (the default) or `machine`. It needs `--list-tests`. See [Machine form of the list](#machine-form-of-the-list) |
 | `--strict` | Fail a run that proves too little. See [Strict mode](#strict-mode) |
@@ -155,6 +156,53 @@ Repeating all tests (iteration 2) . . .
 
 With `--fail-fast`, the skipped test cases have the reason `fail-fast`, and no new repeat starts.
 A suite that starts after the failed test case runs no hooks.
+
+## Break on failure
+
+With `--break-on-failure`, the process breaks into the attached debugger at each failure.
+Use it when you start the test executable from Visual Studio with the debugger (F5).
+
+```mermaid
+flowchart LR
+  check["Failed check in a test case or a suite hook"] --> reporters["Reporters get the failure"]
+  reporters --> flush["Host flushes the output"]
+  flush --> attached{"Debugger attached?"}
+  attached -- yes --> brk["Break into the debugger"]
+  attached -- no --> next["Continue the run"]
+  brk -- continue --> next
+```
+
+1. Start the test executable in the debugger with `--break-on-failure`.
+2. When the debugger breaks, open the call stack.
+3. Go up to the frame of your check: `EXPECT_*`, `ASSERT_*` or `ADD_FAILURE()`.
+4. Continue the run. The run continues as it does without the flag. After `ASSERT_*`, the test case ends.
+
+Without a debugger, the flag only flushes the output at each failure. The run, the output and the exit code do not change.
+The flag also breaks at a failure of a suite hook and at a run-level failure. A run-level failure has no output yet at the break.
+A property does not break at each failed case of the search. It breaks one time for each failure of its shrunk case, after the shrink, when it reports the failure.
+There, your check is not in the call stack: the message gives the counterexample.
+A failure that a reporter causes while it handles a failure does not break.
+After a fatal failure of a suite set-up, the run breaks one time, not again for each test case of the suite.
+A nested run with its own `RunConfig` does not use the flag of the outer run. A nested `run_all()` without a config uses the flags of the command line.
+A failure that a nested run gives to the outer test case breaks in the outer run only when the nested run does not use the flag.
+With `--reporter=agent`, the failure text comes at the end of the test case, after the break.
+For more cases, see [Limits](limits.md#break-on-failure).
+
+In code, set `break_on_failure` in the `RunConfig`:
+
+```cpp
+#include "sueve/sueve.hpp"
+
+TEST(Door, Opens) { EXPECT_EQ(1, 2); }
+
+int main() {
+  const sueve::RunConfig config{.break_on_failure = true};
+  return sueve::run_all(config, sueve::default_host());
+}
+```
+
+The host makes the break. See [Your own host](reporters_and_hosts.md#your-own-host).
+Of the hosts of sueve, only `WindowsHost` breaks. `StdHost` does nothing. See [Limits](limits.md#break-on-failure).
 
 ## Output
 
@@ -690,6 +738,7 @@ int main() {
 | `fail_on_regression` | `false` | `--fail-on-regression` |
 | `skip_exit_code` | `0` | `--skip-exit-code` |
 | `list_format` | `ListFormat::TEXT` | `--list-format` |
+| `break_on_failure` | `false` | `--break-on-failure` |
 
 Here, sueve does not remove blanks from the filter. A filter with more than one `-` prints an error, and the exit code is 2.
 A `repeat` below 1 runs the test cases one time. A `property_cases`, `bench_samples` or `bench_time_ms` below its minimum also gets the minimum.

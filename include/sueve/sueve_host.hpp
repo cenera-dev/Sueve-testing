@@ -41,6 +41,9 @@ class SUEVE_API Host {
     return LocationStyle::GCC;
   }
   virtual FileSystem* file_system() { return nullptr; }
+  // An override must return when no debugger is attached, so that the run
+  // continues.
+  virtual void break_into_debugger() {}
 };
 
 SUEVE_API Host& default_host();

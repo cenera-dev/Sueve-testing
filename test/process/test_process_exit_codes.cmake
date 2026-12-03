@@ -2,6 +2,8 @@ check_process(passes PROBE sueve_process_passing EXIT 0
   CONTAINS "[  PASSED  ] 1 test.\n")
 check_process(fails PROBE sueve_process_failing EXIT 1
   CONTAINS "[  FAILED  ] ProcessTest.Fails\n\n 1 FAILED TEST\n")
+check_process(break_on_failure_without_a_debugger PROBE sueve_process_failing EXIT 1
+  CONTAINS "[  FAILED  ] ProcessTest.Fails\n\n 1 FAILED TEST\n" ARGUMENTS --break-on-failure)
 check_process(fails_with_objects PROBE sueve_process_failing_objects EXIT 1
   CONTAINS "[  FAILED  ] ProcessTest.Fails\n\n 1 FAILED TEST\n")
 check_process(no_tests PROBE sueve_process_no_tests EXIT 3

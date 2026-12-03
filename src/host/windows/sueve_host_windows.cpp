@@ -1,5 +1,6 @@
 #include "sueve/sueve_host_windows.hpp"
 
+#include <intrin.h>
 #include <io.h>
 #include <windows.h>
 
@@ -57,6 +58,12 @@ WindowsOutputSink::~WindowsOutputSink() {
   // A code page that other code set during the run stays.
   if (GetConsoleOutputCP() == CP_UTF8) {
     SetConsoleOutputCP(_previous_code_page);
+  }
+}
+
+void WindowsHost::break_into_debugger() {
+  if (IsDebuggerPresent() != FALSE) {
+    __debugbreak();
   }
 }
 

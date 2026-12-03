@@ -140,6 +140,7 @@ void expect_config(const RunConfig& config, const RunConfig& expected) {
   EXPECT_EQ(config.reporter, expected.reporter);
   EXPECT_EQ(config.shuffle, expected.shuffle);
   EXPECT_EQ(config.fail_fast, expected.fail_fast);
+  EXPECT_EQ(config.break_on_failure, expected.break_on_failure);
   EXPECT_EQ(config.list_tests, expected.list_tests);
   EXPECT_EQ(config.skip_exit_code, expected.skip_exit_code);
   EXPECT_EQ(config.list_format, expected.list_format);
@@ -175,6 +176,18 @@ TEST(CliTest, ShuffleSetsOnlyShuffle) {
 
 TEST(CliTest, FailFastSetsOnlyFailFast) {
   expect_config(accepted_config({"--fail-fast"}), {.fail_fast = true});
+}
+
+TEST(CliTest, BreakOnFailureSetsOnlyBreakOnFailure) {
+  expect_config(accepted_config({"--break-on-failure"}),
+                {.break_on_failure = true});
+}
+
+TEST(CliTest, BreakOnFailureTakesNoValue) {
+  EXPECT_EQ(usage_error({"--break-on-failure=1"}),
+            "--break-on-failure takes no value");
+  EXPECT_EQ(usage_error({"--break-on-failure="}),
+            "--break-on-failure takes no value");
 }
 
 TEST(CliTest, ListTestsSetsOnlyListTests) {
@@ -815,6 +828,10 @@ TEST(CliTest, UsageSaysThatTheFlagsOfTheMeasurementNeedBench) {
   EXPECT_TRUE(usage_says("--bench-time=MS", " Needs --bench."));
   EXPECT_TRUE(usage_says("--baseline=FILE", " Needs --bench."));
   EXPECT_FALSE(usage_says("--results=FILE", "Needs"));
+}
+
+TEST(CliTest, UsageSaysThatBreakOnFailureNeedsADebugger) {
+  EXPECT_TRUE(usage_says("--break-on-failure", "attached debugger"));
 }
 
 TEST(CliTest, UsageListsTheFlagsOfTheComparison) {

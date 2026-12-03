@@ -280,16 +280,17 @@ engine log:
 | `Host::output()`, `Host::timer()` | None: you write them | Return the same object each time |
 | `Host::default_location_style()` | `LocationStyle::GCC` | Select the style for `LocationStyle::AUTO` |
 | `Host::file_system()` | `nullptr` | Return the same object each time, or `nullptr`. `run_all()` uses it to write the results file. With `results_path` and `nullptr`, the exit code is 2, but not for a list or a nested run. `run_all()` also reads the baseline and the file of allowed skips with it. With `baseline_path` or `allowed_skips_path` and `nullptr`, the exit code is 2, but not for a list |
+| `Host::break_into_debugger()` | It does nothing | Break into the attached debugger. With `break_on_failure`, the run flushes the output and calls it at a failure. Without a debugger, return, so that the run continues. See [Break on failure](running.md#break-on-failure) |
 | `FileSystem::read()` | None: you write it | Return all bytes of a file. Return `std::nullopt` for an error |
 | `FileSystem::write()` | None: you write it | Replace a file. Return `false` for an error |
 
 `sueve::default_host()` returns a `WindowsHost` on Windows, and a `StdHost` on other platforms.
 `run_all()` without a host uses it.
 
-| Host | Output | Colour with `auto` | Location style |
-| --- | --- | --- | --- |
-| `StdHost` | `std::cout` | Off | `gcc` |
-| `WindowsHost` | `std::cout` | On in a console | `msvc` |
+| Host | Output | Colour with `auto` | Location style | Break on failure |
+| --- | --- | --- | --- | --- |
+| `StdHost` | `std::cout` | Off | `gcc` | Does nothing |
+| `WindowsHost` | `std::cout` | On in a console | `msvc` | Breaks when a debugger is attached |
 
 Both hosts return a `StdFileSystem`. It does not change line ends and does not make folders.
 A path has the same encoding as `argv`. See [Limits](limits.md#files). Your own host can also return a `StdFileSystem`:

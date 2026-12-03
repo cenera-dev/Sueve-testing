@@ -24,7 +24,7 @@ class SUEVE_API WindowsOutputSink : public StdOutputSink {
   unsigned int _previous_code_page;
 };
 
-class WindowsHost : public Host {
+class SUEVE_API WindowsHost : public Host {
  public:
   OutputSink& output() override { return _output; }
   Timer& timer() override { return _timer; }
@@ -32,6 +32,7 @@ class WindowsHost : public Host {
     return LocationStyle::MSVC;
   }
   FileSystem* file_system() override { return &_file_system; }
+  void break_into_debugger() override;
 
  private:
   WindowsOutputSink _output;

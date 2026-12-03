@@ -81,6 +81,7 @@ static_assert(!RunConfig{}.allowed_skips_path.has_value());
 static_assert(RunConfig{}.reporter == ReporterKind::CONSOLE);
 static_assert(RunConfig{}.skip_exit_code == 0);
 static_assert(RunConfig{}.list_format == ListFormat::TEXT);
+static_assert(!RunConfig{}.break_on_failure);
 
 // Outside the unnamed namespace: Clang reports an internal hidden friend that
 // is only declared as not needed.

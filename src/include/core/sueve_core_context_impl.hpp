@@ -4,7 +4,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <list>
+#include <source_location>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -16,6 +18,11 @@
 namespace sueve::detail {
 
 struct ContextState;
+
+// As report_failure(), but break_on_failure does not break at it: for a failure
+// that only repeats an earlier one, where the run broke already.
+void report_failure_without_break(const std::source_location& location,
+                                  bool fatal, std::string message);
 
 // KEEP leaves the failures from before the run for the next run.
 enum class EarlierFailures : std::uint8_t { TAKE, KEEP };
@@ -76,6 +83,10 @@ void copy_run_level_failures_for_outer_context(std::size_t first = 0);
 std::list<Failure> take_suppressed_failures();
 void record_failures(const std::list<Failure>& failures);
 void record_failures(std::span<const Failure> failures);
+// A nested run that uses break_on_failure broke at its failures already, or a
+// reporter caused them while it handled a failure: they do not break again.
+void record_failures_of_nested_run(const std::list<Failure>& failures,
+                                   bool nested_run_broke);
 
 // A copy of the name that stays valid until the process ends, also when the
 // module that has the name is unloaded. Equal names share one copy.

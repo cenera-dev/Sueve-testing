@@ -34,6 +34,7 @@ struct RunConfig {
   ReporterKind reporter = ReporterKind::CONSOLE;
   int skip_exit_code = 0;
   ListFormat list_format = ListFormat::TEXT;
+  bool break_on_failure = false;
 };
 
 }  // namespace sueve

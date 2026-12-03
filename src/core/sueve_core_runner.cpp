@@ -337,8 +337,8 @@ class Runner {
     if (_fail_fast_stopped) {
       report_skip(std::source_location{}, std::string{FAIL_FAST_REASON});
     } else if (suite_set_up_failed) {
-      report_failure(std::source_location{}, true,
-                     std::string{SUITE_SET_UP_FAILED_MESSAGE});
+      report_failure_without_break(std::source_location{}, true,
+                                   std::string{SUITE_SET_UP_FAILED_MESSAGE});
     } else {
       run_guarded(test_case.run, FIXTURE_LIFETIME_STEP);
     }
@@ -547,7 +547,7 @@ int run_in_new_context(const RunConfig& config, Host& host, Step step) {
     exit_code = step(scope.run().config);
     suppressed_failures = take_suppressed_failures();
   }
-  record_failures(suppressed_failures);
+  record_failures_of_nested_run(suppressed_failures, config.break_on_failure);
   return exit_code;
 }
 

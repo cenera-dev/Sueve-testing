@@ -48,8 +48,9 @@ bool is_stored_state_default() noexcept {
          config.repeat == 1 && !config.shuffle && config.seed == 0 &&
          config.color == ColorMode::AUTO &&
          config.location_style == LocationStyle::AUTO && !config.fail_fast &&
-         !config.list_tests && has_default_bench_options(config) &&
-         config.property_cases == 100 && has_default_output_options(config);
+         !config.break_on_failure && !config.list_tests &&
+         has_default_bench_options(config) && config.property_cases == 100 &&
+         has_default_output_options(config);
 }
 
 // Static initialization is the only time before the init() of main().
@@ -274,7 +275,7 @@ TEST(EntryInitTest, StoresTheRunConfig) {
   const InitResult result =
       captured_init({"exe", "--filter=A.*", "--repeat=3", "--shuffle",
                      "--seed=7", "--color=always", "--location-style=gcc",
-                     "--fail-fast", "--list-tests"});
+                     "--fail-fast", "--break-on-failure", "--list-tests"});
   EXPECT_EQ(result.status, InitStatus::READY);
   const RunConfig& config = stored_run_config();
   EXPECT_EQ(config.filter, "A.*");
@@ -284,6 +285,7 @@ TEST(EntryInitTest, StoresTheRunConfig) {
   EXPECT_EQ(config.color, ColorMode::ALWAYS);
   EXPECT_EQ(config.location_style, LocationStyle::GCC);
   EXPECT_TRUE(config.fail_fast);
+  EXPECT_TRUE(config.break_on_failure);
   EXPECT_TRUE(config.list_tests);
 }
 

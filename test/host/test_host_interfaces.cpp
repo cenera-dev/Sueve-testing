@@ -48,6 +48,8 @@ class MinimalHost : public sueve::Host {
   sueve::OutputSink& output() override { return _sink; }
   sueve::Timer& timer() override { return _timer; }
 
+  const MinimalSink& sink() const { return _sink; }
+
  private:
   MinimalSink _sink;
   MinimalTimer _timer;
@@ -96,6 +98,13 @@ TEST(HostInterfacesTest, HostHasNoFileSystemByDefault) {
   MinimalHost host;
   sueve::Host& base = host;
   EXPECT_EQ(base.file_system(), nullptr);
+}
+
+TEST(HostInterfacesTest, BreakIntoDebuggerDoesNothingByDefault) {
+  MinimalHost host;
+  sueve::Host& base = host;
+  base.break_into_debugger();
+  EXPECT_EQ(host.sink().write_count(), 0);
 }
 
 TEST(HostInterfacesTest, InterfaceDestroysTheImplementation) {

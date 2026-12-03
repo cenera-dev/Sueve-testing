@@ -518,6 +518,26 @@ sueve finds the names of the parameters in their source text. Some texts give an
 - An incorrect `SUEVE_*` variable is an error, also when a flag sets the same option.
 - `--fail-fast` reacts to a failed test case. It does not react to a run-level failure.
 
+### Break on failure
+
+- Of the hosts of sueve, only `WindowsHost` breaks into a debugger. `StdHost` does nothing, so with the default host the flag only flushes the output on other platforms.
+- Without an attached debugger, `--break-on-failure` only flushes the output at each failure. Google Test breaks in all cases, which can end the process.
+- A failure that the host causes in `break_into_debugger()` or in the flush does not break again. The reporters get it as a normal failure.
+- A nested run with the flag in a property breaks at each failed case of the search, because the nested run does not know the trials of the outer property.
+- sueve decides from the flag of a nested run, not from its host. When a nested run has the flag but its host does not break, the failures that it gives to the outer test case do not break. A fatal suite set-up failure that did not break, for example one from such a nested run, also gives no break for the test cases of the suite.
+- A debugger that you attach after the start also gets the break.
+- The break is in `WindowsHost::break_into_debugger()`, two or more frames below your check. Go up the call stack to find the check.
+- The break comes after the reporters get the failure and the host flushes the output. A run-level failure has no output yet at the break. The agent reporter writes the failure only at the end of the test case, so its text comes after the break.
+- A property breaks only at the failures of its shrunk case, after the shrink. The check of the property is then not in the call stack.
+- A failure that a reporter causes while it handles a failure does not break. A nested run that the reporter starts there has its own context, so a failure in that nested run can break.
+- The flag does not go to a nested run with its own `RunConfig`. A nested `run_all()` without a config uses the flags of the command line, so it also breaks.
+- A failure that a nested run gives to the outer test case breaks in the outer run only when the nested run does not use the flag. Then the check is not in the call stack.
+- After a fatal failure of a suite set-up, the run breaks one time. The failure that each test case of the suite then gets does not break.
+- An exception that a test case does not catch breaks after the stack unwinds, so the `throw` is not in the call stack. To break at the `throw`, turn on the first-chance exception setting of the debugger.
+- A failure before the run, for example in the constructor of a static object, does not break. The run shows it as a run-level failure.
+- No automatic test checks the break in a debugger. The tests check that the run asks the host to break, and that a run without a debugger does not change.
+- `Host` has a new virtual function. Build a host DLL again with the new headers when you use the shared sueve library.
+
 ### Strict mode
 
 - The gate counts the checks. It does not know if they are useful: `EXPECT_TRUE(true)` is a usual check.
