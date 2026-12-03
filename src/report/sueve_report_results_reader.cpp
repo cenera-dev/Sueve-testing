@@ -1,5 +1,6 @@
 #include "report/sueve_report_results_reader.hpp"
 
+#include <concepts>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -11,6 +12,7 @@
 #include "report/sueve_report_json_text.hpp"
 #include "report/sueve_report_json_value.hpp"
 #include "report/sueve_report_results.hpp"
+#include "sueve/sueve_core_events.hpp"
 
 namespace sueve::detail {
 
@@ -91,8 +93,21 @@ bool has_possible_times(const RecordedBench& bench) {
   return bench.median_ns != 0.0;
 }
 
+std::optional<TestStatus> status_named(std::string_view name) {
+  if (name == PASSED) {
+    return TestStatus::PASSED;
+  }
+  if (name == "failed") {
+    return TestStatus::FAILED;
+  }
+  if (name == "skipped") {
+    return TestStatus::SKIPPED;
+  }
+  return std::nullopt;
+}
+
 bool is_known_status(std::string_view status) {
-  return status == PASSED || status == "failed" || status == "skipped";
+  return status_named(status).has_value();
 }
 
 bool read_bench(const JsonValue& result, std::vector<RecordedBench>& benches) {
@@ -123,17 +138,10 @@ bool read_result(const JsonValue& result, std::vector<RecordedBench>& benches) {
   return kind != "bench" || status != PASSED || read_bench(result, benches);
 }
 
-bool read_iteration(const JsonValue& iteration,
-                    std::vector<RecordedBench>& benches) {
-  const std::optional<JsonValue> results = iteration.member("results");
-  return results.has_value() &&
-         results->all_elements([&benches](const JsonValue& result) {
-           return read_result(result, benches);
-         });
-}
-
-bool read_iterations(const JsonValue& root,
-                     std::vector<RecordedBench>& benches) {
+// Only the results of the last iteration are read. A file without iterations
+// has nothing to read.
+template <std::predicate<const JsonValue&> ReadResult>
+bool read_last_iteration(const JsonValue& root, ReadResult read_result) {
   const std::optional<JsonValue> iterations = root.member("iterations");
   std::optional<JsonValue> last;
   const bool is_list = iterations.has_value() &&
@@ -141,19 +149,25 @@ bool read_iterations(const JsonValue& root,
                          last = each;
                          return true;
                        });
-  return is_list && (!last.has_value() || read_iteration(*last, benches));
+  if (!is_list || !last.has_value()) {
+    return is_list;
+  }
+  const std::optional<JsonValue> results = last->member("results");
+  return results.has_value() && results->all_elements(read_result);
 }
 
-ResultsReading read_complete(const JsonValue& root) {
+ResultsReading read_complete_results(const JsonValue& root) {
   RecordedResults results;
   if (!read_environment(root, results.environment) ||
-      !read_iterations(root, results.benches)) {
+      !read_last_iteration(root, [&results](const JsonValue& result) {
+        return read_result(result, results.benches);
+      })) {
     return ResultsError{.kind = ResultsErrorKind::DAMAGED};
   }
   return results;
 }
 
-ResultsReading read_root(const JsonValue& root) {
+std::optional<ResultsError> header_error(const JsonValue& root) {
   if (!has_text(root, "schema", SCHEMA)) {
     return ResultsError{.kind = ResultsErrorKind::OTHER_SCHEMA};
   }
@@ -163,19 +177,29 @@ ResultsReading read_root(const JsonValue& root) {
   if (!has_text(root, "state", "complete")) {
     return ResultsError{.kind = ResultsErrorKind::DAMAGED};
   }
-  return read_complete(root);
+  return std::nullopt;
 }
 
-}  // namespace
-
-ResultsReading read_results(std::string_view text) {
+template <typename Reading>
+Reading read_checked(std::string_view text,
+                     Reading (*read_complete)(const JsonValue&)) {
   const JsonResult json = read_json(text);
   const auto* const document = std::get_if<JsonDocument>(&json);
   if (document == nullptr) {
     return ResultsError{.kind = ResultsErrorKind::INVALID_JSON,
                         .json = *std::get_if<JsonError>(&json)};
   }
-  return read_root(document->root());
+  const JsonValue root = document->root();
+  if (const std::optional<ResultsError> error = header_error(root)) {
+    return *error;
+  }
+  return read_complete(root);
+}
+
+}  // namespace
+
+ResultsReading read_results(std::string_view text) {
+  return read_checked(text, read_complete_results);
 }
 
 }  // namespace sueve::detail
