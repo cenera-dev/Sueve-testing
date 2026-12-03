@@ -36,6 +36,7 @@ function(sueve_discover_tests target)
                     -P "${CMAKE_CURRENT_FUNCTION_LIST_FILE}"
             VERBATIM)
     endif()
+    sueve_cmake_arguments(not_built "${arg_TEST_PREFIX}${target}_NOT_BUILT${arg_TEST_SUFFIX}")
     # Also after the build: new settings do not build the executable again.
     string(CONCAT include_content
         "if(EXISTS [==[$<TARGET_FILE:${target}>]==] AND\n"
@@ -49,9 +50,9 @@ function(sueve_discover_tests target)
         "if(EXISTS [==[${tests_file}]==])\n"
         "  include([==[${tests_file}]==])\n"
         "else()\n"
-        "  add_test(${target}_NOT_BUILT ${target}_NOT_BUILT)\n"
+        "  add_test(${not_built} ${not_built})\n"
         "endif()\n")
-    sueve_write_discovery_include("${base}" "${include_content}")
+    sueve_write_discovery_include("${base}" "${include_content}" "${not_built}")
 endfunction()
 
 macro(sueve_set_discovery_default variable value)
@@ -139,13 +140,19 @@ function(sueve_write_discovery_settings target settings_file tests_file)
 endfunction()
 
 # A multi-configuration generator has one include file for each configuration.
-function(sueve_write_discovery_include base content)
+# Without 'ctest -C', the configuration is empty: the NOT_BUILT test shows it.
+function(sueve_write_discovery_include base content not_built)
     get_property(is_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
     file(GENERATE OUTPUT "${base}_include-$<CONFIG>.cmake" CONTENT "${content}")
     if(is_multi_config)
         set(include_file "${base}_include.cmake")
+        set(config_file "${base}_include-\${CTEST_CONFIGURATION_TYPE}.cmake")
         file(WRITE "${include_file}"
-            "include(\"${base}_include-\${CTEST_CONFIGURATION_TYPE}.cmake\" OPTIONAL)\n")
+            "if(EXISTS \"${config_file}\")\n"
+            "  include(\"${config_file}\")\n"
+            "else()\n"
+            "  add_test(${not_built} ${not_built})\n"
+            "endif()\n")
     else()
         set(include_file "${base}_include-${CMAKE_BUILD_TYPE}.cmake")
     endif()
@@ -180,6 +187,17 @@ function(sueve_cmake_arguments out)
     set(${out} "${arguments}" PARENT_SCOPE)
 endfunction()
 
+# Each element of a list, an empty one or one with a ';' included.
+function(sueve_list_arguments out list_variable)
+    set(arguments "")
+    foreach(element IN LISTS ${list_variable})
+        sueve_cmake_arguments(element "${element}")
+        string(APPEND arguments " ${element}")
+    endforeach()
+    string(STRIP "${arguments}" arguments)
+    set(${out} "${arguments}" PARENT_SCOPE)
+endfunction()
+
 function(sueve_decode_list_field field out)
     set(text "")
     while(field MATCHES "^([^%]*)%([0-9A-F][0-9A-F])(.*)$")
@@ -207,14 +225,18 @@ endfunction()
 
 # The lines of the machine form after its header.
 function(sueve_list_test_cases out)
-    execute_process(
-        COMMAND "${sueve_executable}" --filter=* ${sueve_discovery_extra_args}
-                --list-tests --list-format=machine
-        WORKING_DIRECTORY "${sueve_working_directory}"
-        TIMEOUT ${sueve_discovery_timeout}
-        RESULT_VARIABLE result
-        OUTPUT_VARIABLE output
-        ERROR_VARIABLE errors)
+    sueve_cmake_arguments(executable "${sueve_executable}")
+    sueve_list_arguments(extra_args sueve_discovery_extra_args)
+    # An unquoted list would lose empty arguments and split those with a ';'.
+    cmake_language(EVAL CODE "
+        execute_process(
+            COMMAND ${executable} --filter=* ${extra_args}
+                    --list-tests --list-format=machine
+            WORKING_DIRECTORY \"\${sueve_working_directory}\"
+            TIMEOUT \${sueve_discovery_timeout}
+            RESULT_VARIABLE result
+            OUTPUT_VARIABLE output
+            ERROR_VARIABLE errors)")
     if(NOT result STREQUAL "0")
         sueve_fail_discovery("the executable cannot list its test cases."
             "  Result: ${result}\n  Output:\n${output}${errors}")
@@ -234,13 +256,17 @@ endfunction()
 function(sueve_write_discovered_tests)
     sueve_list_test_cases(lines)
     set(run_arguments "")
+    set(properties "")
     if(NOT sueve_skip_exit_code EQUAL 0)
-        list(APPEND run_arguments "--skip-exit-code=${sueve_skip_exit_code}")
-        list(PREPEND sueve_properties SKIP_RETURN_CODE ${sueve_skip_exit_code})
+        set(run_arguments "--skip-exit-code=${sueve_skip_exit_code}")
+        set(properties "SKIP_RETURN_CODE ${sueve_skip_exit_code}")
     endif()
-    list(APPEND run_arguments ${sueve_extra_args})
-    sueve_cmake_arguments(properties
-        WORKING_DIRECTORY "${sueve_working_directory}" ${sueve_properties})
+    sueve_list_arguments(extra_args sueve_extra_args)
+    sueve_list_arguments(user_properties sueve_properties)
+    sueve_cmake_arguments(working_directory "${sueve_working_directory}")
+    sueve_cmake_arguments(executable "${sueve_executable}")
+    string(APPEND run_arguments " ${extra_args}")
+    string(APPEND properties " WORKING_DIRECTORY ${working_directory} ${user_properties}")
     set(content "")
     set(names "")
     foreach(line IN LISTS lines)
@@ -257,11 +283,10 @@ function(sueve_write_discovered_tests)
         sueve_decode_list_field("${CMAKE_MATCH_4}" file)
         set(test_name "${sueve_test_prefix}${suite}.${case_name}${sueve_test_suffix}")
         sueve_cmake_arguments(name "${test_name}")
-        sueve_cmake_arguments(command
-            "${sueve_executable}" ${run_arguments} "--filter=${filter}")
+        sueve_cmake_arguments(filter "--filter=${filter}")
         sueve_cmake_arguments(location "${file}:${line_number}")
         string(APPEND content
-            "add_test(${name} ${command})\n"
+            "add_test(${name} ${executable} ${run_arguments} ${filter})\n"
             "set_tests_properties(${name} PROPERTIES DEF_SOURCE_LINE ${location} ${properties})\n")
         string(REPLACE ";" "\\;" listed_name "${test_name}")
         sueve_cmake_arguments(listed_name "${listed_name}")

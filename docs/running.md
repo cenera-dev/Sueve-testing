@@ -604,8 +604,9 @@ Each CTest test runs this command:
 - The filter selects only its test case. A byte of a name other than A to Z, a to z, 0 to 9 or `_` becomes `?`.
   A negative part then removes the other test cases that the `?` selects. See [Limits](limits.md#ctest-discovery).
 - Each CTest test also gets `WORKING_DIRECTORY` and `DEF_SOURCE_LINE`, the file and the line of the test case.
-- When the executable was not built, CTest shows one test `<target>_NOT_BUILT`, and it fails.
+- When the executable was not built, CTest shows one test `<TEST_PREFIX><target>_NOT_BUILT<TEST_SUFFIX>`, and it fails.
 - With a multi-configuration generator, for example Visual Studio, each configuration has its own list.
+  Give the configuration to `ctest` with `-C`. Without `-C`, CTest also shows the `_NOT_BUILT` test.
 - Call the function more than one time for one target to get more sets of CTest tests, for example with other `EXTRA_ARGS` and another `TEST_PREFIX`.
 
 ### Discovery errors
@@ -614,7 +615,7 @@ The build fails when the executable cannot list its test cases, for example afte
 This error comes from an unknown argument in `DISCOVERY_EXTRA_ARGS`:
 
 ```text
-CMake Error at external/sueve/cmake/sueve_discover_tests.cmake:201 (message):
+CMake Error at external/sueve/cmake/sueve_discover_tests.cmake:219 (message):
   sueve_discover_tests: the executable cannot list its test cases.
 
     Target: engine_tests

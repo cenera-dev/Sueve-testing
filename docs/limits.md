@@ -537,6 +537,9 @@ These limits apply to [`sueve_discover_tests()`](running.md#one-ctest-test-for-e
 - Each CTest test starts the executable again. Static objects and suite hooks run one time for each test case, and each test case prints its own `Note: filter =` line.
 - Flags in `EXTRA_ARGS` apply to one test case at a time. `--fail-fast` and `--shuffle` have no effect on the other CTest tests.
   With `--results=FILE`, each test case writes the same file, and the last one stays.
+- A flag in `EXTRA_ARGS` that selects test cases, for example `--bench`, can remove the test case from its CTest test. The CTest test then passes and runs no test case.
+  Put the same flag in `DISCOVERY_EXTRA_ARGS`, so that the list and the CTest tests select the same test cases.
+- The function does not use the `CROSSCOMPILING_EMULATOR` property of the target. The list and each CTest test start the executable directly.
 - Do not put `--skip-exit-code` in `EXTRA_ARGS`. It replaces the code of `SKIP_EXIT_CODE`, but CTest still expects that code, so a skip shows as a failure. Use `SKIP_EXIT_CODE`.
 - With `--reporter=agent` in `DISCOVERY_EXTRA_ARGS`, the list ends with a summary line, and the discovery fails.
 

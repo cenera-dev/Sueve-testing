@@ -54,8 +54,14 @@ function(configure_discovery_project name expected_exit_code out_folder out_outp
 endfunction()
 
 function(run_ctest folder out_exit_code out_output)
+  run_ctest_with_arguments("${folder}" exit_code output -C ${CONFIG} ${ARGN})
+  set(${out_exit_code} "${exit_code}" PARENT_SCOPE)
+  set(${out_output} "${output}" PARENT_SCOPE)
+endfunction()
+
+function(run_ctest_with_arguments folder out_exit_code out_output)
   execute_process(
-    COMMAND "${discovery_ctest}" -C ${CONFIG} ${ARGN}
+    COMMAND "${discovery_ctest}" ${ARGN}
     WORKING_DIRECTORY "${folder}"
     TIMEOUT ${TEST_TIMEOUT_SECONDS}
     RESULT_VARIABLE exit_code OUTPUT_VARIABLE output ERROR_VARIABLE output)
@@ -86,7 +92,7 @@ endfunction()
 set(discovery_named_call
   "TEST_PREFIX pre. TEST_SUFFIX .post TEST_LIST listed_names PROPERTIES LABELS \"named\\;double\" TIMEOUT 60")
 set(discovery_plain_call
-  "TEST_PREFIX plain. SKIP_EXIT_CODE 0 EXTRA_ARGS --repeat=2 DISCOVERY_EXTRA_ARGS --filter=Discovery.Skips")
+  "TEST_PREFIX plain. SKIP_EXIT_CODE 0 EXTRA_ARGS --repeat=2 \"--results=plain\\;results.json\" DISCOVERY_EXTRA_ARGS --filter=Discovery.Skips PROPERTIES ENVIRONMENT \"\" LABELS plain")
 configure_discovery_project(cases 0 folder output
   "${discovery_named_call}" "${discovery_plain_call}")
 
@@ -110,6 +116,23 @@ expect_contains(discovery_labels "${output}" "Total Tests: 14\n")
 run_ctest("${folder}" exit_code output -N -L "^double$")
 count_check()
 expect_contains(discovery_list_value "${output}" "Total Tests: 14\n")
+run_ctest("${folder}" exit_code output -N -L "^plain$")
+count_check()
+expect_contains(discovery_empty_property_value "${output}" "Total Tests: 1\n")
+count_check()
+if(NOT EXISTS "${folder}/plain;results.json")
+  report_check_failure(discovery_argument_semicolon "no file 'plain;results.json' in ${folder}")
+endif()
+
+file(STRINGS "${folder}/CMakeCache.txt" discovery_multi_config REGEX "^CMAKE_CONFIGURATION_TYPES:")
+if(discovery_multi_config)
+  run_ctest_with_arguments("${folder}" exit_code output -N)
+  count_check()
+  expect_contains(discovery_without_config "${output}" "  Test #1: pre.listed_NOT_BUILT.post\n")
+  count_check()
+  expect_contains(discovery_without_config_plain "${output}"
+    "  Test #2: plain.listed_NOT_BUILT\n\nTotal Tests: 2\n")
+endif()
 
 file(GLOB discovery_tests_files "${folder}/listed_sueve_discovery_1_tests-*.cmake")
 file(READ "${discovery_tests_files}" discovery_tests_file)
