@@ -11,7 +11,7 @@ load_test_manifest()
 set(FOLDERS_WITHOUT_TESTS bootstrap compile process)
 set(NAME "[A-Za-z0-9_]+")
 set(SPACE "[ \t\n]*")
-set(TEST_MACRO "(SUEVE_)?(TEST|TEST_F|TEST_P|BENCHMARK|PROPERTY)")
+set(TEST_MACRO "(SUEVE_)?(TEST|TEST_F|TEST_P|TYPED_TEST|BENCHMARK|PROPERTY)")
 # After the names, PROPERTY has the parameters of its body.
 set(MACRO_ARGUMENTS
   "\\(${SPACE}(${NAME})${SPACE},${SPACE}(${NAME})${SPACE}[,)]")
@@ -36,16 +36,18 @@ function(names_of_test_macros source out)
 endfunction()
 
 # Square brackets and semicolons in the output would break the list of lines.
-# A TEST_P passes once for each value as Prefix/Fixture.Name/index; the
-# sources have it once as Fixture.Name.
+# A TEST_P passes once for each value as Prefix/Fixture.Name/index, and a
+# TYPED_TEST once for each type as Fixture/index.Name; the sources have each
+# once as Fixture.Name.
 function(names_of_passed_tests output out)
   string(REPLACE "[       OK ]" "passed:" output "${output}")
   string(REGEX REPLACE "[];[]" "," output "${output}")
   string(REGEX MATCHALL
-    "passed: (${NAME}/${NAME}\\.${NAME}/[0-9]+|${NAME}\\.${NAME})" lines
-    "${output}")
-  list(TRANSFORM lines REPLACE "^passed: (${NAME}/)?" "")
-  list(TRANSFORM lines REPLACE "/[0-9]+$" "")
+    "passed: (${NAME}/${NAME}\\.${NAME}/[0-9]+|${NAME}/[0-9]+\\.${NAME}|${NAME}\\.${NAME})"
+    lines "${output}")
+  list(TRANSFORM lines REPLACE "^passed: " "")
+  list(TRANSFORM lines REPLACE "^(${NAME})/[0-9]+\\." "\\1.")
+  list(TRANSFORM lines REPLACE "^${NAME}/(${NAME}\\.${NAME})/[0-9]+$" "\\1")
   list(REMOVE_DUPLICATES lines)
   set(${out} "${lines}" PARENT_SCOPE)
 endfunction()
