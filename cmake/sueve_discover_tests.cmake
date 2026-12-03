@@ -140,16 +140,26 @@ function(sueve_write_discovery_settings target settings_file tests_file)
 endfunction()
 
 # A multi-configuration generator has one include file for each configuration.
+# CTest finds the configuration of 'ctest -C' without case, as for its own tests.
 # Without 'ctest -C', the configuration is empty: the NOT_BUILT test shows it.
 function(sueve_write_discovery_include base content not_built)
     get_property(is_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
     file(GENERATE OUTPUT "${base}_include-$<CONFIG>.cmake" CONTENT "${content}")
     if(is_multi_config)
         set(include_file "${base}_include.cmake")
-        set(config_file "${base}_include-\${CTEST_CONFIGURATION_TYPE}.cmake")
-        file(WRITE "${include_file}"
-            "if(EXISTS \"${config_file}\")\n"
-            "  include(\"${config_file}\")\n"
+        string(CONCAT selection
+            "string(TOLOWER \"\${CTEST_CONFIGURATION_TYPE}\" sueve_ctest_configuration)\n"
+            "set(sueve_configuration_file \"\")\n")
+        foreach(configuration IN LISTS CMAKE_CONFIGURATION_TYPES)
+            string(TOLOWER "${configuration}" lower_configuration)
+            string(APPEND selection
+                "if(sueve_ctest_configuration STREQUAL [==[${lower_configuration}]==])\n"
+                "  set(sueve_configuration_file [==[${base}_include-${configuration}.cmake]==])\n"
+                "endif()\n")
+        endforeach()
+        file(WRITE "${include_file}" "${selection}"
+            "if(EXISTS \"\${sueve_configuration_file}\")\n"
+            "  include(\"\${sueve_configuration_file}\")\n"
             "else()\n"
             "  add_test(${not_built} ${not_built})\n"
             "endif()\n")

@@ -532,13 +532,18 @@ These limits apply to [`sueve_discover_tests()`](running.md#one-ctest-test-for-e
 - The filter of a CTest test is the filter of the `Reproduce:` line. It has `?` for each byte of a name that is not A to Z, a to z, 0 to 9 or `_`.
   A test case whose name gives the same pattern also runs in that CTest test. For example, the CTest test of `Special.Dash-colon` also runs `Special.Dash:colon`.
 - Two test cases with one full name, for example `A.B` with the name `C` and `A` with the name `B.C`, give two CTest tests with one name.
-- A name with `[` or `]` can break the CMake list in the `TEST_LIST` variable.
+- A name with `[` or `]`, or a name that ends with `\`, can break the CMake list in the `TEST_LIST` variable.
 - An executable without test cases returns 3 for the list, so the discovery fails.
 - Each CTest test starts the executable again. Static objects and suite hooks run one time for each test case, and each test case prints its own `Note: filter =` line.
 - Flags in `EXTRA_ARGS` apply to one test case at a time. `--fail-fast` and `--shuffle` have no effect on the other CTest tests.
   With `--results=FILE`, each test case writes the same file, and the last one stays.
 - A flag in `EXTRA_ARGS` that selects test cases, for example `--bench`, can remove the test case from its CTest test. The CTest test then passes and runs no test case.
   Put the same flag in `DISCOVERY_EXTRA_ARGS`, so that the list and the CTest tests select the same test cases.
+- CMake lists change some values in `EXTRA_ARGS`, `DISCOVERY_EXTRA_ARGS` and `PROPERTIES`:
+  - A value that ends with `\` joins with the next value.
+  - A value with a `[` and no `]` after it joins with the values that follow it.
+  - An option with only one empty value gets no value.
+- `TEST_PREFIX` and `TEST_SUFFIX` are text. Do not use generator expressions in them.
 - The function does not use the `CROSSCOMPILING_EMULATOR` property of the target. The list and each CTest test start the executable directly.
 - Do not put `--skip-exit-code` in `EXTRA_ARGS`. It replaces the code of `SKIP_EXIT_CODE`, but CTest still expects that code, so a skip shows as a failure. Use `SKIP_EXIT_CODE`.
 - With `--reporter=agent` in `DISCOVERY_EXTRA_ARGS`, the list ends with a summary line, and the discovery fails.

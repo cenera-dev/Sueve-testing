@@ -615,7 +615,7 @@ The build fails when the executable cannot list its test cases, for example afte
 This error comes from an unknown argument in `DISCOVERY_EXTRA_ARGS`:
 
 ```text
-CMake Error at external/sueve/cmake/sueve_discover_tests.cmake:219 (message):
+CMake Error at external/sueve/cmake/sueve_discover_tests.cmake:229 (message):
   sueve_discover_tests: the executable cannot list its test cases.
 
     Target: engine_tests

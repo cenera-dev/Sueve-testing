@@ -36,7 +36,7 @@ function(configure_discovery_project name expected_exit_code out_folder out_outp
   string(APPEND content "include([==[${sueve_source_dir}/cmake/sueve_discover_tests.cmake]==])\n")
   string(APPEND content "add_executable(listed IMPORTED)\n")
   string(APPEND content "set_target_properties(listed PROPERTIES IMPORTED_LOCATION\n")
-  string(APPEND content "  [==[${sueve_process_discovery_file}]==])\n")
+  string(APPEND content "  [==[${discovery_executable}]==])\n")
   foreach(call IN LISTS ARGN)
     string(APPEND content "sueve_discover_tests(listed DISCOVERY_MODE PRE_TEST ${call})\n")
   endforeach()
@@ -89,6 +89,7 @@ function(expect_count name text part expected)
   endif()
 endfunction()
 
+set(discovery_executable "${sueve_process_discovery_file}")
 set(discovery_named_call
   "TEST_PREFIX pre. TEST_SUFFIX .post TEST_LIST listed_names PROPERTIES LABELS \"named\\;double\" TIMEOUT 60")
 set(discovery_plain_call
@@ -132,6 +133,10 @@ if(discovery_multi_config)
   count_check()
   expect_contains(discovery_without_config_plain "${output}"
     "  Test #2: plain.listed_NOT_BUILT\n\nTotal Tests: 2\n")
+  string(TOUPPER "${CONFIG}" discovery_upper_config)
+  run_ctest_with_arguments("${folder}" exit_code output -N -C ${discovery_upper_config})
+  count_check()
+  expect_contains(discovery_config_case "${output}" "Total Tests: 15\n")
 endif()
 
 file(GLOB discovery_tests_files "${folder}/listed_sueve_discovery_1_tests-*.cmake")
@@ -141,6 +146,13 @@ expect_contains(discovery_test_list "${discovery_tests_file}"
   "set([[listed_names]] [[pre.Discovery.Passes.post]] [[pre.Discovery.Skips.post]]")
 expect_contains(discovery_test_list_semicolon "${discovery_tests_file}"
   "[[pre.Special.With\\;semicolon.post]]")
+
+set(discovery_executable "${folder}/missing/listed.exe")
+configure_discovery_project(missing 0 folder output "${discovery_named_call}")
+set(discovery_executable "${sueve_process_discovery_file}")
+run_ctest("${folder}" exit_code output -N)
+count_check()
+expect_contains(discovery_not_built "${output}" "  Test #1: pre.listed_NOT_BUILT.post\n\nTotal Tests: 1\n")
 
 configure_discovery_project(imported 1 folder output "DISCOVERY_MODE POST_BUILD")
 expect_contains(discovery_imported_needs_pre_test "${output}"
