@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/sueve_core_param_registry.hpp"
 #include "core/sueve_core_registry_impl.hpp"
 #include "sueve/sueve_core_test_case.hpp"
 
@@ -116,6 +117,17 @@ bool detail::register_test_with_kept_names(const TestCase& test_case) {
   kept.suite = kept_test_name(test_case.suite);
   kept.name = kept_test_name(test_case.name);
   return register_test(kept);
+}
+
+bool detail::register_param_test(const TestCase& test_case) {
+  detail::param_registry().add_test(test_case);
+  return true;
+}
+
+bool detail::register_param_instantiation(
+    const ParamInstantiation& instantiation) noexcept {
+  detail::param_registry().add_instantiation(instantiation);
+  return true;
 }
 
 }  // namespace sueve

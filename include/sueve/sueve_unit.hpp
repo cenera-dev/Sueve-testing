@@ -2,6 +2,7 @@
 #define SUEVE_UNIT_HPP
 
 #include "sueve/sueve_unit_assertions.hpp"
+#include "sueve/sueve_unit_param.hpp"
 #include "sueve/sueve_unit_test.hpp"
 
 #endif  // SUEVE_UNIT_HPP

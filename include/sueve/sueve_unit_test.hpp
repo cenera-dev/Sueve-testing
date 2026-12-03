@@ -39,11 +39,64 @@ class Test {
 
 namespace detail {
 
+// The parameter of the next fixture that the run constructs.
+template <typename T>
+const T*& next_param() {
+  static const T* param = nullptr;
+  return param;
+}
+
+}  // namespace detail
+
+template <typename T>
+class TestWithParam : public Test {
+  static_assert(std::is_object_v<T> && std::is_same_v<T, std::remove_cv_t<T>>,
+                "the parameter type must be an object type without const or "
+                "volatile");
+
+ public:
+  using ParamType = T;
+
+  const T& get_param() const { return *_param; }
+
+ protected:
+  TestWithParam() : _param(detail::next_param<T>()) {}
+
+ private:
+  const T* _param;
+};
+
+namespace detail {
+
+template <typename Fixture>
+concept param_fixture = requires {
+  typename Fixture::ParamType;
+} && std::derived_from<Fixture, TestWithParam<typename Fixture::ParamType>>;
+
 template <std::derived_from<Test> Fixture>
-void run_test_object() {
+void run_new_test_object() {
   const auto test = std::make_unique<Fixture>();
   ::sueve::detail::run_test(*test);
 }
+
+template <std::derived_from<Test> Fixture>
+void run_test_object() {
+  static_assert(!param_fixture<Fixture>,
+                "a fixture with a parameter needs TEST_P, not TEST_F");
+  ::sueve::detail::run_new_test_object<Fixture>();
+}
+
+// How TEST and TEST_F run and register a test case.
+class PlainTestCase {
+ public:
+  template <std::derived_from<Test> TestClass>
+  static void run_test_case() {
+    ::sueve::detail::run_test_object<TestClass>();
+  }
+  static bool register_test_case(const TestCase& test_case) {
+    return ::sueve::register_test(test_case);
+  }
+};
 
 struct SuiteHookNames {
   int set_up_test_suite = 0;
@@ -114,7 +167,7 @@ constexpr SuiteHooks suite_hooks_of() {
 }
 
 template <std::derived_from<Test> Fixture>
-const void* fixture_tag() {
+const void* fixture_tag() noexcept {
   // Writable on purpose: the linker can fold identical read-only data
   // (MSVC /OPT:ICF), which would give two fixtures the same address.
   static char tag = 0;
@@ -123,7 +176,7 @@ const void* fixture_tag() {
 
 // A const or volatile alias gives the same base class.
 template <std::derived_from<Test> Fixture>
-const void* fixture_id_of() {
+const void* fixture_id_of() noexcept {
   return ::sueve::detail::fixture_tag<std::remove_cv_t<Fixture>>();
 }
 
@@ -134,17 +187,19 @@ const void* fixture_id_of() {
 // A name that is also a macro stays as written only as an operand of # or ##.
 #define SUEVE_TEST(suite_name, test_name)                              \
   SUEVE_DETAIL_TEST(suite_name##_##test_name##_SueveTest, #suite_name, \
-                    #test_name, ::sueve::Test)
+                    #test_name, ::sueve::Test, ::sueve::detail::PlainTestCase)
 #define SUEVE_TEST_F(fixture, test_name)                                     \
   SUEVE_DETAIL_TEST(fixture##_##test_name##_SueveTest, #fixture, #test_name, \
-                    fixture)
+                    fixture, ::sueve::detail::PlainTestCase)
 
-#define SUEVE_DETAIL_TEST(test_class, suite_text, test_text, base)   \
+// type is the test class. way is the class with run_test_case<type>() and
+// register_test_case(TestCase).
+#define SUEVE_DETAIL_TEST(type, suite_text, test_text, base, way)    \
   /* NOLINTNEXTLINE(bugprone-macro-parentheses) */                   \
-  class test_class final : public base {                             \
+  class type final : public base {                                   \
    public:                                                           \
     static void sueve_detail_run_case() {                            \
-      ::sueve::detail::run_test_object<test_class>();                \
+      way::template run_test_case<type>();                           \
     }                                                                \
                                                                      \
    private:                                                          \
@@ -153,7 +208,7 @@ const void* fixture_id_of() {
     void sueve_detail_body() override;                               \
     /* NOLINTNEXTLINE(bugprone-throwing-static-initialization) */    \
     static inline const bool _sueve_detail_registered =              \
-        ::sueve::register_test(                                      \
+        way::register_test_case(                                     \
             {.kind = ::sueve::Kind::UNIT,                            \
              .suite = (suite_text),                                  \
              .name = (test_text),                                    \
@@ -162,17 +217,17 @@ const void* fixture_id_of() {
              .suite_hooks = ::sueve::detail::suite_hooks_of<base>(), \
              .fixture_id = ::sueve::detail::fixture_id_of<base>()}); \
   };                                                                 \
-  void test_class::sueve_detail_body()
+  void type::sueve_detail_body()
 
 #ifndef SUEVE_NO_SHORT_MACROS
 // Not aliases on purpose: forwarding would expand a name that is also a macro,
 // and an object-like alias would also replace TEST where no ( follows it.
 #define TEST(suite_name, test_name)                                    \
   SUEVE_DETAIL_TEST(suite_name##_##test_name##_SueveTest, #suite_name, \
-                    #test_name, ::sueve::Test)
+                    #test_name, ::sueve::Test, ::sueve::detail::PlainTestCase)
 #define TEST_F(fixture, test_name)                                           \
   SUEVE_DETAIL_TEST(fixture##_##test_name##_SueveTest, #fixture, #test_name, \
-                    fixture)
+                    fixture, ::sueve::detail::PlainTestCase)
 #endif
 
 #endif  // SUEVE_UNIT_TEST_HPP

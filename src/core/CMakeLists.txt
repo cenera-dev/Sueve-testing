@@ -12,6 +12,7 @@ sueve_add_module(sueve_core
         sueve_core_gate.cpp
         sueve_core_ndebug.cpp
         sueve_core_number.cpp
+        sueve_core_param_registry.cpp
         sueve_core_printer.cpp
         sueve_core_registration_errors.cpp
         sueve_core_registry.cpp
@@ -41,6 +42,7 @@ sueve_add_module(sueve_core
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_gate.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_ndebug.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_number.hpp
+        ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_param_registry.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_registration_errors.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_registry_impl.hpp
         ${SUEVE_PRIVATE_INCLUDE_DIR}/core/sueve_core_run_minimums.hpp

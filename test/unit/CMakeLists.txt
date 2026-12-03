@@ -3,10 +3,13 @@ sueve_add_tests(
         test_unit_assertions.cpp
         test_unit_compare.cpp
         test_unit_compare_messages.cpp
+        test_unit_param.cpp
+        test_unit_param_values.cpp
         test_unit_test.cpp
     PRIVATE
         test_unit_check_count.cpp
         test_unit_lifecycle.cpp
+        test_unit_param_run.cpp
     HEADERS
         test_unit_expanded_text.hpp
         test_unit_nested_test.hpp

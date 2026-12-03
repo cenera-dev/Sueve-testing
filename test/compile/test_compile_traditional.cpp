@@ -1,8 +1,10 @@
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "sueve/sueve_bench.hpp"
 #include "sueve/sueve_property.hpp"
+#include "sueve/sueve_unit.hpp"
 
 #ifdef SUEVE_TEST_IS_TRADITIONAL
 static_assert(_MSVC_TRADITIONAL == 1,
@@ -25,6 +27,17 @@ BENCHMARK(CompileTraditional, WithEmptyNdebug) { SUCCEED(); }
 static_assert(
     sueve::detail::is_ndebug_defined(SUEVE_DETAIL_EXPANDED_TEXT(NDEBUG)));
 BENCHMARK(CompileTraditional, WithNdebug) { SUCCEED(); }
+
+class CompileTraditionalPairs
+    : public sueve::TestWithParam<std::tuple<int, bool>> {};
+
+TEST_P(CompileTraditionalPairs, HaveASmallNumber) {
+  EXPECT_LT(std::get<0>(get_param()), 3);
+}
+
+INSTANTIATE_TEST_SUITE_P(Combined, CompileTraditionalPairs,
+                         sueve::combine(sueve::values(1, 2),
+                                        sueve::booleans()));
 
 PROPERTY(CompileTraditional, OneParameter, int value) { ASSUME(value == 0); }
 PROPERTY(CompileTraditional, MoreParameters, const std::pair<int, bool>& pair,

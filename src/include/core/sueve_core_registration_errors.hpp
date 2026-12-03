@@ -9,6 +9,7 @@
 
 namespace sueve::detail {
 
+// The errors of the tests, then the errors of param_registry().
 [[nodiscard]] std::vector<std::string> registration_errors(
     std::span<const TestCase> tests);
 

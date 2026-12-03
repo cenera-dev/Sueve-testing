@@ -1,5 +1,7 @@
 #include "core/sueve_core_registration_errors.hpp"
 
+#include <algorithm>
+#include <iterator>
 #include <map>
 #include <set>
 #include <span>
@@ -8,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/sueve_core_param_registry.hpp"
 #include "core/sueve_core_text.hpp"
 #include "sueve/sueve_core_test_case.hpp"
 
@@ -60,6 +63,7 @@ std::vector<std::string> registration_errors(std::span<const TestCase> tests) {
   add_duplicate_name_errors(tests, errors);
   add_mixed_fixture_errors(tests, errors);
   add_missing_run_errors(tests, errors);
+  std::ranges::move(param_registry().errors(), std::back_inserter(errors));
   return errors;
 }
 

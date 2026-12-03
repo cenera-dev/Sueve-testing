@@ -6,7 +6,8 @@ This page lists all known limits of this version. Most limits have a simple solu
 
 ## Not in this version
 
-- Parameterized tests, typed tests and death tests.
+- Typed tests and death tests.
+- Names from the values of a parameterized test. See [Parameterized tests](#parameterized-tests).
 - Built-in matchers.
 - Chaos tests, fuzz tests and image tests.
 - Parameterized benchmarks and benchmarks with a fixture.
@@ -173,6 +174,42 @@ An overloaded hook does not compile. Other members with the name of a hook do no
 ### Destructors that throw
 
 A fixture destructor that throws an exception calls `std::terminate()`. The process ends.
+
+## Parameterized tests
+
+### Names and output
+
+- A name has only the index of the value, for example `IsAPowerOfTwo/2`. You cannot give a name to a value.
+- The output does not show the value. Add it to the message with `<<`.
+- The prefix must not be empty.
+
+### A suite without an instantiation
+
+A `TEST_P` without `INSTANTIATE_TEST_SUITE_P` is a registration error. So a library cannot have parameterized tests that only other projects instantiate.
+Put the `TEST_P` macros and the instantiation in the same test executable.
+
+### The fixture name
+
+`TEST_P` and `INSTANTIATE_TEST_SUITE_P` must use the same fixture name. An alias of the fixture has a different name.
+It gives two registration errors: a suite without an instantiation, and an instantiation without `TEST_P`.
+
+### Values before main()
+
+- sueve makes all values and test cases before `main()` starts. A large range uses much memory, for example `sueve::range(0, 1'000'000)` makes one million test cases.
+- The value list can use the variables above it in the same source file. It cannot safely use a variable of another source file, because C++ does not set the order between source files.
+- An exception in the value list ends the process.
+- sueve keeps the values until the process ends. A leak report at the exit lists them.
+
+### Range
+
+`sueve::range()` adds the step to the last value until the value is not less than the end.
+The result of the addition must fit in the type: for an `int` near `INT_MAX`, the addition is undefined behaviour.
+A floating-point step adds rounding errors, for example `sueve::range(0.0, 1.0, 0.1)` can give 11 values.
+
+### get_param()
+
+`get_param()` works only in a fixture that `TEST_P` makes. A fixture object that you make yourself has no value.
+A test case that a program runs without its instantiation, for example a copy of the `TestCase` without its `instance`, fails.
 
 ## Checks
 
