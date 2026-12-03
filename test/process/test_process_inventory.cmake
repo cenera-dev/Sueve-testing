@@ -67,19 +67,19 @@ check_inventory(inventory_of_an_incomplete_base "${incomplete}" "${base}" EXIT 3
 check_inventory(inventory_of_an_incomplete_change "${base}" "${incomplete}" EXIT 2 OUTPUT
   "sueve_inventory_diff: the changed results file is incomplete: its run did not end\n")
 
-function(check_inventory_arguments name expected)
+function(check_inventory_arguments name exit expected)
   count_check()
   run_probe("" sueve_inventory_diff exit_code output ${ARGN})
-  expect_exit_code(${name} "${exit_code}" 2 "${output}")
+  expect_exit_code(${name} "${exit_code}" ${exit} "${output}")
   expect_contains(${name} "${output}" "${expected}")
 endfunction()
 
-check_inventory_arguments(inventory_needs_two_files
+check_inventory_arguments(inventory_needs_two_files 2
   "sueve_inventory_diff: usage: sueve_inventory_diff <base results> <changed results>"
   "${inventory_base}")
-check_inventory_arguments(inventory_of_a_missing_base
+check_inventory_arguments(inventory_of_a_missing_base 3
   "sueve_inventory_diff: cannot read ${sueve_binary_dir}/none.json"
   "${sueve_binary_dir}/none.json" "${CMAKE_CURRENT_LIST_FILE}")
-check_inventory_arguments(inventory_of_a_missing_change
+check_inventory_arguments(inventory_of_a_missing_change 2
   "sueve_inventory_diff: cannot read ${sueve_binary_dir}/none.json"
-  "${CMAKE_CURRENT_LIST_FILE}" "${sueve_binary_dir}/none.json")
+  "${sueve_binary_dir}/none.json" "${sueve_binary_dir}/none.json")

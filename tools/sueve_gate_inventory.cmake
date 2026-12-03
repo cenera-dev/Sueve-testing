@@ -84,6 +84,15 @@ function(check_canary)
   endif()
   run_inventory_diff("${folder}/base.json" "${folder}/base.json" exit_code output)
   expect_diff("equal files" "${exit_code}" "${output}" ${DIFF_NO_CHANGE} "")
+  file(WRITE "${folder}/incomplete.json" "{\"schema\":\"sueve-results/1\",\"state\":\"incomplete\"}")
+  run_inventory_diff("${folder}/incomplete.json" "${folder}/base.json" exit_code output)
+  expect_diff("an unusable base" "${exit_code}" "${output}" ${DIFF_UNUSABLE_BASE}
+    "sueve_inventory_diff: the base results file is incomplete: its run did not end")
+  run_inventory_diff("${folder}/base.json" "${folder}/incomplete.json" exit_code output)
+  if(exit_code STREQUAL "${DIFF_NO_CHANGE}" OR exit_code STREQUAL "${DIFF_CHANGES}"
+     OR exit_code STREQUAL "${DIFF_UNUSABLE_BASE}")
+    report_check_failure(canary "an incomplete changed file gives the exit code ${exit_code}")
+  endif()
 endfunction()
 
 function(compare_with_base target results base_folder)
@@ -97,7 +106,10 @@ function(compare_with_base target results base_folder)
     string(REGEX MATCH "^[^\n]*" first "${output}")
     message(STATUS "note: the change needs the user for ${count} test cases of ${target}, the first is '${first}'")
   elseif(exit_code STREQUAL "${DIFF_UNUSABLE_BASE}")
-    message(STATUS "note: the results of the base cannot be compared with ${target}: ${output}")
+    # The change can cause this, for example with a new results format or
+    # filter, and hide a removed test case with it. So the user decides.
+    record_changes(${target} "not compared with the base: ${output}" "${GATE_NEEDS_USER_FILE}" count)
+    message(STATUS "note: the change needs the user, because the results of the base cannot be compared with ${target}: ${output}")
   elseif(NOT exit_code STREQUAL "${DIFF_NO_CHANGE}")
     report_check_failure(inventory "${target}: exit code ${exit_code}\n${output}")
   endif()

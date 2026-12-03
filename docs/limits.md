@@ -709,7 +709,7 @@ These limits apply to the check `inventory` of the gate and to `sueve_inventory_
   This is true for each commit of `main` before the inventory.
 - The base is the newest commit of `main` that the branch has. A rebase changes the base.
 - The name of a test case is its suite and its name. A renamed test case, or a test case in another suite, is a removed test case.
-- A typed test and a `TEST_P` have an index in their names, for example `Fixture/2.Name`. When a type or a value is removed or moves, the indexes change.
+- A typed test and a `TEST_P` have an index in their names, for example `Fixture/2.Name` and `Prefix/Fixture.Name/2`. When a type or a value is removed or moves, the indexes change.
   Then the tool can name the wrong test case as removed, and compare the checks of two different types or values.
 - The tool does not compare the kind. A `TEST` that becomes a `PROPERTY` with the same name is the same test case.
 - A new test case is not a change. A new test case does not make up for a removed test case.
@@ -722,8 +722,9 @@ These limits apply to the check `inventory` of the gate and to `sueve_inventory_
 - The tool reads only the last iteration of each file.
 - Two test cases with the same name are matched in the order of the file.
 - The tool needs the fields `checks` and `succeeds`. A results file from before the strict mode is damaged for the tool.
-- Runs with different filters cannot be compared. The tool then gives the exit code 3, and the gate gives a note.
-- The tool also gives the exit code 3 for a base results file that it cannot read. So the first gate after a change of the results format compares nothing.
+- Runs with different filters cannot be compared. The tool then gives the exit code 3, and the change needs the user.
+- The tool also gives the exit code 3 for a base results file that it cannot open, or that is not valid JSON, damaged, incomplete or in another format.
+  So the first gate after a change of the results format compares nothing, and the change needs the user.
 - The kept results files of each recorded commit stay in `.git/sueve-gate/results/`. Together they are about 0.6 MB for each commit. The gate does not remove old ones.
 - The kept results files have the absolute paths of the source files.
 - The JSON text of the files has the same limits as the [Baseline](#baseline).

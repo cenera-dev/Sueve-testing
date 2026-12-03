@@ -63,13 +63,14 @@ int run(std::span<char*> arguments) {
   if (arguments.size() != ARGUMENT_COUNT) {
     return fail("usage: sueve_inventory_diff <base results> <changed results>");
   }
-  const std::optional<std::string> base = read_file(arguments[1]);
-  if (!base.has_value()) {
-    return fail(std::string{"cannot read "} + arguments[1]);
-  }
   const std::optional<std::string> change = read_file(arguments[2]);
   if (!change.has_value()) {
     return fail(std::string{"cannot read "} + arguments[2]);
+  }
+  const std::optional<std::string> base = read_file(arguments[1]);
+  if (!base.has_value()) {
+    print_error((std::string{"cannot read "} + arguments[1]).c_str());
+    return EXIT_UNUSABLE_BASE;
   }
   const InventoryDiff diff = diff_inventories(*base, *change);
   if (const auto* const error = std::get_if<InventoryDiffError>(&diff)) {

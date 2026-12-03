@@ -137,7 +137,6 @@ void expect_test(const RecordedTest& actual, const RecordedTest& expected) {
   EXPECT_EQ(actual.succeeds, expected.succeeds);
 }
 
-// The text of the error, after "unusable base: " or "bad change: ".
 std::string diff_error(std::string_view base, std::string_view change) {
   const InventoryDiff diff = diff_inventories(base, change);
   const auto* const error = std::get_if<InventoryDiffError>(&diff);

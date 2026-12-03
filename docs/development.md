@@ -207,15 +207,16 @@ build/vs2026/bin/Debug/sueve_inventory_diff base.json change.json
 | --- | --- |
 | 0 | No change |
 | 1 | One or more changes. Each change is one line on the standard output |
-| 2 | Usage error, a file that the tool cannot read, or a changed results file that is damaged or incomplete |
-| 3 | The base cannot be compared: its results file is damaged, incomplete or in another format, or the runs have different filters |
+| 2 | Usage error, or the changed results file cannot be used: the tool cannot open it, or it is not valid JSON, damaged, incomplete or in another format |
+| 3 | The base results file cannot be used in the same ways, or the runs have different filters. The tool checks the changed file first |
 
 A change that the tool finds does not fail the gate. The gate passes and writes each line in its record, after `inventory sueve_tests:` or `inventory sueve_public_tests:`.
 The hook of `main` then refuses the merge without the user. See [Changes that need the user](#changes-that-need-the-user).
 A deliberate removal is thus possible: the user reads the list and accepts the commit.
 
-When the base has no kept results, or the tool gives the exit code 3, the gate passes with a note and does not compare. The next full pass of Debug keeps its results.
-A change of the results format thus does not block the gate.
+When the base has no kept results, the gate passes with a note and does not compare. The next full pass of Debug keeps its results.
+When the tool gives the exit code 3, the gate passes, and the record gets the reason `inventory <executable>: not compared with the base: <text>`.
+A change can cause this, for example with a new results format or another filter. So the user decides, and the gate does not block.
 
 The strict runs of the gate already fail for each skip. So in the gate, a new skip fails `test_count` before the inventory runs.
 The line `new skip` is for other uses of the tool.
@@ -312,7 +313,7 @@ The hook of `main` refuses these changes, also with a record:
 - A new line with `NOLINT`, a disabled warning or `SKIP(`. A moved line is also a new line. Markdown files are free.
 - A change that Pierzu sends to a person: a new `pierzu-ignore`, a switched-off lint, a skipped or removed test, or a changed `pierzu.toml`.
   The gate passes and writes the reasons in the record, after the line of the commit. The hook shows them.
-- A change that removes a test case, skips a test case or gives a test case fewer checks. See [Inventory](#inventory).
+- A change that removes a test case, skips a test case or gives a test case fewer checks, or whose results the inventory cannot compare with the base. See [Inventory](#inventory).
   The gate writes these reasons in the record in the same way.
 
 The branch `review/<name>` is for these changes. On other branches, `pre-commit` refuses them early.
