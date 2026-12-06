@@ -839,6 +839,6 @@ sueve::TestResult passed_result() {
   There, the test of `std::vector<bool>` in the value printer failed. A later change prints a proxy element as the value type, but the tests did not run there again.
   The test of `long double` failed, because a `long double` has 128 bits there. See [Value printing](#value-printing).
 - The test of the number locale uses a C locale with a decimal comma only when the platform has one.
-- On macOS, CI builds sueve with Apple Clang and runs its tests. The tests are optional there, so macOS is not fully verified.
-- On macOS, the checks of a run after the end of the list of test cases fail. The list still exists when the exit function of the test runs, so the run passes. The error path is not tested on macOS.
+- On macOS, CI builds sueve with Apple Clang and runs its tests. The checks `process` and `compile` are optional there, so macOS is not fully verified.
+- On macOS, the early-exit checks fail. In these checks, a function of `std::atexit()` starts a run after `main()`. On macOS, the list of test cases still exists then, so the run passes. sueve shows its error for this case only on other platforms.
 - For Clang, ARM64, 32-bit platforms and macOS, see [Supported compilers](configuration.md#supported-compilers).
