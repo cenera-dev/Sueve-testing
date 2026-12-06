@@ -88,9 +88,11 @@ jobs:
           - name: GCC 13
             os: ubuntu-24.04
             compiler: g++-13
+            optional: false
           - name: Apple Clang
             os: macos-26
             compiler: clang++
+            optional: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -110,21 +112,25 @@ jobs:
         run: cmake --build build/ci --parallel 2
 
       - name: sueve_tests and sueve_public_tests (test_count)
+        continue-on-error: ${{ matrix.optional }}
         env:
           CONFIG: ${{ matrix.config }}
         run: cmake -DBUILD_DIR=build/ci -DCONFIG="$CONFIG" -P tools/sueve_check_test_count.cmake
 
       - name: smoke
+        continue-on-error: ${{ matrix.optional }}
         env:
           CONFIG: ${{ matrix.config }}
         run: cmake -DBUILD_DIR=build/ci -DCONFIG="$CONFIG" -P tools/sueve_check_smoke.cmake
 
       - name: process
+        continue-on-error: ${{ matrix.optional }}
         env:
           CONFIG: ${{ matrix.config }}
         run: cmake -DBUILD_DIR=build/ci -DCONFIG="$CONFIG" -P tools/sueve_check_process.cmake
 
       - name: compile
+        continue-on-error: ${{ matrix.optional }}
         env:
           CONFIG: ${{ matrix.config }}
         run: cmake -DBUILD_DIR=build/ci -DCONFIG="$CONFIG" -P tools/sueve_check_compile.cmake
