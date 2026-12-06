@@ -15,6 +15,9 @@ Its macros and its console output are like those of GoogleTest.
 - It has property tests that shrink a failed case, benchmarks with a baseline, and a JSON results file.
 - It gives one CTest test for each test case. CTest can then run them in parallel, with a timeout for each.
 
+To learn why sueve exists, read [Why sueve exists](../README.md#why-sueve-exists).
+To compare it with GoogleTest, Catch2 and doctest, read [How sueve is different](../README.md#how-sueve-is-different).
+
 ## A first look
 
 ```cpp

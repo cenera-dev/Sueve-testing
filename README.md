@@ -4,14 +4,61 @@
 
 # sueve
 
-sueve is a C++20 testing library for a game engine. It also works in other C++ projects.
+sueve is a C++20 testing library. It was made for a game engine, and it also works in other C++ projects.
 
 - Its macros and its console output are like those of GoogleTest: `TEST`, `TEST_F`, `TEST_P`, `TYPED_TEST`, `EXPECT_*` and `ASSERT_*`.
-- It has benchmarks with a baseline, and property tests that shrink a failed case.
+- It has unit tests, property tests and benchmarks in one library.
 - It writes coloured output in a Windows console, and a JSON results file. It makes no HTML reports.
 - `sueve_discover_tests()` makes one CTest test for each test case.
-- It needs only CMake, a C++20 compiler and the C++ standard library.
-- It works with exceptions and RTTI turned off. An `ASSERT_*` check uses `return`, not `throw`.
+
+## Why sueve exists
+
+### A game engine has special needs
+
+- Many engines turn off exceptions and RTTI. sueve works with both turned off. An `ASSERT_*` check stops the current function with `return`, not `throw`.
+- An engine can run on a platform without a usual console or file system. sueve gets its output, its time and its files only from a host. You can give your own host.
+- An engine must control its dependencies. sueve needs only CMake, a C++20 compiler and the C++ standard library.
+
+See [Build and use](docs/build.md) and [Reporters and hosts](docs/reporters_and_hosts.md).
+
+### One library, not three
+
+Unit tests, property tests and benchmarks often need three libraries. For example, GoogleTest needs Google Benchmark for benchmarks and another library, such as RapidCheck, for property tests.
+sueve has all three, with one runner, one console output and one results file:
+
+- `TEST` and `TEST_F` are unit tests with the GoogleTest macros.
+- `PROPERTY` runs its body with many generated arguments. When a case fails, sueve shrinks it to the smallest case that fails.
+- `BENCHMARK` measures the time of a loop. sueve can compare it with a baseline from an earlier run.
+
+See [Properties](docs/properties.md) and [Benchmarks](docs/benchmarks.md).
+
+### A run must prove something
+
+A run without a failure can still prove nothing. For example, a filter can match no test case, or a test case can have no check.
+With `--strict`, sueve fails such a run and prints the reasons.
+
+- `--reporter=agent` writes short output for a script or an AI agent. Each failure has the flag that runs the test case again.
+- `--results=FILE` writes a JSON file in a versioned schema, `sueve-results/1`.
+- Different exit codes show a failed test case, an incorrect flag and an executable without test cases.
+
+See [Run the test cases](docs/running.md) and [Results file](docs/results.md).
+
+### An experiment with AI agents
+
+AI coding agents wrote the code, the tests and the documentation of sueve. One maintainer gave the direction and made the decisions.
+A gate controlled each change. [How sueve is made](docs/how_sueve_is_made.md) shows the method, the numbers and the limits. Read it before you decide how much to trust sueve.
+
+## How sueve is different
+
+| | sueve | GoogleTest | Catch2 | doctest |
+| --- | --- | --- | --- | --- |
+| Macros | The GoogleTest macros | `TEST`, `EXPECT_*`, `ASSERT_*` | `TEST_CASE`, `CHECK`, `REQUIRE` | `TEST_CASE`, `CHECK`, `REQUIRE` |
+| A failed fatal check with exceptions off | Returns from the current function | Returns from the current function | Calls `std::terminate` | `REQUIRE` is not defined, or it continues as a `CHECK` |
+| Property tests that shrink a failed case | Yes | No. Use another library | No | No |
+| Benchmarks | Yes, with a baseline | No. Use Google Benchmark | Yes | No |
+| Strict mode for runs that prove nothing | Yes | No | Not compared | Not compared |
+
+The facts about the other libraries come from their documentation of 2026-12-06. Check them for your version.
 
 ## Example
 
