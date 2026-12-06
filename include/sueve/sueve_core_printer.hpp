@@ -369,17 +369,23 @@ void print_tuple(std::ostream& os, const T& value) {
   os << ')';
 }
 
-template <typename Element, typename Value>
-concept proxy_of = !std::same_as<std::remove_cv_t<Element>, Value> &&
-                   std::convertible_to<const Element&, Value>;
+// The bit reference of std::vector<bool> in libc++ streams as 1 or 0. Only an
+// arithmetic value type is safe: a conversion to a class type can skip the
+// print_to() of the proxy or construct from a null pointer.
+template <typename Range>
+concept arithmetic_proxy_range =
+    !std::is_reference_v<std::ranges::range_reference_t<const Range>> &&
+    std::is_arithmetic_v<std::ranges::range_value_t<const Range>> &&
+    !std::same_as<std::remove_cv_t<std::ranges::range_reference_t<const Range>>,
+                  std::ranges::range_value_t<const Range>> &&
+    std::convertible_to<const std::ranges::range_reference_t<const Range>&,
+                        std::ranges::range_value_t<const Range>>;
 
-// A proxy element, for example of std::vector<bool> in libc++, prints as the
-// value type of the range and not by the conversions of the proxy.
 template <typename Range, typename Element>
 void print_element(std::ostream& os, const Element& element) {
-  using Value = std::ranges::range_value_t<const Range>;
-  if constexpr (proxy_of<Element, Value>) {
-    sueve::print_value(os, static_cast<Value>(element));
+  if constexpr (arithmetic_proxy_range<Range>) {
+    sueve::print_value(
+        os, static_cast<std::ranges::range_value_t<const Range>>(element));
   } else {
     sueve::print_value(os, element);
   }

@@ -148,7 +148,7 @@ sueve uses the first rule that applies:
 
 - A null `char*` prints `NULL`. Other null pointers print `(nullptr)`.
 - Elements of optionals, pairs, tuples and ranges use the same rules again.
-- A range element that is a proxy prints as the value type of the range. An example is an element of `std::vector<bool>` in libc++.
+- A range can give a proxy object for each element, as `std::vector<bool>` does. If the value type of that range is arithmetic, sueve converts each element to the value type. The `print_to()` and `operator<<` of the proxy are not used. If the value type is not arithmetic, the element uses the rules again.
 - An empty range prints `{}`.
 
 This example shows some of the rules:
@@ -170,6 +170,8 @@ TEST(Printing, Rules) {
   EXPECT_EQ(speed, std::nullopt);
   const char letter = 'a';
   EXPECT_EQ(letter, 'b');
+  const std::vector<bool> flags{true, false};
+  EXPECT_EQ(flags, std::vector<bool>());
 }
 ```
 
@@ -199,6 +201,13 @@ TEST(Printing, Rules) {
     Which is: 'a' (97)
   'b'
     Which is: 'b' (98)
+```
+
+```text
+  flags
+    Which is: { true, false }
+  std::vector<bool>()
+    Which is: {}
 ```
 
 `Which is:` does not appear when the text of the value is equal to the text of the expression.

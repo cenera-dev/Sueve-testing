@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <iterator>
 #include <limits>
 #include <list>
 #include <map>
@@ -167,6 +168,57 @@ std::ostream& operator<<(std::ostream& os,
                          const volatile VolatileStreamed& /*value*/) {
   return os << "stream";
 }
+
+// The standard traits give value_type and difference_type. A void Value
+// gives no value_type.
+template <typename Reference, typename Value, Reference (*Make)(int)>
+struct IndexIterator : std::indirectly_readable_traits<Value*>,
+                       std::incrementable_traits<int*> {
+  int index = 0;
+  Reference operator*() const { return Make(index); }
+  IndexIterator& operator++() {
+    ++index;
+    return *this;
+  }
+  IndexIterator operator++(int) {
+    IndexIterator old = *this;
+    ++index;
+    return old;
+  }
+  bool operator==(const IndexIterator& other) const {
+    return index == other.index;
+  }
+};
+
+template <typename Range>
+concept has_value_type =
+    requires { typename std::ranges::range_value_t<Range>; };
+
+template <typename Iterator>
+class IndexRange {
+ public:
+  explicit IndexRange(int size) : _size(size) {}
+  Iterator begin() const { return Iterator{}; }
+  Iterator end() const {
+    Iterator last{};
+    last.index = _size;
+    return last;
+  }
+
+ private:
+  int _size;
+};
+
+struct Row {
+  int index;
+};
+
+struct RowProxy : Row {};
+void print_to(const RowProxy& /*value*/, std::ostream& os) { os << "row"; }
+
+RowProxy make_row_proxy(int index) { return RowProxy{{index}}; }
+int make_number(int index) { return index; }
+const char* make_null_text(int /*index*/) { return nullptr; }
 
 template <typename T>
 std::string printed_volatile() {
@@ -449,6 +501,25 @@ TEST(PrinterRuleTest, ProxyElementPrintsAsTheValueTypeOfTheRange) {
   static_assert(std::same_as<std::ranges::range_reference_t<decltype(proxies)>,
                              std::vector<bool>::reference>);
   EXPECT_EQ(printed_value(proxies), "{ true, false }");
+}
+
+TEST(PrinterRuleTest, ProxyElementOfAClassValueTypeUsesItsOwnRule) {
+  const IndexRange<IndexIterator<RowProxy, Row, make_row_proxy>> rows(2);
+  static_assert(std::same_as<std::ranges::range_value_t<decltype(rows)>, Row>);
+  EXPECT_EQ(printed_value(rows), "{ row, row }");
+}
+
+TEST(PrinterRuleTest, NullTextElementOfAStringValueTypePrintsNull) {
+  const IndexRange<IndexIterator<const char*, std::string, make_null_text>>
+      texts(1);
+  EXPECT_EQ(printed_value(texts), "{ NULL }");
+}
+
+TEST(PrinterRuleTest, RangeWithoutAValueTypePrintsEachElement) {
+  const IndexRange<IndexIterator<int, void, make_number>> numbers(2);
+  static_assert(std::ranges::range<decltype(numbers)>);
+  static_assert(!has_value_type<decltype(numbers)>);
+  EXPECT_EQ(printed_value(numbers), "{ 0, 1 }");
 }
 
 TEST(PrinterRuleTest, EmptyRangePrintsBraces) {
