@@ -451,8 +451,8 @@ CI runs on runners of GitHub. The workflows are in `.github/workflows/`. They us
 - For a pull request, the gate compares the change with the first parent of the merge commit of GitHub. For a push, it compares with `main` before the push.
 - The step `Changes that need the user` shows the protected files and the lines that can weaken a check, with the rules of the hook. It gives a warning and does not fail the job. Read it before the merge.
 - After a failure of the gate, the job keeps the logs of the gate for 7 days.
-- On macOS, the build must pass. The checks `test_count`, `smoke`, `process` and `compile` are optional: a failed check does not fail the job.
-- On macOS, 8 early-exit checks of `process` fail. There, the C++ runtime destroys the list of test cases after the exit function of the test, so the run passes.
+- On macOS, the build, `test_count` and `smoke` must pass. `process` and `compile` are optional: a failure gives a warning, and the job passes.
+- On macOS, the early-exit checks of `process` fail. See [Limits](limits.md#other-platforms). `compile` did not run on macOS yet.
 
 To run the same commands on Linux:
 
