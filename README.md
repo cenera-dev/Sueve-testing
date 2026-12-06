@@ -56,7 +56,6 @@ A gate controlled each change. [How sueve is made](docs/how_sueve_is_made.md) sh
 | A failed fatal check with exceptions off | Returns from the current function | Returns from the current function | Calls `std::terminate` | `REQUIRE` is not defined, or it continues as a `CHECK` |
 | Property tests that shrink a failed case | Yes | No. Use another library | No | No |
 | Benchmarks | Yes, with a baseline | No. Use Google Benchmark | Yes | No |
-| Strict mode for runs that prove nothing | Yes | No | Not compared | Not compared |
 
 The facts about the other libraries come from their documentation of 2026-12-06. Check them for your version.
 
