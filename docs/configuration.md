@@ -68,7 +68,7 @@ All names that start with `SUEVE_` or `sueve_` belong to sueve. Do not use names
 | Other versions of MSVC and GCC | Not tested |
 | Other 32-bit platforms | Not tested |
 | Other ARM64 platforms | Not tested |
-| Apple Clang of Xcode 26, macOS 26 arm64 | In CI, not yet verified. See [Limits](limits.md#other-platforms) |
+| Apple Clang of Xcode 26, macOS 26 arm64 | Built in CI. The tests run, but they are optional. See [Limits](limits.md#other-platforms) |
 
 - sueve needs CMake 3.24 or later. The presets of sueve need CMake 4.2 or later.
 - The tests ran with CMake 3.28 and 4.3. Other versions are not tested.
