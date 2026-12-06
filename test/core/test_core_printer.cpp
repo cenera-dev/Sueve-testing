@@ -171,20 +171,16 @@ std::ostream& operator<<(std::ostream& os,
 
 // The standard traits give value_type and difference_type. A void Value
 // gives no value_type.
-template <typename Reference, typename Value, Reference (*Make)(int)>
+template <typename Value, auto Make>
 struct IndexIterator : std::indirectly_readable_traits<Value*>,
                        std::incrementable_traits<int*> {
   int index = 0;
-  Reference operator*() const { return Make(index); }
+  decltype(Make(0)) operator*() const { return Make(index); }
   IndexIterator& operator++() {
     ++index;
     return *this;
   }
-  IndexIterator operator++(int) {
-    IndexIterator old = *this;
-    ++index;
-    return old;
-  }
+  void operator++(int) { ++index; }
   bool operator==(const IndexIterator& other) const {
     return index == other.index;
   }
@@ -209,14 +205,12 @@ class IndexRange {
   int _size;
 };
 
-struct Row {
-  int index;
-};
+struct Row {};
 
 struct RowProxy : Row {};
 void print_to(const RowProxy& /*value*/, std::ostream& os) { os << "row"; }
 
-RowProxy make_row_proxy(int index) { return RowProxy{{index}}; }
+RowProxy make_row_proxy(int /*index*/) { return {}; }
 int make_number(int index) { return index; }
 const char* make_null_text(int /*index*/) { return nullptr; }
 
@@ -504,19 +498,18 @@ TEST(PrinterRuleTest, ProxyElementPrintsAsTheValueTypeOfTheRange) {
 }
 
 TEST(PrinterRuleTest, ProxyElementOfAClassValueTypeUsesItsOwnRule) {
-  const IndexRange<IndexIterator<RowProxy, Row, make_row_proxy>> rows(2);
+  const IndexRange<IndexIterator<Row, make_row_proxy>> rows(2);
   static_assert(std::same_as<std::ranges::range_value_t<decltype(rows)>, Row>);
   EXPECT_EQ(printed_value(rows), "{ row, row }");
 }
 
 TEST(PrinterRuleTest, NullTextElementOfAStringValueTypePrintsNull) {
-  const IndexRange<IndexIterator<const char*, std::string, make_null_text>>
-      texts(1);
+  const IndexRange<IndexIterator<std::string, make_null_text>> texts(1);
   EXPECT_EQ(printed_value(texts), "{ NULL }");
 }
 
 TEST(PrinterRuleTest, RangeWithoutAValueTypePrintsEachElement) {
-  const IndexRange<IndexIterator<int, void, make_number>> numbers(2);
+  const IndexRange<IndexIterator<void, make_number>> numbers(2);
   static_assert(std::ranges::range<decltype(numbers)>);
   static_assert(!has_value_type<decltype(numbers)>);
   EXPECT_EQ(printed_value(numbers), "{ 0, 1 }");

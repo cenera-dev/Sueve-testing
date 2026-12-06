@@ -372,14 +372,15 @@ void print_tuple(std::ostream& os, const T& value) {
 // The bit reference of std::vector<bool> in libc++ streams as 1 or 0. Only an
 // arithmetic value type is safe: a conversion to a class type can skip the
 // print_to() of the proxy or construct from a null pointer.
+template <typename Reference, typename Value>
+concept arithmetic_proxy =
+    !std::is_reference_v<Reference> && std::is_arithmetic_v<Value> &&
+    std::convertible_to<const Reference&, Value>;
+
 template <typename Range>
 concept arithmetic_proxy_range =
-    !std::is_reference_v<std::ranges::range_reference_t<const Range>> &&
-    std::is_arithmetic_v<std::ranges::range_value_t<const Range>> &&
-    !std::same_as<std::remove_cv_t<std::ranges::range_reference_t<const Range>>,
-                  std::ranges::range_value_t<const Range>> &&
-    std::convertible_to<const std::ranges::range_reference_t<const Range>&,
-                        std::ranges::range_value_t<const Range>>;
+    arithmetic_proxy<std::ranges::range_reference_t<const Range>,
+                     std::ranges::range_value_t<const Range>>;
 
 template <typename Range, typename Element>
 void print_element(std::ostream& os, const Element& element) {
