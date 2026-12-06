@@ -172,18 +172,23 @@ std::ostream& operator<<(std::ostream& os,
 // The standard traits give value_type and difference_type. A void Value
 // gives no value_type.
 template <typename Value, auto Make>
-struct IndexIterator : std::indirectly_readable_traits<Value*>,
-                       std::incrementable_traits<int*> {
-  int index = 0;
-  decltype(Make(0)) operator*() const { return Make(index); }
+class IndexIterator : public std::indirectly_readable_traits<Value*>,
+                      public std::incrementable_traits<int*> {
+ public:
+  IndexIterator() = default;
+  explicit IndexIterator(int index) : _index(index) {}
+  decltype(Make(0)) operator*() const { return Make(_index); }
   IndexIterator& operator++() {
-    ++index;
+    ++_index;
     return *this;
   }
-  void operator++(int) { ++index; }
+  void operator++(int) { ++_index; }
   bool operator==(const IndexIterator& other) const {
-    return index == other.index;
+    return _index == other._index;
   }
+
+ private:
+  int _index = 0;
 };
 
 template <typename Range>
@@ -195,11 +200,7 @@ class IndexRange {
  public:
   explicit IndexRange(int size) : _size(size) {}
   Iterator begin() const { return Iterator{}; }
-  Iterator end() const {
-    Iterator last{};
-    last.index = _size;
-    return last;
-  }
+  Iterator end() const { return Iterator{_size}; }
 
  private:
   int _size;
@@ -211,6 +212,11 @@ struct RowProxy : Row {};
 void print_to(const RowProxy& /*value*/, std::ostream& os) { os << "row"; }
 
 RowProxy make_row_proxy(int /*index*/) { return {}; }
+
+struct LevelProxy : std::integral_constant<int, 1> {};
+void print_to(const LevelProxy& /*value*/, std::ostream& os) { os << "level"; }
+
+LevelProxy make_level_proxy(int /*index*/) { return {}; }
 int make_number(int index) { return index; }
 const char* make_null_text(int /*index*/) { return nullptr; }
 
@@ -501,6 +507,13 @@ TEST(PrinterRuleTest, ProxyElementOfAClassValueTypeUsesItsOwnRule) {
   const IndexRange<IndexIterator<Row, make_row_proxy>> rows(2);
   static_assert(std::same_as<std::ranges::range_value_t<decltype(rows)>, Row>);
   EXPECT_EQ(printed_value(rows), "{ row, row }");
+}
+
+TEST(PrinterRuleTest, ProxyElementOfAnArithmeticValueTypeKeepsItsPrintTo) {
+  const IndexRange<IndexIterator<int, make_level_proxy>> levels(2);
+  static_assert(
+      std::same_as<std::ranges::range_value_t<decltype(levels)>, int>);
+  EXPECT_EQ(printed_value(levels), "{ level, level }");
 }
 
 TEST(PrinterRuleTest, NullTextElementOfAStringValueTypePrintsNull) {

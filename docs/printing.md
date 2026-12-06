@@ -148,7 +148,7 @@ sueve uses the first rule that applies:
 
 - A null `char*` prints `NULL`. Other null pointers print `(nullptr)`.
 - Elements of optionals, pairs, tuples and ranges use the same rules again.
-- A range can give a proxy object for each element, as `std::vector<bool>` does. If the value type of that range is arithmetic, sueve converts each element to the value type. The `print_to()` and `operator<<` of the proxy are not used.
+- A range can give a proxy object for each element, as `std::vector<bool>` does. If the value type of that range is arithmetic and the proxy has no `print_to()`, sueve converts each element to the value type. sueve then does not use the `operator<<` of the proxy.
 - An empty range prints `{}`.
 
 This example shows some of the rules:

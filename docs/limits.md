@@ -482,7 +482,8 @@ sueve finds the names of the parameters in their source text. Some texts give an
 - A volatile enumeration or pointer does not use a `print_to()` that takes `const T&`.
 - A volatile object without its own rule prints `<unprintable object>`. Also a volatile member pointer does.
 - With libc++, a `long double` prints as a `double`. When it has more bits, it can print rounded, as `inf` or as `0`.
-- With libc++, the elements of a constant `std::vector<bool>` can print as `1` and `0`.
+- A range element that is a proxy object converts to the value type of the range only when the value type is arithmetic. If the proxy has its own `print_to()`, sueve uses it. A proxy without a `print_to()` ignores its `operator<<`.
+- A proxy element of a class value type uses its own rules, not the rules of the value type. Without a rule of its own, it prints its bytes.
 - When sueve prints a value, it calls your `print_to()` and your `operator<<` from compiled library code. Thus MSVC does not show warning C4702 (unreachable code) for a printer that always throws. MSVC can still show the warning in these cases:
   - Link-time code generation (`/GL`, or `CMAKE_INTERPROCEDURAL_OPTIMIZATION`) for sueve and your code.
   - A conversion to a `char*` that always throws.
@@ -833,6 +834,7 @@ sueve::TestResult passed_result() {
 - sueve cannot see a terminal there, so `auto` turns colour off.
 - With the Android NDK, sueve and its tests compile and link. The tests did not run on a device or an emulator.
 - One time, the tests of the NDK for x86_64 ran in Linux, without the files of the build folder.
-  There, the test of `std::vector<bool>` in the value printer failed, and the test of `long double` failed, because a `long double` has 128 bits there. See [Value printing](#value-printing).
+  There, the test of `std::vector<bool>` in the value printer failed. A later change prints a proxy element as the value type, but the tests did not run there again.
+  The test of `long double` failed, because a `long double` has 128 bits there. See [Value printing](#value-printing).
 - The test of the number locale uses a C locale with a decimal comma only when the platform has one.
 - For Clang, ARM64, 32-bit platforms and macOS, see [Supported compilers](configuration.md#supported-compilers).
